@@ -1,0 +1,380 @@
+"""``ceexp.compute._elementary``: the optimal enclosures of the elementary functions, and the bounds they rest on.
+
+Three kinds of check, none of which trusts the code under test:
+
+- every kernel returns ``v`` and ``u`` with ``|2**w f - v| < u``. At few bits the roundings are large beside the values, so the
+  bounds are checked where they are tightest, against ``tests/elementary_oracle.py``;
+- the enclosures equal the optimal ones of the oracle on seeded points and intervals: tiny, wide, next to the exact values,
+  around the multiples of pi/2, on exact roots and past the cap of large ends. ``CEEXP_FUZZ_EXAMPLES`` sets how many;
+- the optimal enclosure at scale ``p`` is the one at ``p + k`` rounded outward, whatever the algorithm. That checks thousands
+  of bits without an oracle, and each method of ``ln`` and ``atan`` against the other.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import sys
+import unittest
+from collections.abc import Callable, Iterator
+from contextlib import nullcontext
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from ceexp import _backend
+from ceexp.compute import _elementary as elementary
+from ceexp.compute.constants import exp_interval
+from ceexp.compute.interval_ops import BinInterval
+from ceexp.compute.transcendentals import (
+    atan_interval,
+    cos_interval,
+    ln_interval,
+    pow_real_interval,
+    sin_cos_interval,
+    sin_interval,
+    tan_interval,
+)
+
+TESTS = Path(__file__).resolve().parent
+if str(TESTS) not in sys.path:
+    sys.path.insert(0, str(TESTS))
+import elementary_oracle as oracle  # noqa: E402
+
+EXAMPLES = int(os.environ.get("CEEXP_FUZZ_EXAMPLES", "40"))
+CAP = elementary.CAP
+SCALES = (0, 1, 5, 16, 53, 64, 65, 128, 200, 330, 500)
+UNARY: dict[str, Callable[[BinInterval, int], BinInterval]] = {
+    "exp": exp_interval,
+    "ln": ln_interval,
+    "sin": sin_interval,
+    "cos": cos_interval,
+    "tan": tan_interval,
+    "atan": atan_interval,
+}
+
+Dyadic = tuple[int, int, int]  # lo, hi, bits
+Ends = tuple[int, int]
+
+
+def _capped(ends: Ends, p: int) -> Ends:
+    """The ends ``floor(2**p min)`` and ``ceil(2**p max)`` with ``p + CAP`` significant bits past ``2**CAP``."""
+    lo, hi = ends
+    a = max(0, abs(lo if lo >= 0 else lo + 1).bit_length() - p - CAP)
+    b = max(0, abs(hi - 1 if hi > 0 else hi).bit_length() - p - CAP)
+    return lo >> a << a, -(-hi >> b << b)
+
+
+def _optimal(name: str, boxes: tuple[Dyadic, ...], p: int) -> Ends | None:
+    """The oracle's enclosure; None when a pole of the tangent lies inside."""
+    try:
+        return _capped(oracle.optimal(name, boxes, p), p)
+    except AssertionError:
+        return None
+
+
+def _enclosure(name: str, box: Dyadic, p: int) -> Ends | None:
+    try:
+        out = UNARY[name](BinInterval(*box), p)
+    except ZeroDivisionError:
+        return None
+    assert out.bits == p and type(out.lo) is type(out.hi) is int
+    return out.lo, out.hi
+
+
+def _power(x: Dyadic, y: Dyadic, p: int) -> Ends:
+    out = pow_real_interval(BinInterval(*x), BinInterval(*y), p)
+    assert out.bits == p and type(out.lo) is type(out.hi) is int
+    return out.lo, out.hi
+
+
+def _boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
+    for _ in range(count):
+        e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
+        kind = rng.randrange(8)
+        if kind < 4:
+            lo = rng.getrandbits(max(1, e + rng.choice((-40, -20, -9, -3, -1, 0, 1, 2, 5, 9))))
+        elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
+            lo = 1 << rng.randrange(e + 4)
+        elif kind == 5:  # next to 1
+            lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
+        else:  # few significant bits
+            lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
+        width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))
+        if name == "ln" or name == "pow":
+            lo = max(1, lo)
+        elif rng.random() < 0.45:
+            lo = rng.choice((-lo, -lo, -width, -width // 2, 0))
+        if name != "exp" or max(abs(lo), abs(lo + width)) >> e < 400:
+            yield lo, lo + width, e
+
+
+class TestKernels(unittest.TestCase):
+    """The bounds of docs/elementary_functions.md, where roundings are large beside the values."""
+
+    def check(self, name: str, q: Fraction, w: int, v: int, u: int) -> Fraction:
+        """The share of the bound ``u`` that the error of ``v`` takes."""
+        guard = 24
+        while True:
+            lo, hi = oracle.enclosure(name, (q,), max(0, w + guard))
+            if w + guard >= 0 and (hi - lo) << 10 < u << guard:
+                break
+            guard = 2 * guard + 8
+        share = Fraction(max(abs(lo - (v << guard)), abs(hi - (v << guard))), u << guard)
+        self.assertLess(share, 1, (name, q, w, v, u))
+        return share
+
+    def test_series_and_reductions(self) -> None:
+        rng = random.Random(1)
+        worst = dict.fromkeys(("exp", "versin", "sine", "atanh", "atan", "ln", "angle"), Fraction(0))
+
+        def note(kind: str, share: Fraction) -> None:
+            worst[kind] = max(worst[kind], share)
+
+        for _ in range(60 * EXAMPLES):
+            w = rng.randrange(8, 60)
+            s = rng.randrange(1, 9)
+            t = rng.randrange(7 * (1 << w) // 10)
+            v, m = elementary._exp(t, w, s)
+            note("exp", self.check("exp", Fraction(t, 1 << w), w, v, m << s))
+            t = rng.randrange(2 << w)
+            u, m = elementary._versin(t, w, s)
+            note("versin", self.check("cos", Fraction(t, 1 << w), w, (1 << w) - u, m << 2 * s))
+            if t < 3 << w:  # the sine is positive up to pi
+                sin, err = elementary._sine(u, w, m << 2 * s)
+                note("sine", self.check("sin", Fraction(t, 1 << w), w, sin, err))
+            z = rng.randrange(-(1 << w - 2), (1 << w - 2) + 1)
+            v, m = elementary._odd_series(z, w, -1)
+            note("atan", self.check("atan", Fraction(z, 1 << w), w, v, m))
+            v, m = elementary._odd_series(z, w, 1)  # 2 atanh z = ln((1 + z) / (1 - z))
+            note("atanh", self.check("ln", Fraction((1 << w) + z, (1 << w) - z), w, 2 * v, 2 * m))
+        for _ in range(12 * EXAMPLES):
+            w = rng.choice((rng.randrange(24, 60), rng.randrange(60, 500)))
+            y = (1 << w) + rng.getrandbits(w)
+            v, m = elementary._ln(y, w)
+            note("ln", self.check("ln", Fraction(y, 1 << w), w, v, m))
+            n, d = rng.getrandbits(w), rng.randrange(1 << w - 1, 1 << w)
+            if rng.random() < 0.5:
+                n, d = d, max(1, n)
+            v, m = elementary._angle(n, d, w)
+            note("angle", self.check("atan", Fraction(n, d), w, v, m))
+        for kind, share in worst.items():  # bounds that are met, and not a hundred times too large either
+            self.assertGreater(share, Fraction(1, 25), (kind, float(share)))
+
+    def test_points(self) -> None:
+        rng = random.Random(2)
+        for _ in range(20 * EXAMPLES):
+            e = rng.choice((0, 3, 30, 64, 300))
+            n = max(1, rng.getrandbits(max(1, e + rng.choice((-20, -3, 0, 1, 5, 12)))))
+            w = rng.choice((8, 20, 64, 128, 260, 330, 700))
+            step = rng.randrange(1, 9)
+            gap = elementary._narrow(step, e, 8)  # any gap below 1/32 will do; the narrower, the finer the second value
+            relative = elementary._narrow(step, n.bit_length() - 1, 8)
+            q, q2 = Fraction(n, 1 << e), Fraction(n + gap, 1 << e)
+            for name, kernel, first, second in (
+                ("exp", elementary._exp_point, n, gap),
+                ("exp", elementary._exp_point, -n - gap, gap),
+                ("ln", elementary._ln_point, n, relative),
+                ("ln", elementary._ln_point, n + relative, -relative),
+                ("atan", elementary._atan_point, n, gap),
+            ):
+                v, u, w2, v2, u2 = kernel(first, second, e, w)
+                self.check(name, Fraction(first, 1 << e), w2, v, u)
+                self.check(name, Fraction(first + second, 1 << e), w2, v2, u2)
+            turn, w2, at, other = elementary._sin_cos_point(n, gap, e, w)
+            if turn >= 0:
+                self.assertEqual(turn, oracle._quarter_turns(q))
+                self.check("sin", q, w2, *at[:2])
+                self.check("cos", q, w2, *at[2:])
+                if other is not None:
+                    self.assertEqual(turn, oracle._quarter_turns(q2))
+                    self.check("sin", q2, w2, *other[:2])
+                    self.check("cos", q2, w2, *other[2:])
+
+
+class TestOptimalEnclosures(unittest.TestCase):
+    def test_unary_functions_against_the_oracle(self) -> None:
+        for name in UNARY:
+            rng = random.Random(f"elementary {name}")
+            for p in SCALES:
+                for box in _boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
+                    self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
+
+    def test_real_powers_against_the_oracle(self) -> None:
+        rng = random.Random("elementary pow")
+        for p in SCALES:
+            for x in _boxes("pow", rng, p, EXAMPLES):
+                f = rng.choice((0, 1, 2, 5, p + 32))
+                y_lo = rng.getrandbits(max(1, f + rng.choice((-p, -9, 0, 1, 3)))) * rng.choice((1, -1))
+                y = (y_lo, y_lo + rng.choice((0, 0, 1, 3, 1 << f)), f)
+                size = max(abs(end.bit_length() - x[2]) for end in x[:2]) + 1
+                if max(map(abs, y[:2])) * size >> f < 400:
+                    self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
+
+    def test_exact_powers(self) -> None:
+        rng = random.Random("exact powers")
+        for _ in range(10 * EXAMPLES):
+            k = rng.randrange(4)
+            root, shift = rng.randrange(1, 40), rng.randrange(-6, 7)
+            x = Fraction(root) ** (1 << k) * Fraction(2) ** (shift << k)
+            u = rng.choice((-5, -3, -1, 0, 1, 2, 3, 7))
+            e = max(0, -shift << k)
+            n = int(x * (1 << e))
+            p = rng.choice((0, 1, 7, 64, 200))
+            value = (Fraction(root) * Fraction(2) ** shift) ** u * (1 << p)
+            self.assertEqual(_power((n, n, e), (u, u, k), p), _capped((value.__floor__(), value.__ceil__()), p), (x, u, k, p))
+        self.assertEqual(_power((1, 9, 0), (0, 0, 0), 10), (1 << 10, 1 << 10))
+        self.assertEqual(_power((4, 4, 2), (-5, 7, 1), 10), (1 << 10, 1 << 10))
+        self.assertEqual(_power((4, 9, 0), (-1, 1, 1), 1), (0, 6))  # [1/3, 3]
+
+    def test_values_that_are_exact(self) -> None:
+        for p in (0, 1, 64, 5000):
+            one = 1 << p
+            for name, point, want in (("exp", 0, one), ("ln", 1, 0), ("sin", 0, 0), ("cos", 0, one), ("tan", 0, 0), ("atan", 0, 0)):
+                for e in (0, 200):
+                    self.assertEqual(_enclosure(name, (point << e, point << e, e), p), (want, want), (name, p, e))
+
+    def test_next_to_the_exact_values(self) -> None:
+        """Arguments at ``2**-k`` of the exact value, where ``f`` lies closer to a multiple of ``2**-p`` than any fixed number of guard bits."""
+        for k in (3, 20, 64, 200, 1500):
+            for p in (0, 1, 20, 63, 64, 200, 401):
+                for n in (1, -1, 3, -3):
+                    x = Fraction(n, 1 << k)
+                    for name in UNARY:
+                        q = 1 + x if name == "ln" else x
+                        e = q.denominator.bit_length() - 1
+                        box = (q.numerator, q.numerator, e)
+                        if k <= 200:
+                            self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
+                        else:  # one unit wide, on the side that the sign of the first term says
+                            base = 1 << p if name in ("exp", "cos") else 0
+                            below = n < 0 or name == "cos"
+                            self.assertEqual(_enclosure(name, box, p), (base - below, base - below + 1), (name, n, k, p))
+        tiny = (1, 1, 1000)
+        self.assertEqual(_power(((1 << 1000) + 1,) * 2 + (1000,), tiny, 64), (1 << 64, (1 << 64) + 1))
+        self.assertEqual(_power(((1 << 1000) - 1,) * 2 + (1000,), tiny, 64), ((1 << 64) - 1, 1 << 64))
+        self.assertEqual(_power(((4 << 700) + 1,) * 2 + (700,), (1, 1, 1), 64), (2 << 64, (2 << 64) + 1))
+        self.assertEqual(_power(((4 << 700) - 1,) * 2 + (700,), (1, 1, 1), 64), ((2 << 64) - 1, 2 << 64))
+
+    def test_around_the_multiples_of_a_quarter_turn(self) -> None:
+        for e in (10, 64, 300):
+            pi = oracle.enclosure("pi", (), e + 40)[0]
+            for k in (1, 2, 3, 4, 5, 6, 7, 10**6 + 1):
+                n = k * pi >> 41  # the last multiple of 2**-e below k pi / 2
+                for sign in (1, -1):
+                    lo, hi = sorted((sign * n, sign * (n + 1)))
+                    for p in (0, 30, 200):
+                        for box in ((lo, lo, e), (hi, hi, e), (lo, hi, e), (lo - 5, lo, e), (hi, hi + 5, e), (lo - 99, hi + 70, e)):
+                            for name in ("sin", "cos", "tan"):
+                                self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
+
+    def test_wide_intervals(self) -> None:
+        one = 1 << 40
+        self.assertEqual(_enclosure("sin", (0, 10, 0), 40), (-one, one))
+        self.assertEqual(_enclosure("cos", (0, 10, 0), 40), (-one, one))
+        self.assertEqual(_enclosure("sin", (-(10**30), 10**30, 3), 40), (-one, one))
+        self.assertEqual(_enclosure("cos", (-1, 1, 0), 40), _optimal("cos", ((-1, 1, 0),), 40))
+        self.assertIsNone(_enclosure("tan", (-1, 3, 0), 40))
+        self.assertIsNone(_enclosure("tan", (-(10**30), 10**30, 3), 40))
+        self.assertEqual(_enclosure("exp", (-(10**30), 0, 0), 40), (0, one))
+        self.assertEqual(_enclosure("exp", (-(10**30), -(10**29), 0), 40), (0, 1))
+        self.assertEqual(_enclosure("atan", (-(10**30), 10**30, 0), 40), _optimal("atan", ((-(10**30), 10**30, 0),), 40))
+        self.assertEqual(_enclosure("ln", (1, 1 << 200, 100), 40), _optimal("ln", ((1, 1 << 200, 100),), 40))
+
+    def test_large_ends_keep_a_bounded_number_of_bits(self) -> None:
+        for p in (0, 64, 500):
+            for x in (88, 89, 90, 5000, 10**6):  # 2**128 lies between exp(88) and exp(89)
+                out = exp_interval(BinInterval(x, x, 0), p)
+                digits = out.lo // (out.lo & -out.lo)
+                self.assertLessEqual(digits.bit_length(), p + CAP)
+                unit = 1 << max(0, out.lo.bit_length() - p - CAP)
+                self.assertEqual(out.hi - out.lo, unit)
+            for x, y in ((3, 100), (3, 10**5), (10**9, 77)):
+                exact = x**y << p
+                self.assertEqual(_power((x, x, 0), (y, y, 0), p), _capped((exact, exact), p))
+
+    def test_errors(self) -> None:
+        one = BinInterval(1, 1, 0)
+        for fn in (*UNARY.values(), sin_cos_interval, lambda x, bits: pow_real_interval(x, x, bits)):
+            with self.assertRaisesRegex(ValueError, "bits must be non-negative"):
+                fn(one, -1)
+        for lo in (0, -1):
+            with self.assertRaisesRegex(ValueError, r"ln\(x\) requires strictly positive interval \(lo > 0\)"):
+                ln_interval(BinInterval(lo, 1, 0), 10)
+            with self.assertRaisesRegex(ValueError, r"real power x\*\*y requires x > 0"):
+                pow_real_interval(BinInterval(lo, 1, 0), one, 10)
+        with self.assertRaisesRegex(ZeroDivisionError, "interval divisor contains zero"):
+            tan_interval(BinInterval(1, 2, 0), 10)
+
+
+class TestTheAlgorithmDoesNotShow(unittest.TestCase):
+    """The enclosure is a property of the function: neither the scale it is computed at, nor the method, nor the calls before
+    may change it."""
+
+    def arguments(self, seed: int, p: int) -> Iterator[tuple[str, Dyadic]]:
+        rng = random.Random(seed)
+        for name in UNARY:
+            for width in (0, 3, 1 << p // 3):
+                yield name, (n := rng.getrandbits(p + 34), n + width, p + 32)
+
+    def test_a_coarser_scale_rounds_a_finer_one(self) -> None:
+        for p in (100, 1000, 3000, 9000):
+            for name, box in self.arguments(p, p):
+                fine = _enclosure(name, box, p + 77)
+                coarse = _enclosure(name, box, p)
+                if fine is None:
+                    self.assertIsNone(coarse)
+                else:
+                    self.assertEqual(coarse, (fine[0] >> 77, -(-fine[1] >> 77)), (name, box, p))
+            x, y = ((n := random.Random(p).getrandbits(p + 33) | 1, n + 3, p + 32) for _ in range(2))
+            low, high = _power(x, y, p + 77)
+            self.assertEqual(_power(x, y, p), (low >> 77, -(-high >> 77)))
+
+    def test_both_methods_of_ln_and_atan_agree(self) -> None:
+        for p in (40, 300, 700):
+            for name, box in self.arguments(p, p):
+                outs = set()
+                for direct in (32, 10**9):
+                    with mock.patch.object(elementary, "DIRECT", direct):
+                        outs.add(_enclosure(name, box, p))
+                self.assertEqual(len(outs), 1, (name, box, p))
+
+    def test_the_number_type_does_not_matter(self) -> None:
+        if _backend.gmpy2 is None:
+            self.skipTest("gmpy2 is not in use")
+        for p in (40, 700):
+            for name, box in self.arguments(p + 1, p):
+                outs = set()
+                for limit in (0, 10**9):
+                    with mock.patch.object(elementary, "MPZ_BITS", limit):
+                        outs.add(_enclosure(name, box, p))  # which checks that the ends are ints
+                self.assertEqual(len(outs), 1, (name, box, p))
+
+    def test_earlier_calls_do_not_matter(self) -> None:
+        cases = [case for p in (64, 900) for case in self.arguments(p + 2, p)]
+        fresh = []
+        for name, box in cases:
+            with mock.patch.dict(elementary._kept, clear=True):
+                fresh.append(_enclosure(name, box, box[2] - 32))
+        self.assertEqual([_enclosure(name, box, box[2] - 32) for name, box in reversed(cases)], fresh[::-1])
+
+    def test_the_constants_kept_are_bounded(self) -> None:
+        with mock.patch.dict(elementary._kept, clear=True), mock.patch.object(elementary, "KEEP", 1000):
+            for w in (10, 500, 990, 3000, 700):
+                lo, hi = oracle.enclosure("ln2", (), w + 40)
+                self.assertEqual({lo >> 40, hi >> 40}, {elementary._constant("ln2", w)})
+                self.assertLessEqual(elementary._kept["ln2", 0][0], 1000)
+
+    def test_python_and_gmpy2_agree(self) -> None:
+        for p in (64, 450, 2000):
+            for name, box in self.arguments(p + 3, p):
+                with _backend.force_stdlib():
+                    want = _enclosure(name, box, p)
+                context: Any = _backend.force_backend("gmpy2") if _backend.gmpy2 is not None else nullcontext()
+                with context:
+                    self.assertEqual(_enclosure(name, box, p), want, (name, box, p))
+
+
+if __name__ == "__main__":
+    unittest.main()

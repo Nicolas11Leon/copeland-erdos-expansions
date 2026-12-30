@@ -181,6 +181,8 @@ Version 4 adds Rust twins of the constants of `ceexp.compute.constants` and of t
 | `sin_cos_interval(x, bits)` | `transcendentals.sin_cos_interval` | pair of dyadic intervals `(sin, cos)` |
 | `pow_real_interval(x, y, bits)` | `transcendentals.pow_real_interval` | dyadic interval |
 
+**Since 4.3.0** the elementary functions return the optimal enclosure ([ADR-0017](../adrs/0017-recintos-optimos-de-las-funciones-elementales.md)), which these kernels do not: they return the wider one of 4.2.1. `ceexp` computes the functions in Python (`ceexp.compute._elementary`) and forwards only the constants, until contract version 15 returns the same bits (#555). What follows on `exp`, `ln`, `atan`, `sin_cos` and `pow_real` describes 4.2.1 and the kernels of `ceexp-core` up to 4.2.
+
 ### Dispatch
 
 A public function forwards a call when the native module is active, `bits` is an exact `int` from 0 to `2**63 - 1`, and every interval argument is a `BinInterval` whose three fields are exact `int` and whose `bits` fits in a signed 64-bit integer (for `pow_real_interval`, both `x` and `y`). A negative `bits` stays in Python, which rejects it at once. `sin_interval`, `cos_interval` and `tan_interval` stay Python wrappers over `sin_cos_interval`; the quotient in `tan_interval` forwards on the terms of `iv_div`.

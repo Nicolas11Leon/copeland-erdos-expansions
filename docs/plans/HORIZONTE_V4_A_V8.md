@@ -1,9 +1,9 @@
 # Horizonte Arquitectónico y Matemático de Largo Plazo (`ceexp v4.0` $\to$ `v8.0+`)
 
 - **Estado:** Documento vivo de visión y ruta (sujeto a revisión empírica en cada Phase-Gate).
-- **Fecha:** 2026-12-21.
-- **Línea base en producción:** `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (5 ruedas reproducibles + `wasm32`, contrato `13`, 716 tests) + `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) + 22 manuscritos publicados (`P1`–`P22`, Paper 23 `LP26w` en PR `#416`).
-- **Relación con otros planes:** Complementa el backlog activo [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), los ciclos cerrados [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md) y [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
+- **Fecha:** 2026-12-30.
+- **Línea base en producción:** `ceexp 4.2.1` + `ceexp-core 4.2.1` en PyPI (5 ruedas `abi3` y sdist, contrato `14`, 1.070 pruebas) + `ceexp-bigint 0.1.1` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) + 25 manuscritos (`P1`–`P25`; 24 publicados como *preprint* y `P5` en preparación para JOSS).
+- **Relación con otros planes:** Complementa el plan en curso [`BACKLOG_V4_3.md`](BACKLOG_V4_3.md), los ciclos cerrados [`BACKLOG_V4_2_1.md`](BACKLOG_V4_2_1.md), [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md) y [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
 
 > **Principio rector:** Ninguna versión futura se inicia sin cerrar la anterior con paridad bit-a-bit contra Python `stdlib`, pruebas en hardware real/CI y cero regresiones en la telemetría. Cada generación construye sobre los cimientos exactos de la anterior sin reescribir ni desperdiciar trabajo.
 
@@ -16,11 +16,12 @@ flowchart LR
     V3["v3.0.1 (PyPI)\nRust puro + 5 ruedas\nreproducibles + wasm32"] --> V4["v4.0.0 (Publicado)\nBigInt 100% propio +\nASM quirurgico CPU"]
     V4 --> V41["v4.1.0 (Publicado)\n.ceexp v3 + Merkle +\nceexp-bigint + Ball"]
     V41 --> V42["v4.2.0 (Cerrado)\nContratos + tau_2 71x +\nBall nativo + Streaming +\nLotes 8 B + censo 10^14"]
-    V42 --> V43["v4.3.0 (Proximo)\nComplexBall + FFT/Fourier\n+ tanh-sinh certificado\n+ Hurwitz CF"]
-    V43 --> V5["v5.0.0\nceexp[gpu] (wgpu)\nBarridos masivos\n10^10 - 10^12"]
+    V42 --> V43["v4.3.0 (En curso)\nElementales optimas +\nNLPComplex + Fourier +\ntanh-sinh + Hurwitz CF"]
+    V43 --> V44["v4.4.0\nElementales con tablas +\nvarios primos +\nGauss-Legendre"]
+    V44 --> V5["v5.0.0\nceexp[gpu] (wgpu)\nBarridos masivos\n10^10 - 10^12"]
     V5 --> V6["v6.0.0\nASM por microarquitectura\n(AVX-512/SDE, Zen, M-series,\nSVE2, RVV) + ABI C"]
-    V6 --> V7["v7.0.0\nPSLQ/LLL + Bolas en C\n+ Meissel-Lehmer +\nNTT out-of-core NVMe"]
-    V7 --> V8["v8.0.0+\nPuente certificado Lean 4,\nQ_p / Q(alpha), ECM/ECPP,\nintegracion Tanh-Sinh y DSL JIT"]
+    V6 --> V7["v7.0.0\nPSLQ/LLL + ceros complejos\n+ Meissel-Lehmer +\nNTT out-of-core NVMe"]
+    V7 --> V8["v8.0.0+\nPuente certificado Lean 4,\nQ_p / Q(alpha), ECM/ECPP,\ncubatura certificada y DSL JIT"]
 ```
 
 ---
@@ -44,6 +45,18 @@ flowchart LR
   1. **Contenedor híbrido `.ceexp` (`schema_version = 3`):** cabecera JSON pequeña (~1 KB, legible y auto-descriptiva) + cuerpo binario puro con codificación entrópica (`Elias-γ` / `Golomb-Rice` / `tANS`) sin dependencias externas y verificable en ~30 líneas de Python `stdlib`.
   2. **Certificados de Checkpoints + Árbol de Merkle por bloques:** permite sellar y auditar cientos de millones o miles de millones de términos en pocos kilobytes (guardando estado de entrada/salida, `SHA-256` por bloque, estadísticas exactas y `merkle_root_sha256`).
   3. **Cruce Python de bajo coste (`PyBuffer` / `array('Q')` / *streaming*):** elimina el coste dominante de instanciar millones de `int` de Python en `primes_up_to`, `rad_window` y expansiones largas.
+
+---
+
+## `v4.4.0` — Funciones Elementales e Integrales a la Altura de Arb/FLINT
+
+- **Motivación:** la `4.3.0` ([`BACKLOG_V4_3.md`](BACKLOG_V4_3.md)) lleva las funciones elementales al nivel de MPFR o mejor. Arb/FLINT sigue por delante: con datos publicados y en otra máquina, entre 1,4 y 1,9 veces a 1.000 cifras y unas 3 a 10.000. En integrales suaves, sus nodos de Gauss–Legendre piden varias veces menos puntos que la doble exponencial.
+- **Entregables:**
+  1. **Tablas de valores** hasta unos 1.024 bits, con un tamaño fijo y pequeño, que ahorran la mayor parte de la serie (Johansson 2014).
+  2. **Reducción del argumento con logaritmos de varios primos** desde unos 3.000 bits (Johansson 2022).
+  3. **Producto que calcula solo la mitad alta** en `ceexp-bigint`, porque en coma fija la otra mitad se descarta.
+  4. **Gauss–Legendre certificado,** con nodos demostrados y guardados por precisión, para integrandos analíticos también en los extremos.
+- **Regla:** ningún resultado cambia. El recinto óptimo de la `4.3.0` no depende del algoritmo, así que cada pieza se comprueba contra la anterior bit a bit.
 
 ---
 
@@ -77,7 +90,7 @@ flowchart LR
 
 - **Entregables:**
   1. **Detector automático de relaciones (`PSLQ` + reducción de retículos `LLL` certificados):** búsqueda rigurosa de dependencias lineales/algebraicas entre constantes de concatenación ($\mathcal{C}_b$, $\Phi_b$, $\mathcal{L}_b$), $\pi$, $\zeta(k)$ y $\ln 2$, y generación de candidatos `abc` de alta calidad.
-  2. **Aritmética de Bolas Complejas ($\mathbb{C}$) y Enteros Gaussianos ($\mathbb{Z}[i]$) estilo `Arb`:** Fracciones Continuas de Hurwitz, localización certificada de ceros complejos de $\zeta(s)$ y de $F_b(s)$ (Paper 15), y funciones $L$ de Dirichlet con encierros rigurosos.
+  2. **Análisis complejo certificado:** localización certificada de ceros complejos de $\zeta(s)$ y de $F_b(s)$ (Paper 15), y funciones $L$ de Dirichlet con encierros rigurosos. La aritmética compleja, los enteros de Gauss y las fracciones continuas de Hurwitz, que estaban aquí, pasan a la `v4.3.0` ([`BACKLOG_V4_3.md`](BACKLOG_V4_3.md)).
   3. **Contador analítico de primos (`Meissel–Lehmer` / `Deleglise–Rivat`) + extracción aleatoria de dígitos:** evaluación de $\pi(x)$ hasta $10^{16}$–$10^{18}$ en segundos para saltar directo a la ventana del dígito $10^{15}$ de Copeland–Erdős con pocos megabytes de RAM.
   4. **NTT *out-of-core* sobre NVMe (`io_uring`) + cómputo distribuido verificado por Merkle:** rompe el techo de RAM física ($10^{10}$–$10^{12}$ dígitos en SSD NVMe) y permite distribuir barridos verificables entre varios nodos (estilo GIMPS / ABC@Home).
 
@@ -91,8 +104,8 @@ flowchart LR
    - Multiplicación polinomial NTT/Kronecker sobre $\mathbb{Z}[x]$ y $\mathbb{F}_p[x]$, factorización Zassenhaus/LLL, y aritmética **$p$-ádica certificada con dígitos de Teichmüller** (conectando directamente con Papers 8 y 12).
 3. **Factorización Moderna y Primalidad Certificada 100 % Propias (`ECM` + `SIQS` + `ECPP`):**
    - Extiende el motor de enteros de 64 bits (Pollard-Brent) a enteros de **100–300 dígitos** con curvas elípticas (`ECM`), criba cuadrática (`SIQS`) y certificados de primalidad verificables (`ECPP`).
-4. **Integración Numérica Certificada en Alta Precisión (`Tanh–Sinh` / Doble Exponencial en $\mathbb{C}$):**
-   - Certificación automática de integrales oscilatorias de Borwein (Paper 14), transformadas de Mellin y constantes espectrales con cotas rigurosas del integrando en el plano complejo.
+4. **Integración certificada en varias dimensiones y transformadas integrales:**
+   - Cubatura con cotas rigurosas, transformadas de Mellin y constantes espectrales. La integración en una dimensión con `tanh–sinh`, que estaba aquí, pasa a la `v4.3.0` ([`BACKLOG_V4_3.md`](BACKLOG_V4_3.md)).
 5. **DSL Simbólico-Numérico Compilado (Grafo de Expresiones sobre Bolas y Limbs):**
    - Permite definir nuevas series, recurrencias y operadores en alto nivel (Python/TOML) y compilarlos en vuelo a un grafo optimizado de operaciones nativas sin cruzar el intérprete de Python por término.
 6. **Motor Inverso de Entropía, Perturbación y Modelos Nulos (etiqueta `Heuristic`):**

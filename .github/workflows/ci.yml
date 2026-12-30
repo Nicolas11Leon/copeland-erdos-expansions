@@ -88,7 +88,7 @@ jobs:
       - name: Full suite on the rust backend
         env:
           CEEXP_BACKEND: rust
-        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp scripts/run_tests.py
       - name: Research verifiers and JOSS scripts on the rust backend
         env:
           CEEXP_BACKEND: rust
@@ -121,7 +121,10 @@ jobs:
     # Release platforms of 3.0 (#264, ADR-0010). Each entry runs the Rust tests, builds the
     # ceexp-core wheel the way the release does, twice from a clean build directory, and
     # requires the two wheels to be identical. It then runs the whole suite on pure Python,
-    # before the wheel is installed, and again on the installed wheel with CEEXP_BACKEND=rust.
+    # before the wheel is installed, and again on the installed wheel with CEEXP_BACKEND=rust,
+    # both times with as many test files at the same time as the runner has processors
+    # (scripts/run_tests.py, 4.3.0). test-stdlib and test-optional-backends keep running the
+    # suite in one process, with the command of the documentation.
     # Python 3.11 is the floor of the abi3 wheel and 3.14 the newest release; each runs on
     # Linux, macOS and Windows.
     name: platforms (${{ matrix.platform }}, Python ${{ matrix.python-version }})
@@ -188,13 +191,13 @@ jobs:
       - name: Full suite on pure Python, before ceexp-core is installed
         run: |
           pip install hypothesis
-          PYTHONPATH=src python -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+          PYTHONPATH=src python -W error::DeprecationWarning:ceexp scripts/run_tests.py
       - name: Install the wheel
         run: pip install rust/ceexp_py/dist/*.whl
       - name: Full suite on the installed wheel
         env:
           CEEXP_BACKEND: rust
-        run: PYTHONPATH=src python -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+        run: PYTHONPATH=src python -W error::DeprecationWarning:ceexp scripts/run_tests.py
 
   wasm:
     # The configuration of targets without threads (#264, ADR-0010): ceexp_core without its
@@ -224,13 +227,9 @@ jobs:
 
   asm-levels:
     # Limb kernels of ceexp-bigint (#292, ADR-0012). The tests of ceexp-bigint and ceexp_core run
-    # at each level that CEEXP_ASM_MODE allows on the runner, then on x86_64 CPUs emulated
-    # by QEMU without the extensions: qemu64 (no BMI2, ADX or AVX2), Haswell (BMI2 and AVX2
-    # but no ADX), Broadwell (ADX), Broadwell without FMA (AVX2 alone, which the level avx2
-    # does not take) and Skylake-Client (the client cores up to Comet Lake, AVX2 without
-    # AVX-512; #308). Any SIGILL, any version of a kernel that differs from the scalar mirror
-    # (tests/parity.rs), or an emulated CPU that gets another level than its features call
-    # for (cpu_report --expect), fails the job. A level that the runner lacks runs the
+    # at each level that CEEXP_ASM_MODE allows on the runner; asm-emulated runs them on CPUs
+    # that lack some of the extensions. Any SIGILL and any version of a kernel that differs from
+    # the scalar mirror (tests/parity.rs) fail the job. A level that the runner lacks runs the
     # highest level it has; cpu_report prints the level of each run.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -251,18 +250,41 @@ jobs:
       - name: Parity of every level with the scalar mirror, 100,000 cases per property
         working-directory: rust
         run: PROPTEST_CASES=100000 cargo test -p ceexp-bigint --release --locked --test parity
-      - name: Install QEMU user-mode emulation and the musl target
+
+  asm-emulated:
+    # The tests of asm-levels on x86_64 CPUs emulated by QEMU without the extensions: qemu64 (no
+    # BMI2, ADX or AVX2), Haswell (BMI2 and AVX2 but no ADX), Broadwell (ADX), Broadwell without
+    # FMA (AVX2 alone, which the level avx2 does not take) and Skylake-Client (the client cores
+    # up to Comet Lake, AVX2 without AVX-512; #308). Any SIGILL, or an emulated CPU that gets
+    # another level than its features call for (`level`, checked by cpu_report --expect), fails
+    # the job.
+    name: asm-emulated (${{ matrix.cpu }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: "qemu64", level: baseline }
+          - { cpu: "Haswell-noTSX", level: baseline }
+          - { cpu: "Broadwell-noTSX", level: avx2 }
+          - { cpu: "Broadwell-noTSX,fma=off", level: adx }
+          - { cpu: "Skylake-Client-noTSX-IBRS", level: avx2 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain, QEMU user-mode emulation and the musl target
         run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          rustup target add x86_64-unknown-linux-musl
           sudo apt-get update
           sudo apt-get install -y qemu-user
-          rustup target add x86_64-unknown-linux-musl
-      - name: Tests on CPUs emulated by QEMU
+      - name: Tests on the emulated CPU
         working-directory: rust
         # The glibc of the runner comes from Ubuntu's amd64v3 archive and executes
         # x86-64-v3 instructions, which qemu64 lacks. The emulated binaries link musl
         # statically instead, built for the x86-64 baseline, so the only instructions past
         # it are those of the kernels that the dispatch chooses.
-        # Each CPU comes with the level that the dispatch must choose on it, after the colon.
         # The tests run on one thread here (V421-1.6, #531). With several, the harness
         # sometimes failed to write a line of its output, with EFAULT ("io error when
         # listing tests: ... Bad address"), while other test threads mapped and unmapped
@@ -270,19 +292,24 @@ jobs:
         # guest pages without a lock, and that lookup can miss while another thread
         # changes the table. The same bytes went out from the same buffer when the process
         # exited. On one thread the harness writes a test's name before starting its
-        # thread and its result after joining it. The native runs above keep their threads.
+        # thread and its result after joining it. The native runs of asm-levels keep their
+        # threads.
+        # The two tests that measure the memory of the balls take 59 % of the time under
+        # emulation (736 of 1,244 s on qemu64), so they run beside the others (4.3.0): `rest`
+        # leaves out those two by name, and `memory` runs the two files that hold them, whole.
+        # With the five CPUs at the same time on one runner the job took 21 to 23 minutes.
         env:
           RUST_TEST_THREADS: "1"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER: qemu-x86_64 -cpu ${{ matrix.cpu }}
         run: |
-          for spec in qemu64:baseline Haswell-noTSX:baseline Broadwell-noTSX:avx2 \
-              Broadwell-noTSX,fma=off:adx Skylake-Client-noTSX-IBRS:avx2; do
-            cpu=${spec%:*}
-            echo "=== qemu-x86_64 -cpu $cpu"
-            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
-            cargo run -q -p ceexp-bigint --release --locked --target x86_64-unknown-linux-musl \
-              --example cpu_report -- --expect "${spec##*:}"
-            cargo test -p ceexp-bigint -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
-          done
+          flags="--release --locked --target x86_64-unknown-linux-musl"
+          cargo test -q --no-run -p ceexp-bigint -p ceexp_core $flags
+          cargo run -q -p ceexp-bigint $flags --example cpu_report -- --expect ${{ matrix.level }}
+          ../scripts/run_together.sh \
+            memory "cargo test -p ceexp_core $flags --test ball_elementary_memory --test ball_memory" \
+            rest "cargo test -p ceexp-bigint -p ceexp_core $flags -- \
+              --skip ball_elementary_functions_peak_at_most_as_their_twins \
+              --skip ball_sequences_take_half_the_memory_of_interval_sequences"
 
   sde:
     # The AVX-512 IFMA versions of ceexp-bigint (ADR-0012), which no runner is sure to have,
@@ -331,25 +358,33 @@ jobs:
     # of its division, gcds, roots, modular powers and radix conversions, on shorter lists
     # of lengths and transforms with smaller leaves under Miri (#297 to #302), with those of
     # the hook through which a host lends the engine its threads (ADR-0015), and the tests of
-    # the balls of ceexp_core. The job took from 14 to 30 minutes on GitHub's runners in
-    # December 2026, and was cancelled at its former limit of 30 (#407), hence 45.
+    # the balls of ceexp_core. The job took from 14 to 43 minutes on GitHub's runners in
+    # December 2026, and was cancelled at its former limit of 30 (#407), hence 45. Since
+    # 4.3.0 its parts run at the same time: Miri runs the tests of a binary one after another,
+    # on one core.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned nightly toolchain with Miri
         run: rustup toolchain install nightly-2026-12-15 --profile minimal --component miri,rust-src
-      - name: The limb kernels of ceexp-bigint under Miri
+      - name: Build the tests under Miri
         working-directory: rust
         run: |
           cargo +nightly-2026-12-15 miri setup
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- asm::
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --test parity
-      - name: The integer engine of ceexp-bigint, and the balls of ceexp_core, under Miri
+          cargo +nightly-2026-12-15 miri test --no-run -p ceexp-bigint --locked --no-default-features --lib --test parity
+          cargo +nightly-2026-12-15 miri test --no-run -p ceexp_core --locked --no-default-features --lib
+      - name: The limb kernels and the integer engine of ceexp-bigint, and the balls of ceexp_core
         working-directory: rust
         run: |
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- raw:: mul:: toom:: ntt:: div:: gcd:: root:: modpow:: radix:: threads::
-          cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- ball
+          bigint="cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features"
+          core="cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features"
+          ../scripts/run_together.sh \
+            "limb kernels" "$bigint --lib -- asm::" \
+            "parity" "$bigint --test parity" \
+            "engine 1" "$bigint --lib -- raw:: mul:: toom:: ntt:: threads::" \
+            "engine 2" "$bigint --lib -- div:: gcd:: root:: modpow:: radix::" \
+            "balls" "$core --lib -- ball"
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies
@@ -484,7 +519,7 @@ jobs:
           CEEXP_BACKEND: rust
           CEEXP_ASM_MODE: scalar
           CEEXP_FUZZ_EXAMPLES: "400"
-        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp scripts/run_tests.py
       - name: Research verifiers and JOSS scripts on stdlib, gmpy2 and rust
         run: PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust
 
@@ -508,15 +543,21 @@ jobs:
         run: |
           rustup toolchain install nightly-2026-12-15 --profile minimal --component rust-src
           cargo +nightly-2026-12-15 install cargo-fuzz --version 0.13.2 --locked
-      - name: Two minutes per target
+      - name: Every target at the same time
+        # Seven targets share the four processors of the runner, two cores of two threads each
+        # on x86_64. In eight minutes each one makes at least the runs of the two minutes that it
+        # had for itself until 4.2.1, when they ran one after another for 15 minutes.
         working-directory: rust
         run: |
           host=$(rustc +nightly-2026-12-15 -vV | sed -n 's/^host: //p')
+          cargo +nightly-2026-12-15 fuzz build --careful --target "$host"
+          parts=()
           for target in $(cargo +nightly-2026-12-15 fuzz list); do
-            echo "=== $target"
-            cargo +nightly-2026-12-15 fuzz run --careful --target "$host" "$target" -- \
-              -max_total_time=120 -max_len=8192 -rss_limit_mb=4096
+            parts+=("$target" "
+              cargo +nightly-2026-12-15 fuzz run --careful --target $host $target -- \
+                -max_total_time=480 -max_len=8192 -rss_limit_mb=4096")
           done
+          ../scripts/run_together.sh "${parts[@]}"
 
   calibrate:
     # The calibration of the engine's thresholds on aarch64 (#309): the script times the
@@ -629,19 +670,73 @@ jobs:
   compile-papers:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TEXLIVE_PACKAGES: >-
+        texlive-latex-base
+        texlive-latex-recommended
+        texlive-latex-extra
+        texlive-pictures
+        texlive-fonts-recommended
+        lmodern
+        latexmk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install TeX Live and latexmk
+      # The .deb files of TeX Live (about 125 MB) come from the Actions cache when it holds
+      # them. A typical run downloads them in seconds, but the Ubuntu mirror has served them
+      # at about 200 kB/s, which ran the install past the 15 minutes of the job (#483). The
+      # key is the list of files that apt resolves, with their sizes and SHA-512 sums, so a
+      # new version of any of them makes a new entry.
+      - name: Resolve the TeX Live packages
+        id: texlive
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
+          read -ra packages <<< "$TEXLIVE_PACKAGES"
+          debs="$RUNNER_TEMP/texlive-debs"
+          mkdir -p "$debs"
+          # The files that apt would fetch into the empty directory, then their SHA-512
+          # sums from the signed indices (install --print-uris shows only MD5 sums).
+          apt-get install --print-uris -qq --no-install-recommends \
+            -o Dir::Cache::Archives="$debs" "${packages[@]}" > "$RUNNER_TEMP/texlive-resolved.txt"
+          awk '{ split($2, f, "_"); v = f[2]; gsub("%3a", ":", v); print f[1] "=" v }' \
+            "$RUNNER_TEMP/texlive-resolved.txt" > "$RUNNER_TEMP/texlive-versions.txt"
+          xargs -r apt-get download --print-uris < "$RUNNER_TEMP/texlive-versions.txt" \
+            | awk '{ print $2, $3, $4 }' | sort > "$RUNNER_TEMP/texlive-debs.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/texlive-debs.txt") files to install, $(awk '{ s += $2 } END { print s + 0 }' "$RUNNER_TEMP/texlive-debs.txt") bytes"
+          echo "key=texlive-debs-$RUNNER_OS-$RUNNER_ARCH-$(sha256sum < "$RUNNER_TEMP/texlive-debs.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the TeX Live packages from the cache
+        id: texlive-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/texlive-debs/*.deb
+          key: ${{ steps.texlive.outputs.key }}
+      - name: Install TeX Live and latexmk
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          read -ra packages <<< "$TEXLIVE_PACKAGES"
+          debs="$RUNNER_TEMP/texlive-debs"
+          # apt takes a file of the expected name and size in its archive directory without
+          # checking its hash, so every restored file must match its SHA-512 in the signed
+          # indices; a file that does not is deleted, and apt downloads it again.
+          for deb in "$debs"/*.deb; do
+            file="${deb##*/}"
+            sum="$(awk -v f="$file" '$1 == f { print $3 }' "$RUNNER_TEMP/texlive-debs.txt")"
+            if [[ "$sum" != SHA512:* ]] || ! printf '%s  %s\n' "${sum#SHA512:}" "$deb" | sha512sum --check --status; then
+              echo "::warning::$file from the cache does not match the signed index; downloading it again"
+              rm -f "$deb"
+            fi
+          done
           sudo apt-get install -y --no-install-recommends \
-            texlive-latex-base \
-            texlive-latex-recommended \
-            texlive-latex-extra \
-            texlive-pictures \
-            texlive-fonts-recommended \
-            lmodern \
-            latexmk
+            -o Dir::Cache::Archives="$debs" "${packages[@]}"
+      - name: Save the TeX Live packages to the cache
+        if: steps.texlive-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/texlive-debs/*.deb
+          key: ${{ steps.texlive.outputs.key }}
       - name: Compile all LaTeX manuscripts and check logs
         shell: bash
         run: |

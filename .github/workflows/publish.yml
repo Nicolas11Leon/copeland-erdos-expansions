@@ -90,7 +90,7 @@ jobs:
           CEEXP_BACKEND: rust
         run: |
           pip install hypothesis rust/ceexp_py/dist/*.whl
-          PYTHONPATH=src python -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+          PYTHONPATH=src python -W error::DeprecationWarning:ceexp scripts/run_tests.py
       - name: Upload the wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

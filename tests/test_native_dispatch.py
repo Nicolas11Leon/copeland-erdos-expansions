@@ -2,9 +2,10 @@
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
-cylinder and prediction, and ``ceexp.compute.constants`` and
-``ceexp.compute.transcendentals`` forward every constant and transcendental function
-at every precision. ``ceexp.expansions`` forwards its certified Engel, Pierce, Lüroth,
+cylinder and prediction, and ``ceexp.compute.constants`` forwards every constant at every
+precision. The elementary functions return the optimal enclosure since ceexp 4.3.0, which the
+kernels of contract version 14 do not: they stay in Python and forward only the constants they
+use until contract version 15 (#555). ``ceexp.expansions`` forwards its certified Engel, Pierce, Lüroth,
 continued-fraction and greedy Egyptian kernels, and ``ceexp.oppenheim`` its two loops
 for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
 ``auto`` backend keeps ``gmpy2`` above measured sizes. Contract version 6 adds the
@@ -47,6 +48,7 @@ from ceexp import zeta as zt
 from ceexp.analyzers import modular_stats as ms
 from ceexp.analyzers import pattern_finder as pf
 from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
+from ceexp.compute import _elementary
 from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
 from ceexp.compute import interval_ops as io
@@ -184,19 +186,23 @@ THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
     ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 5), io._NATIVE_MIN_BITS_ROOT),
 ]
 
-# Constants and transcendental functions forward at every precision:
-# (kernels called, builder of (function, *args) at a given precision).
-TRANSCENDENTAL_CASES: list[tuple[list[str], Callable[[int], tuple[Any, ...]]]] = [
-    (["pi_interval"], lambda t: (const.pi_interval, t)),
-    (["e_interval"], lambda t: (const.e_interval, t)),
-    (["ln2_interval"], lambda t: (const.ln2_interval, t)),
-    (["exp_interval"], lambda t: (const.exp_interval, _iv(t + 8), t)),
-    (["ln_interval"], lambda t: (trans.ln_interval, _iv(t + 8), t)),
-    (["atan_interval"], lambda t: (trans.atan_interval, _iv(t + 8), t)),
-    (["sin_cos_interval"], lambda t: (trans.sin_cos_interval, _iv(t + 8), t)),
-    (["sin_cos_interval"], lambda t: (trans.sin_interval, _iv(t + 8), t)),
-    (["sin_cos_interval"], lambda t: (trans.cos_interval, _iv(t + 8), t)),
-    (["pow_real_interval"], lambda t: (trans.pow_real_interval, _iv(t + 8), _iv(t + 8, 2), t)),
+# The constants forward at every precision: (kernel called, builder of (function, *args) at a given precision).
+CONSTANT_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]]]] = [
+    ("pi_interval", lambda t: (const.pi_interval, t)),
+    ("e_interval", lambda t: (const.e_interval, t)),
+    ("ln2_interval", lambda t: (const.ln2_interval, t)),
+]
+
+# The elementary functions, which forward only the constants.
+ELEMENTARY_CASES: list[Callable[[int], tuple[Any, ...]]] = [
+    lambda t: (const.exp_interval, _iv(t + 8), t),
+    lambda t: (trans.ln_interval, _iv(t + 8), t),
+    lambda t: (trans.atan_interval, _iv(t + 8), t),
+    lambda t: (trans.sin_cos_interval, _iv(t + 8), t),
+    lambda t: (trans.sin_interval, _iv(t + 8), t),
+    lambda t: (trans.cos_interval, _iv(t + 8), t),
+    lambda t: (trans.tan_interval, _iv(t + 8), t),
+    lambda t: (trans.pow_real_interval, _iv(t + 8), _iv(t + 8, 2), t),
 ]
 
 
@@ -240,7 +246,7 @@ class TestCallNative(unittest.TestCase):
             (trans.tan_interval, _iv(300), 300),
             (trans.ln_interval, io.BinInterval(0, 1, 0), 64),
         ]
-        cases += [build(200) for _, build in TRANSCENDENTAL_CASES]
+        cases += [build(200) for _, build in CONSTANT_CASES] + [build(200) for build in ELEMENTARY_CASES]
         for fn, *args in cases:
             with _backend.force_stdlib():
                 expected = _outcome(fn, *args)
@@ -330,17 +336,20 @@ class TestDispatchPolicy(DispatchCase):
         for fn, *args in cases:
             self.assertEqual(self.check(fn, *args), [], fn.__name__)
 
-    def test_constants_and_transcendentals_always_forward(self) -> None:
-        for kernels, build in TRANSCENDENTAL_CASES:
+    def test_constants_always_forward(self) -> None:
+        for kernel, build in CONSTANT_CASES:
             for bits in (0, 1, 64, 1000):
                 fn, *args = build(bits)
-                self.assertEqual(self.check(fn, *args), kernels, f"{fn.__name__} at {bits}")
-        # tan is sin_cos at bits + 16, then an interval quotient forwarded on its own terms.
-        t = io._NATIVE_MIN_BITS_DIV
-        self.assertEqual(self.check(trans.tan_interval, _iv(t), t - 1), ["sin_cos_interval"])
-        self.assertEqual(
-            self.check(trans.tan_interval, _iv(t), t), ["sin_cos_interval", "iv_div"]
-        )
+                self.assertEqual(self.check(fn, *args), [kernel], f"{fn.__name__} at {bits}")
+
+    def test_elementary_functions_forward_only_the_constants(self) -> None:
+        wide = [
+            (trans.atan_interval, io.BinInterval(-(1 << k), 1 << k, 0), 64) for k in (0, 1, 80)
+        ]
+        for fn, *args in [build(bits) for build in ELEMENTARY_CASES for bits in (0, 1, 64, 1000)] + wide:
+            with mock.patch.dict(_elementary._kept, clear=True):
+                calls = self.check(fn, *args)
+            self.assertLessEqual(set(calls), {"pi_interval", "ln2_interval"}, f"{fn.__name__}{_brief(args)}")
 
     def test_transcendental_arguments_outside_the_native_domain_stay_in_python(self) -> None:
         # The function itself is not forwarded; the Python code may still forward the
@@ -418,13 +427,6 @@ class TestDispatchPolicy(DispatchCase):
             ["cylinder_engel", "predict_decimal"],
         )
 
-    def test_wide_enclosures_stay_on_the_kernels(self) -> None:
-        """atan of wide enclosures across zero: the kernel and Python both take the value at
-        each end (#504), so the kernel answers and nothing falls back."""
-        for x in (io.BinInterval(-2, 2, 0), io.BinInterval(-(2**80), 2**80, 0), io.BinInterval(-1, 1, 0)):
-            calls = self.check(trans.atan_interval, x, 64)
-            self.assertEqual(calls[:1], ["atan_interval"], _brief((x, 64)))
-
     def test_rejected_arguments_keep_the_python_exception(self) -> None:
         # Each call is forwarded, the kernel refuses it, and Python raises its own error
         # (the Python code may forward its own inner operations meanwhile).
@@ -446,12 +448,6 @@ class TestDispatchPolicy(DispatchCase):
             (
                 "predict_decimal",
                 (dp.predict_decimal_from_rational_interval, Fraction(1, 2), Fraction(1, 3)),
-            ),
-            ("ln_interval", (trans.ln_interval, io.BinInterval(0, 1, 0), 64)),
-            ("ln_interval", (trans.ln_interval, io.BinInterval(-5, -1, 3), 64)),
-            (
-                "pow_real_interval",
-                (trans.pow_real_interval, io.BinInterval(-1, 1, 0), _iv(10), 64),
             ),
         ]
         for kernel, (fn, *args) in cases:
