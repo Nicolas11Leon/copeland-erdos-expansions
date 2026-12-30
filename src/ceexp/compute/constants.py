@@ -4,8 +4,7 @@ Every routine returns a rigorous ``BinInterval(lo, hi, bits)`` containing the
 true mathematical value with zero reliance on IEEE-754 float64.
 
 When the optional Rust kernels of ``ceexp-core`` are active, ``pi_interval``,
-``e_interval``, ``ln2_interval`` and ``exp_interval`` run natively and return the same
-enclosures.
+``e_interval`` and ``ln2_interval`` run natively and return the same enclosures.
 """
 
 from __future__ import annotations
@@ -13,21 +12,16 @@ from __future__ import annotations
 from fractions import Fraction
 
 from ceexp import _backend
+from ceexp.compute import _elementary
 from ceexp.compute.interval_ops import (
     BinInterval,
     _native_bits,
-    _native_iv,
     div_ceil,
     div_floor,
     iv_div,
-    iv_div_pos_int,
     iv_from_int,
     iv_mul,
-    iv_rescale,
     iv_sqrt,
-    iv_sub,
-    rshift_ceil,
-    rshift_floor,
 )
 from ceexp.zeta import zeta_interval
 
@@ -48,13 +42,11 @@ _CHUD_C3_OVER_24 = 10939058860032000
 # Each Chudnovsky term contributes > 47.11 bits (log2(640320^3 / (12^3 * 24))).
 _CHUD_BITS_PER_TERM = 47
 
-# The Rust kernels of ceexp-core (contract version 14) compute the same enclosures as
-# the functions of this module and of ceexp.compute.transcendentals. A call goes to
-# them when the Rust backend is active, the precision is an exact int from 0 to
-# 2**63 - 1 and every interval argument is a BinInterval of exact ints. They are faster
-# at every precision measured, from 0 bits on (docs/native/contract.md), so there is no
-# size threshold. If a kernel raises, the Python code runs instead, so exceptions and
-# their messages stay those of Python.
+# The Rust kernels of ceexp-core (contract version 14) compute the same enclosures of pi, e
+# and ln 2. A call goes to them when the Rust backend is active and the precision is an exact
+# int from 0 to 2**63 - 1. They are faster at every precision measured, from 0 bits on
+# (docs/native/contract.md), so there is no size threshold. If a kernel raises, the Python
+# code runs instead, so exceptions and their messages stay those of Python.
 
 
 def _native_interval(name: str, *args: object) -> BinInterval | None:
@@ -200,86 +192,11 @@ def ln2_interval(bits: int) -> BinInterval:
     )
 
 
-def _exp_small_interval(r: BinInterval, bits: int, *, shift_bound: int = 0) -> BinInterval:
-    """Rigorous exp(r) for |r| <= 2**(-shift_bound) using Taylor series with exact tail."""
-    work_bits = bits + 20
-    r_w = iv_rescale(r, work_bits)
-    # For |r| <= 2**(-s), |R_N| <= 2 * 2**(-s*(N+1)) / (N+1)!.
-    n = 4
-    fact = 24
-    target = 1 << (work_bits + 2)
-    while (fact << (shift_bound * (n + 1))) <= target:
-        n += 1
-        fact *= n
-    # Horner evaluation in intervals: 1 + r*(1/1 + r*(1/2 + ...)).
-    one_w = 1 << work_bits
-    acc = BinInterval(one_w, one_w, work_bits)
-    for k in range(n, 0, -1):
-        term_iv = iv_div_pos_int(acc, k)
-        prod = iv_mul(r_w, term_iv, work_bits)
-        acc = BinInterval(prod.lo + one_w, prod.hi + one_w, work_bits)
-    # Rigorous tail bound: 2 / ((n+1)! * 2**(shift_bound * (n+1))).
-    tail_den = ((n + 1) * fact) << (shift_bound * (n + 1))
-    err_ulp = div_ceil(2 << work_bits, tail_den)
-    encl = BinInterval(acc.lo - err_ulp, acc.hi + err_ulp, work_bits)
-    return iv_rescale(encl, bits)
-
-
 def exp_interval(x: BinInterval, bits: int) -> BinInterval:
-    """Return a rigorous ``BinInterval`` enclosing exp(x)."""
-    if _native_bits(bits):
-        tx = _native_iv(x)
-        if tx is not None:
-            native = _native_interval("exp_interval", tx, bits)
-            if native is not None:
-                return native
+    """Return the optimal enclosure of ``exp(x)`` at scale ``bits`` (``ceexp.compute._elementary``)."""
     if bits < 0:
         raise ValueError("bits must be non-negative")
-    # Range reduction: x = k * ln(2) + r with |r| <= 0.5 (roughly).
-    work_bits = bits + 32
-    ln2 = ln2_interval(work_bits)
-    # Choose integer k near midpoint(x) / ln(2).
-    mid_num = x.lo + x.hi
-    mid_bits = x.bits + 1
-    # k = round(mid / ln2) using integer midpoint of ln2.
-    ln2_mid = (ln2.lo + ln2.hi) >> 1
-    shift = work_bits - mid_bits
-    if shift >= 0:
-        k = (mid_num << shift) // ln2_mid
-    else:
-        k = mid_num // (ln2_mid << (-shift))
-    # Ensure |r| <= 1 by using exact interval subtraction.
-    k_ln2 = iv_mul(iv_from_int(k, work_bits), ln2, work_bits)
-    r = iv_sub(x, k_ln2, work_bits)
-    # Halve until |r| <= 1, plus extra argument-reduction halvings s so |r| <= 2**(-s).
-    halvings = 0
-    max_mag = max(abs(r.lo), abs(r.hi))
-    while max_mag > (1 << work_bits):
-        r = BinInterval(rshift_floor(r.lo, 1), rshift_ceil(r.hi, 1), work_bits)
-        max_mag = max(abs(r.lo), abs(r.hi))
-        halvings += 1
-    extra_s = min(10, max(0, work_bits.bit_length() - 6))
-    if extra_s > 0:
-        r = BinInterval(rshift_floor(r.lo, extra_s), rshift_ceil(r.hi, extra_s), work_bits)
-        halvings += extra_s
-    inner_bits = work_bits + halvings + 12
-    res = _exp_small_interval(r, inner_bits, shift_bound=extra_s)
-    for _ in range(halvings):
-        res = iv_mul(res, res, inner_bits)
-    # Multiply by 2**k via exact bit shift of the exponent (scale).
-    res_shifted = BinInterval(res.lo, res.hi, res.bits)
-    if k >= 0:
-        if k <= res_shifted.bits:
-            res_scaled = BinInterval(res_shifted.lo, res_shifted.hi, res_shifted.bits - k)
-        else:
-            res_scaled = BinInterval(
-                res_shifted.lo << (k - res_shifted.bits),
-                res_shifted.hi << (k - res_shifted.bits),
-                0,
-            )
-    else:
-        res_scaled = BinInterval(res_shifted.lo, res_shifted.hi, res_shifted.bits - k)
-    return iv_rescale(res_scaled, bits)
+    return BinInterval(*_elementary.exp(x.lo, x.hi, x.bits, bits), bits)
 
 
 def zeta_bin_interval(

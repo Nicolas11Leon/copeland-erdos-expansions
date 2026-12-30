@@ -1,14 +1,13 @@
-"""ln and atan of wide enclosures (V421-2.3, #504).
+"""Elementary functions of wide enclosures (V421-2.3, #504, and V43-2.2, #554).
 
 The reductions of ``ln_interval`` and ``atan_interval`` could not progress on some wide
 enclosures and never returned: in ``ln``, the small end of ``[1, 2**200]`` rescaled at a low
 precision is zero, and square roots keep it zero; in ``atan``, ``u * u`` of an enclosure across zero
 reaches ``-|u.lo u.hi|``, so ``1 + u**2`` reaches zero and ``u`` never shrinks (or, past ``-1``,
 the square root of ``1 + u**2`` raised). The kernels of ``ceexp-core`` already stop there and
-leave the call to Python (audit S03). The reductions now stop where the kernels stop and take the
-value at each end, since both functions increase. Every enclosure on which the reductions end
-gives the bits of 4.2.0, by construction: the new branches run only where the old loops could
-not end.
+leave the call to Python (audit S03). Since 4.2.1 both functions took the value at each end there,
+and since 4.3.0 every elementary function does, whatever the width: the enclosure is the optimal
+one of ``ceexp.compute._elementary``, with 1 or -1 where the sine or the cosine reach it inside.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from ceexp.compute.interval_ops import BinInterval, iv_from_rational
-from ceexp.compute.real import NLPReal, ln
+from ceexp.compute.real import NLPReal, atan, cos, exp, ln, sin, tan
 from ceexp.compute.transcendentals import atan_interval, ln_interval
 
 PI_DIGITS = (Path(__file__).resolve().parent / "fixtures" / "pi_2000.txt").read_text(encoding="utf-8").strip()
@@ -70,8 +69,7 @@ class WideEnclosureTests(unittest.TestCase):
                         self.assertTrue(_contains(out, -quarter_pi_hi, quarter_pi_hi))
                         self.assertLessEqual(Fraction(out.hi, 1 << bits), quarter_pi_lo + Fraction(2, 1 << bits))
 
-    def test_narrow_enclosures_keep_their_path(self) -> None:
-        # One reduction step where the old loop ended: the new branches are not taken.
+    def test_narrow_enclosures_stay_narrow(self) -> None:
         for num, den in ((1, 3), (5, 2), (-7, 4), (1, 1000)):
             x = iv_from_rational(num, den, 96)
             self.assertLess(x.hi - x.lo, 2)
@@ -96,6 +94,39 @@ class WideEnclosureTests(unittest.TestCase):
                 self.assertEqual((hi_t + Fraction(1, 2)).__floor__(), expected)
                 digits = str(abs(expected)).rjust(11, "0")
                 self.assertEqual(value, f"-{digits[:-10]}.{digits[-10:]}")
+
+    def test_an_answer_does_not_depend_on_an_earlier_query(self) -> None:
+        # The audit's oracles, and others with their value elsewhere: wide below 150 bits, a point from there on.
+        def wide(value: Fraction, spread: int) -> NLPReal:
+            size = max(1, -(-abs(value.numerator) // value.denominator)) << spread
+
+            def bound(b: int) -> BinInterval:
+                if b >= 150:
+                    return iv_from_rational(value.numerator, value.denominator, b)
+                low = max(1, (value.numerator << b) // (value.denominator << spread)) if value > 0 else -size << b
+                return BinInterval(low, size << b, b)
+
+            return NLPReal(bound)
+
+        def root(x: NLPReal) -> NLPReal:
+            return x ** NLPReal(Fraction(1, 2))
+
+        cases = [(fn, value, 4) for fn in (sin, cos, atan, exp) for value in (Fraction(0), Fraction(-22, 7), Fraction(1, 3))]
+        cases += [(ln, value, 4) for value in (Fraction(1), Fraction(1, 3), Fraction(10))]
+        cases += [(root, value, 4) for value in (Fraction(1), Fraction(5, 4), Fraction(1, 3))]
+        cases += [(tan, Fraction(1, 3), 1)]  # wider, the enclosure holds a pole
+        for fn, value, spreads in cases:
+            for spread in range(spreads):
+                for n in (0, 10, 30):
+                    with self.subTest(fn=fn, value=value, spread=spread, n=n):
+                        cold = fn(wide(value, spread)).digits(n, rounding="nearest")
+                        warm = wide(value, spread)
+                        warm.interval(160)
+                        real = fn(warm)
+                        real.digits(60, rounding="nearest")
+                        self.assertEqual(real.digits(n, rounding="nearest"), cold)
+                        exact = fn(NLPReal(value)).digits(n, rounding="nearest")
+                        self.assertEqual(cold, exact)
 
     def test_the_cold_queries_of_the_audit_end_quickly(self) -> None:
         code = (

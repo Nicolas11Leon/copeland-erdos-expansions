@@ -19,3 +19,4 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0013](0013-version-4-0-motor-propio-y-ensamblador.md) | Release 4.0 Ships the In-House Integer Engine and the Assembly Kernels | Accepted | 2026-12-18 |
 | [ADR-0014](0014-contenedor-binario-entropico-ceexp-v3.md) | Hybrid Binary Entropic Container `.ceexp` (`schema_version = 3`) | Accepted; wire layout amended 2026-12-20 by phase gate G-E3 (#355); written in pieces since 4.2.0 (#438), in the same format | 2026-12-19 |
 | [ADR-0015](0015-extraccion-crate-ceexp-bigint-y-versionado.md) | Extraction of the Big-Integer Engine to `ceexp-bigint` and Independent Crate Versioning | Accepted; amended 2026-12-20 by Phase 2 for the threads, thresholds and refusals of the engine (#365) | 2026-12-20 |
+| [ADR-0017](0017-recintos-optimos-de-las-funciones-elementales.md) | The Elementary Functions Return the Optimal Enclosure | Accepted (#553, #554) | 2026-12-30 |

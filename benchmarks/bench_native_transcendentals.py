@@ -1,16 +1,15 @@
-"""Speed of the constants and transcendental functions of ``ceexp-core`` (contract version 4).
+"""Speed of the constants of ``ceexp-core`` (contract version 4).
 
-Three measurements back the dispatch policy of ``ceexp.compute.constants`` and
-``ceexp.compute.transcendentals`` (forward at every precision) and the figures in
-``docs/native/contract.md``:
+Two measurements back the dispatch policy of ``ceexp.compute.constants`` (forward at every
+precision) and the figures in ``docs/native/contract.md``:
 
-* ``small``: each public function at 0 to 4,096 bits, in pure Python and with
+* ``small``: each public constant at 0 to 4,096 bits, in pure Python and with
   ``ceexp-core`` loaded (forwarded, conversions included). Each point is the best of
   three batches.
 * ``constants``: pi, e and ln 2 from 10,000 to 1,000,000 decimal digits, natively
   and in pure Python, one run each.
-* ``functions``: exp, ln, atan, sin and cos together, and a real power, from 1,000 to
-  10,000 decimal digits, natively and in pure Python, one run each.
+
+``bench_elementary.py`` times the elementary functions on every backend.
 
 Wherever both sides run, their enclosures must be identical. Pure Python is skipped
 above ``--python-max-digits`` (default 100,000): at 1,000,000 digits it takes about
@@ -34,7 +33,6 @@ from typing import Any
 
 from ceexp import _backend
 from ceexp.compute import constants as const
-from ceexp.compute import transcendentals as trans
 from ceexp.compute.interval_ops import BinInterval
 
 SMALL_SIZES = (0, 64, 256, 1024, 4096)
@@ -72,39 +70,6 @@ def _bits(digits: int) -> int:
     return (digits * 33_219_281) // 10_000_000 + 1
 
 
-def _ratio(numerator: int, denominator: int, bits: int) -> BinInterval:
-    """A width-one interval at ``numerator / denominator`` with ``bits`` fractional bits."""
-    lo = (numerator << bits) // denominator
-    return BinInterval(lo, lo + 1, bits)
-
-
-def _tuple(iv: BinInterval) -> tuple[int, int, int]:
-    return (iv.lo, iv.hi, iv.bits)
-
-
-def _function_cases(native: Any, bits: int) -> list[Case]:
-    """(name, pure-Python call, native call with conversions) at precision ``bits``."""
-    third = _ratio(1, 3, bits + 64)
-    three = _ratio(3, 1, bits + 64)
-    t_third, t_three = _tuple(third), _tuple(three)
-
-    def native_sin_cos() -> tuple[BinInterval, BinInterval]:
-        s, c = native.sin_cos_interval(t_third, bits)
-        return BinInterval(*s), BinInterval(*c)
-
-    return [
-        ("exp(1/3)", lambda: const.exp_interval(third, bits), lambda: BinInterval(*native.exp_interval(t_third, bits))),
-        ("ln(3)", lambda: trans.ln_interval(three, bits), lambda: BinInterval(*native.ln_interval(t_three, bits))),
-        ("atan(1/3)", lambda: trans.atan_interval(third, bits), lambda: BinInterval(*native.atan_interval(t_third, bits))),
-        ("sin and cos of 1/3", lambda: trans.sin_cos_interval(third, bits), native_sin_cos),
-        (
-            "3^(1/3)",
-            lambda: trans.pow_real_interval(three, third, bits),
-            lambda: BinInterval(*native.pow_real_interval(t_three, t_third, bits)),
-        ),
-    ]
-
-
 def _constant_cases(native: Any, bits: int) -> list[Case]:
     return [
         ("pi", lambda: const.pi_interval(bits), lambda: BinInterval(*native.pi_interval(bits))),
@@ -116,8 +81,7 @@ def _constant_cases(native: Any, bits: int) -> list[Case]:
 def bench_small(native: Any) -> None:
     rows: dict[str, list[str]] = {}
     for bits in SMALL_SIZES:
-        cases = _constant_cases(native, bits) + _function_cases(native, bits)
-        for name, python_call, _ in cases:
+        for name, python_call, _ in _constant_cases(native, bits):
             with _backend.force_stdlib():
                 expected = python_call()
                 python_time = _per_call(python_call)
@@ -165,9 +129,8 @@ def _bench_large(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--part", choices=("all", "small", "constants", "functions"), default="all")
+    parser.add_argument("--part", choices=("all", "small", "constants"), default="all")
     parser.add_argument("--constant-digits", type=int, nargs="+", default=[10_000, 100_000, 1_000_000])
-    parser.add_argument("--function-digits", type=int, nargs="+", default=[1_000, 3_000, 10_000])
     parser.add_argument("--python-max-digits", type=int, default=100_000)
     args = parser.parse_args()
     with _backend.force_backend("rust"):
@@ -180,8 +143,6 @@ def main() -> int:
         bench_small(native)
     if args.part in ("all", "constants"):
         _bench_large("Constants", native, args.constant_digits, args.python_max_digits, _constant_cases)
-    if args.part in ("all", "functions"):
-        _bench_large("Functions", native, args.function_digits, args.python_max_digits, _function_cases)
     return 0
 
 
