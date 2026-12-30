@@ -10,6 +10,12 @@ cd copeland-erdos-expansions
 PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
 ```
 
+The same tests, with as many files at the same time as the machine has processors (the CI jobs `platforms`, `rust-native` and `rigor` run them this way):
+
+```bash
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp scripts/run_tests.py
+```
+
 Static checks (same commands as CI):
 
 ```bash
