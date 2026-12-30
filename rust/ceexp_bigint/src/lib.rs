@@ -108,7 +108,11 @@ use raw::Integer;
 pub const MAX_BITS: u64 = 1 << 32;
 
 /// Why a checked operation was refused.
+// A whole word, so that a `Result<Int, Error>` moves word by word. In one byte it shares a
+// word with the limbs of the integer, which the compiler then copies in pieces, and the next
+// read of that word waits for all of them: 3 to 6 ns in each short product or shift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u64)]
 pub enum Error {
     /// A buffer could not be allocated.
     Alloc,
@@ -540,6 +544,14 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_fills_whole_words() {
+        use core::mem::size_of;
+        // See the comment of `Error`: a smaller one splits a word of every checked result.
+        assert_eq!(size_of::<Error>(), size_of::<u64>());
+        assert_eq!(size_of::<Result<Int, Error>>(), size_of::<Int>());
+    }
+
+    #[test]
     fn fraction_sum_words_matches_int() {
         // Every count of pairs, of words that are often the largest, so that every carry
         // of the three chains reaches the top limbs; and all of them the largest.
@@ -816,6 +828,27 @@ mod tests {
         assert_eq!(int(-42).to_decimal(), "-42");
         assert_eq!(int(i64::MIN).to_i64(), Some(i64::MIN));
         assert_eq!(one_shl(64).to_i64(), None);
+    }
+
+    #[test]
+    fn the_bytes_of_every_length_are_those_of_the_bits() {
+        // Each byte bit by bit: no zero byte at the top, and those below it kept.
+        let byte =
+            |v: &Int, i: u64| (0..8).fold(0, |x, b| x | u8::from(v.test_bit(8 * i + b)) << b);
+        for len in 1..=50_u64 {
+            // Below the top byte: zeros, ones, and 1 in every byte.
+            let ones = one_shl(8 * (len - 1)) - int(1);
+            let each = ones.div_floor(&int(255)).unwrap();
+            for top in [1_i64, 0x7f, 0x80, 0xff] {
+                for rest in [&Int::ZERO, &ones, &each] {
+                    let v = &int(top).checked_shl(8 * (len - 1)).unwrap() + rest;
+                    let want: Vec<u8> = (0..len).map(|i| byte(&v, i)).collect();
+                    assert_eq!(v.to_sign_magnitude_le(), (false, want.clone()), "{v}");
+                    assert_eq!((-&v).to_sign_magnitude_le(), (true, want), "-{v}");
+                }
+            }
+        }
+        assert_eq!(Int::ZERO.to_sign_magnitude_le(), (false, Vec::new()));
     }
 
     fn one_shl(k: u64) -> Int {

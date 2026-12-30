@@ -32,6 +32,7 @@ from fractions import Fraction
 from itertools import accumulate, chain, islice
 from math import lcm
 from operator import itemgetter, sub
+from struct import Struct
 from typing import TYPE_CHECKING, overload
 
 if TYPE_CHECKING:
@@ -43,6 +44,15 @@ __all__ = ["ScaledRationalBatch"]
 _MARK = -(1 << 63)
 _LOW = _MARK + 1
 _HIGH = (1 << 63) - 1
+
+# Numerators read from an iterable, or written into an array, at a time (#512): a construction
+# from a range or an iterator holds one chunk beside the array instead of a list of every
+# numerator, which took about 36 bytes a row on top of the 8 of the array.
+_CHUNK = 1 << 10
+# A chunk of a range written straight into the array: the native "q" of struct is the C long long
+# of array("q"), and packing from the arguments is about twice as fast as array("q", a range).
+_PACK_CHUNK = Struct(f"{_CHUNK}q").pack_into
+_INT = frozenset((int,))
 
 
 def _as_fraction(value: object) -> Fraction:
@@ -109,15 +119,21 @@ class ScaledRationalBatch:
         """The batch of the values ``n / scale`` for the integers ``n`` of ``numerators``.
 
         The fast way in when the values are already scaled: inside 64 bits they are packed
-        as they come, in one pass of ``array``; the others become exceptions.
+        as they come, in one pass of ``array``; the others become exceptions. A list, a tuple
+        or an ``array('q')`` is packed whole; a ``range`` inside 64 bits fills an array of its
+        length, and any other iterable is read a chunk at a time, so that neither needs a list
+        of the numerators beside the array (#512).
         """
         batch = cls(scale)
         if isinstance(numerators, array) and numerators.typecode == "q":
             items: array[int] | list[int] | tuple[int, ...] = numerators
-        else:
-            items = numerators if isinstance(numerators, (list, tuple)) else list(numerators)
+        elif isinstance(numerators, (list, tuple)):
+            items = numerators
             if not all(type(n) is int for n in items):
                 raise TypeError("numerators must be ints")
+        else:
+            batch._pack(numerators)
+            return batch
         try:
             packed: array[int] | None = array("q", items)
         except OverflowError:
@@ -136,6 +152,59 @@ class ScaledRationalBatch:
                 exact.append(Fraction(n, scale))
                 nums.append(_MARK)
         return batch
+
+    def _pack(self, numerators: Iterable[int]) -> None:
+        """Pack ``numerators``, neither a list, a tuple nor an ``array('q')``, into this empty
+        batch, with the rows, exceptions and errors of 4.2.0, which read them into a list first.
+
+        A ``range`` inside 64 bits fills an array of its exact length, a chunk at a time. Any
+        other iterable is read a chunk at a time, and a chunk inside 64 bits without a marker
+        joins the array in one pass, which grows as ``extend`` grows it (by about 1/16). A
+        numerator that is not an ``int`` raises ``TypeError`` once the iterable has ended, as
+        after the list of 4.2.0: until then an error of the iterable itself comes first.
+        """
+        if type(numerators) is range:
+            # len() raises OverflowError past sys.maxsize rows, as list() did; every numerator
+            # lies between the first and the last.
+            count = len(numerators)
+            if count and _LOW <= numerators[0] <= _HIGH and _LOW <= numerators[-1] <= _HIGH:
+                if count < _CHUNK:
+                    self._numerators = array("q", list(numerators))
+                    return
+                nums = array("q", [0]) * count
+                full = count - count % _CHUNK
+                for start in range(0, full, _CHUNK):
+                    _PACK_CHUNK(nums, start * nums.itemsize, *numerators[start : start + _CHUNK])
+                nums[full:] = array("q", list(numerators[full:]))
+                self._numerators = nums
+                return
+        it = iter(numerators)
+        nums = self._numerators
+        rows = self._exception_rows
+        exact = self._exception_values
+        scale = self._scale
+        while True:
+            chunk = list(islice(it, _CHUNK))
+            if not set(map(type, chunk)) <= _INT:
+                if len(chunk) == _CHUNK:
+                    list(it)  # the rest, read before the error as by the list of 4.2.0
+                raise TypeError("numerators must be ints")
+            packed = _MARK not in chunk
+            if packed:
+                try:
+                    nums.fromlist(chunk)
+                except OverflowError:
+                    packed = False
+            if not packed:
+                for n in chunk:
+                    if _LOW <= n <= _HIGH:
+                        nums.append(n)
+                    else:
+                        rows.append(len(nums))
+                        exact.append(Fraction(n, scale))
+                        nums.append(_MARK)
+            if len(chunk) < _CHUNK:
+                return
 
     @property
     def scale(self) -> int:
@@ -199,10 +268,14 @@ class ScaledRationalBatch:
         return Fraction(n, self._scale)
 
     def __iter__(self) -> Iterator[Fraction]:
+        """The values of the rows that the batch holds when the iteration begins: rows appended
+        meanwhile, as ``b.extend(b)`` or ``b.extend(iter(b))`` append them, are left out, so
+        that extending a batch by itself doubles it instead of never ending (#499)."""
         scale = self._scale
-        # The rows of the exceptions are those of the markers, in the same order.
+        # The rows of the exceptions are those of the markers, in the same order; appended
+        # exceptions go after them, so the markers of the first rows take the first values.
         exact = iter(self._exception_values)
-        for n in self._numerators:
+        for n in islice(self._numerators, len(self._numerators)):
             yield next(exact) if n == _MARK else Fraction(n, scale)
 
     def __repr__(self) -> str:
@@ -273,12 +346,23 @@ class ScaledRationalBatch:
         """The least common multiple ``L`` of the scale and of the denominators of the
         exceptions, with every value as a numerator of ``L``, when they all fit in 64 bits (as
         for a few thirds among decimals); None otherwise, and for a batch without exceptions."""
-        if not self._exception_values:
+        values = self._exception_values
+        if not values:
             return None
-        common = lcm(self._scale, *(q.denominator for q in self._exception_values))
+        # The multiple only grows as denominators join it, and past scale * 2**20 the compact
+        # path is out: stop there instead of building the multiple of every denominator, which
+        # incompatible ones make huge (#507). The chunks double from 8, so that a few denominators
+        # decide a hard batch while many go through the loop of math.lcm in an easy one.
+        common = self._scale
+        limit = common << 20
+        start, size = 0, 8
+        while start < len(values):
+            common = lcm(common, *(q.denominator for q in values[start : start + size]))
+            if common > limit:
+                return None
+            start += size
+            size = min(size * 2, 4096)
         factor = common // self._scale
-        if factor > 1 << 20:
-            return None
         # The exceptions first: they are few, and one past 64 bits ends the attempt.
         exceptions = array("q")
         for q in self._exception_values:

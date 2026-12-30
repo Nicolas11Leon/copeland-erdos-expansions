@@ -99,9 +99,8 @@ def cylinder_from_engel(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
         prev = a
         den *= a
         num = num * a + 1
-    lo = Fraction(num, den)
-    hi = lo + Fraction(1, den * (terms[-1] - 1))
-    return lo, hi
+    last = terms[-1] - 1
+    return Fraction(num, den), Fraction(num * last + 1, den * last)
 
 
 def cylinder_from_pierce(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
@@ -117,23 +116,25 @@ def cylinder_from_pierce(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
     if not terms:
         return Fraction(0, 1), Fraction(1, 1)
     prev = 0
-    s = Fraction(0, 1)
-    prod = 1
+    # S_j = num / den over den = b_1 * ... * b_j, reduced once at the end: a gcd per term
+    # took four fifths of the time (V421-5.1).
+    num = 0
+    den = 1
     for idx, b in enumerate(terms):
         if b <= prev:
             raise ValueError(f"Pierce terms must be strictly increasing >= 1; got {b} after {prev}")
         prev = b
-        prod *= b
-        if idx % 2 == 0:
-            s += Fraction(1, prod)
-        else:
-            s -= Fraction(1, prod)
-    tail = Fraction(1, prod * (terms[-1] + 1))
+        den *= b
+        if type(b) is not int:
+            Fraction(1, den)  # TypeError at the first term that is not rational
+        num = num * b + (1 if idx % 2 == 0 else -1)
+    last = terms[-1] + 1
+    s = Fraction(num, den)
     if len(terms) % 2 == 1:
         # Next term is subtracted: true value lies in [S_k - tail, S_k].
-        return s - tail, s
+        return Fraction(num * last - 1, den * last), s
     # Next term is added: true value lies in [S_k, S_k + tail].
-    return s, s + tail
+    return s, Fraction(num * last + 1, den * last)
 
 
 def cylinder_from_cf(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
@@ -173,14 +174,18 @@ def cylinder_from_luroth(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
         return native
     if not terms:
         return Fraction(0, 1), Fraction(1, 1)
-    lo = Fraction(0, 1)
-    width = Fraction(1, 1)
+    # L_j = num / den, where 1 / den is the width of the cylinder after j digits; reduced
+    # once at the end, as in cylinder_from_pierce.
+    num = 0
+    den = 1
     for d in terms:
         if d < 2:
             raise ValueError(f"Luroth digits must be >= 2; got {d}")
-        lo += width * Fraction(1, d)
-        width *= Fraction(1, d * (d - 1))
-    return lo, lo + width
+        if type(d) is not int:
+            Fraction(1, d)  # TypeError at the first digit that is not rational
+        num = (num * d + 1) * (d - 1)
+        den *= d * (d - 1)
+    return Fraction(num, den), Fraction(num + 1, den)
 
 
 def predict_decimal_from_rational_interval(

@@ -58,7 +58,8 @@ EXE = ".exe" if os.name == "nt" else ""
 
 @dataclass(frozen=True)
 class Step:
-    """A threshold: its variable, default, candidates, and the group and sizes it affects."""
+    """A threshold: its variable, the engine's default, its candidates, and the group and
+    sizes it affects."""
 
     name: str
     default: int
@@ -68,13 +69,22 @@ class Step:
     # Why the threshold keeps its value whatever its scores, when its workload does not
     # stand for every batch that it affects: the scores are reported with the reason.
     kept: str = ""
+    # The engine's default on aarch64, where it differs.
+    aarch64: int | None = None
+
+    @property
+    def current(self) -> int:
+        """The engine's default on this machine, which the candidates are measured against."""
+        arm = platform.machine().lower() in ("aarch64", "arm64")
+        return self.default if self.aarch64 is None or not arm else self.aarch64
 
 
 # In the order of calibration: each step builds with the values chosen before it. The
 # sizes run from the least candidate to where the method's share of the time fades.
 STEPS: tuple[Step, ...] = (
     Step("KARATSUBA_MUL", 32, (16, 20, 24, 28, 32, 40, 48, 64), "mul",
-         (16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 192, 256, 384, 512)),
+         (16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 192, 256, 384, 512),
+         aarch64=24),
     Step("KARATSUBA_SQR", 48, (24, 32, 40, 48, 56, 64, 80, 96), "sqr",
          (24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 256, 384, 512)),
     Step("TOOM3_MUL", 128, (64, 80, 96, 112, 128, 160, 192, 256), "mul",
@@ -85,16 +95,16 @@ STEPS: tuple[Step, ...] = (
          (16, 24, 32, 40, 48, 56, 64, 80, 96, 128, 192, 256, 384, 512, 1024)),
     Step("BDIV_DC", 320, (64, 128, 192, 256, 320, 384, 512, 768), "bdiv",
          (64, 96, 128, 192, 256, 320, 384, 512, 768, 1024, 1536, 2048)),
-    Step("HGCD", 120, (32, 48, 64, 96, 120, 160, 192, 256), "gcd",
-         (400, 512, 768, 1024, 1536, 2048, 4096)),
-    Step("GCD_DC", 400, (128, 192, 256, 320, 400, 512, 640, 800), "gcd",
-         (128, 192, 256, 320, 400, 512, 640, 800, 1024, 1536, 2048)),
+    Step("HGCD", 192, (64, 96, 120, 160, 192, 256, 320, 384), "gcd",
+         (768, 1024, 1536, 2048, 3072, 4096, 8192)),
+    Step("GCD_DC", 640, (320, 400, 512, 640, 800, 1024, 1280, 1600), "gcd",
+         (320, 400, 512, 640, 800, 1024, 1280, 1536, 2048, 3072), aarch64=800),
     # The entries of the first matrix of a continued fraction have about a quarter of the
     # limbs of its endpoints, and those of the later ones fewer: from four times the least
     # candidate to where the largest takes the first matrix.
     Step("NTT_MAT2", 512, (128, 192, 256, 384, 512, 768, 1024, 2048), "cf",
          (512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288)),
-    Step("RAD_SIEVE_MIN", 64, (2, 4, 8, 16, 24, 32, 48, 64), "rad",
+    Step("RAD_SIEVE_MIN", 4, (2, 4, 8, 16, 24, 32, 48, 64), "rad",
          (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128)),
     # The sieve goes over the span one window at a time (#348): this bound on the span per
     # value no longer bounds its memory. Its workload holds values near 10^9 alone.
@@ -276,7 +286,7 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
     print(f"  scores: {', '.join(f'{v}: {s:.3f}' for v, s in sorted(scores.items()))}")
     print(f"  chosen: {winner}", flush=True)
     return {
-        "name": step.name, "default": step.default, "previous": current, "chosen": winner,
+        "name": step.name, "default": step.current, "previous": current, "chosen": winner,
         "kept": step.kept, "group": step.group, "sizes": list(step.sizes),
         "scores": {str(v): s for v, s in sorted(scores.items())},
         "seconds": {label: {str(s): t for s, t in sorted(times.items())}
@@ -429,7 +439,7 @@ def main() -> None:
     only = set(args.only or names)
     if only - names:
         parser.error(f"unknown: {', '.join(sorted(only - names))}")
-    chosen = {s.name: s.default for s in STEPS}
+    chosen = {s.name: s.current for s in STEPS}
     result: dict[str, object] = {"machine": machine(), "rounds": args.rounds, "thresholds": []}
     steps = result["thresholds"]
     assert isinstance(steps, list)
@@ -448,7 +458,7 @@ def main() -> None:
         args.out.with_suffix(".md").write_text(render(result))
     if not args.no_tests:
         changed = {k: str(v) for k, v in chosen.items()
-                   if v != next(s.default for s in STEPS if s.name == k)}
+                   if v != next(s.current for s in STEPS if s.name == k)}
         print(f"\n== unit tests with {changed or 'the defaults'}", flush=True)
         if not builder.test(changed):
             sys.exit("the unit tests fail with the chosen values")

@@ -8,14 +8,17 @@
 //! **Lehmer's method.** Euclid's algorithm replaces the larger number by its remainder by
 //! the smaller one, and its quotients depend mostly on the top bits. Lehmer's method runs
 //! the steps on the top 128 bits of both numbers, taken at the same position,
-//! `crate::asm::scalar::lehmer_step`, and keeps the product of their matrices, `M`, with
+//! `crate::asm::scalar::lehmer_guess`, and keeps the product of their matrices, `M`, with
 //! `(a; b) = M (a'; b')`; then `crate::asm::scalar::mat2_apply` applies the inverse of `M`
-//! to the whole numbers, in one pass. With `a = x 2^p + a0`, `a0 < 2^p`, the whole `a' = x'
+//! to the whole numbers, in one pass, or from [`APPLY_THRESHOLD`] limbs on the kernels do,
+//! in four ([`apply`]). With `a = x 2^p + a0`, `a0 < 2^p`, the whole `a' = x'
 //! 2^p + m11 a0 - m01 b0` exceeds `(x' - m01) 2^p`, and `b'` exceeds `(y' - m10) 2^p`
 //! alike. The steps keep `x'` and `y'` at least `2^64`, which also puts the entries of
 //! `M` below `2^64`, so both whole values stay positive; and `M` has determinant 1, so
 //! their gcd is that of `a` and `b`. When the top bits allow no step, as when one number
 //! has a limb more than the other, Euclid's step runs on the whole numbers, by a division.
+//! A step takes about 62 bits from both numbers, which most often leaves them a few bits
+//! past two limbs: [`stein_steps`] takes those, for less than one more step.
 //!
 //! **The half-gcd.** From [`GCD_DC_THRESHOLD`] limbs on, the steps come from Möller's
 //! half-gcd (*On Schönhage's algorithm and subquadratic integer gcd computation*,
@@ -37,7 +40,8 @@ use super::raw::{decrement, increment};
 use crate::tune::tuned;
 
 /// From this many limbs, the gcd reduces its operands by the half-gcd of their top limbs:
-/// 800 on aarch64 and 400 elsewhere, as the calibration of #309 measured.
+/// 800 on aarch64 and 640 elsewhere, as the calibration of #517 measured, once Lehmer's
+/// steps ran on one limb.
 pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) {
     24
 } else {
@@ -46,7 +50,7 @@ pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) {
         if cfg!(target_arch = "aarch64") {
             800
         } else {
-            400
+            640
         },
         24,
         16_384,
@@ -57,7 +61,7 @@ pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) {
 pub(super) const HGCD_THRESHOLD: usize = if cfg!(miri) {
     12
 } else {
-    tuned(option_env!("CEEXP_TUNE_HGCD"), 120, 12, 8192)
+    tuned(option_env!("CEEXP_TUNE_HGCD"), 192, 12, 8192)
 };
 
 /// Counts of the paths of the gcd, for the unit tests that must reach them.
@@ -152,6 +156,12 @@ pub(super) fn gcd_u128(a: u128, b: u128) -> u128 {
     if a == 0 || b == 0 {
         return a | b;
     }
+    if (a | b) >> 64 == 0 {
+        // Limbs from the start: no shift of 128 bits.
+        let (a, b) = (a as u64, b as u64);
+        let g = gcd_odd_u64(a >> a.trailing_zeros(), b >> b.trailing_zeros());
+        return u128::from(g << (a | b).trailing_zeros());
+    }
     let shift = (a | b).trailing_zeros();
     let (mut a, mut b) = (a >> a.trailing_zeros(), b >> b.trailing_zeros());
     loop {
@@ -228,15 +238,15 @@ impl Matrix {
 
     /// `self = self S` for a matrix `S = [s00, s01, s10, s11]` of single limbs: each row
     /// `(x, y)` becomes `(x s00 + y s10, x s01 + y s11)`.
-    fn mul_step(&mut self, s: [u64; 4]) {
+    fn mul_step(&mut self, s: [u64; 4], spare: &mut Vec<u64>) {
         let n = self.size;
         let [s00, s01, s10, s11] = s;
-        let mut spare = vec![0; n + 2];
         for row in [0, 2] {
             let (left, right) = self.m.split_at_mut(row + 1);
             let (x, y) = (&mut left[row], &mut right[0]);
-            x.resize(n + 2, 0);
-            y.resize(n + 2, 0);
+            for v in [&mut *x, &mut *y, &mut *spare] {
+                v.resize(n + 2, 0);
+            }
             // Each sum of two products of `n + 1` limbs takes `n + 2`.
             let c = crate::asm::mul_1(&mut spare[..n], &x[..n], s00);
             let (top, over) =
@@ -245,7 +255,7 @@ impl Matrix {
             let c = crate::asm::mul_1_in(&mut y[..n], s11);
             let (top, over) = c.overflowing_add(crate::asm::addmul_1(&mut y[..n], &x[..n], s01));
             (y[n], y[n + 1]) = (top, u64::from(over));
-            core::mem::swap(x, &mut spare);
+            core::mem::swap(x, spare);
         }
         self.trim();
     }
@@ -283,6 +293,28 @@ impl Matrix {
         self.m = out;
         self.trim();
     }
+}
+
+/// From this many limbs, the matrix of Lehmer's step goes to the numbers by the kernels:
+/// [`apply`] instead of `mat2_apply`, whose one loop costs less than four calls below it.
+const APPLY_THRESHOLD: usize = 12;
+
+/// Numbers of three limbs whose top limbs lie below `2^STEIN_BITS` run [`stein_steps`],
+/// which take some 2 bits each from the two, instead of another step of Lehmer's method.
+const STEIN_BITS: u32 = 24;
+
+/// `(x, b) = (m11 a - m01 b, m00 b - m10 a)` for the matrix `m = [m00, m01, m10, m11]` of a
+/// Lehmer step on `a` and `b`, by the kernels: `mat2_apply` with the first result in `x`.
+/// All have `n` limbs, and both results are natural and below `B^n`, so the limb that each
+/// product carries out of the top is the one that the subtraction after it borrows.
+fn apply(x: &mut [u64], a: &[u64], b: &mut [u64], m: [u64; 4]) {
+    let [m00, m01, m10, m11] = m;
+    let high = crate::asm::mul_1(x, a, m11);
+    let less = crate::asm::submul_1(x, b, m01);
+    debug_assert_eq!(high, less);
+    let high = crate::asm::mul_1_in(b, m00);
+    let less = crate::asm::submul_1(b, a, m10);
+    debug_assert_eq!(high, less);
 }
 
 /// The top 128 bits of `a` and `b`, of `n >= 3` limbs, at the position of the top bit of
@@ -360,7 +392,14 @@ fn division_step(
 /// One step of the half-gcd on `a` and `b`, of `n` limbs, both at least `B^s`: Lehmer's
 /// step on their top bits, or else Euclid's step by a division, each keeping both at least
 /// `B^s`. Updates `m`, and returns the new length, or `None` when no step can.
-fn step(a: &mut [u64], b: &mut [u64], n: usize, s: usize, m: &mut Matrix) -> Option<usize> {
+fn step(
+    a: &mut [u64],
+    b: &mut [u64],
+    n: usize,
+    s: usize,
+    m: &mut Matrix,
+    spare: &mut Vec<u64>,
+) -> Option<usize> {
     debug_assert!(n > s);
     let (x, y, p) = window(a, b, n);
     // The whole values exceed `(x' - m01) 2^p` and `(y' - m10) 2^p`, with `m01, m10 < 2^64`:
@@ -369,9 +408,15 @@ fn step(a: &mut [u64], b: &mut [u64], n: usize, s: usize, m: &mut Matrix) -> Opt
     if t < 127 {
         let floor = (1u128 << 64) + if t == 0 { 0 } else { 1u128 << t };
         if let Some(st) = crate::asm::scalar::lehmer_step(x, y, floor) {
-            let top = crate::asm::scalar::mat2_apply(&mut a[..n], &mut b[..n], st);
-            debug_assert_eq!(top, (0, 0));
-            m.mul_step(st);
+            if n < APPLY_THRESHOLD {
+                let top = crate::asm::scalar::mat2_apply(&mut a[..n], &mut b[..n], st);
+                debug_assert_eq!(top, (0, 0));
+            } else {
+                spare.resize(n, 0);
+                apply(spare, &a[..n], &mut b[..n], st);
+                a[..n].copy_from_slice(spare);
+            }
+            m.mul_step(st, spare);
             return Some(significant(&a[..n]).max(significant(&b[..n])));
         }
     }
@@ -383,7 +428,7 @@ fn step(a: &mut [u64], b: &mut [u64], n: usize, s: usize, m: &mut Matrix) -> Opt
 /// / 2) + 1`, and in `m`, the identity on entry, the matrix of the steps, `(a; b) = M (a';
 /// b')`. Returns the length of `a'` and `b'`, whose limbs above it are zero, or 0 when no
 /// step was possible, with `a`, `b` and `m` unchanged.
-fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix) -> usize {
+fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix, spare: &mut Vec<u64>) -> usize {
     let n_given = a.len();
     debug_assert!(b.len() == n_given && *m == Matrix::identity());
     let s = n_given / 2 + 1;
@@ -396,7 +441,7 @@ fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix) -> usize {
         // about three quarters.
         let p = n / 2;
         let mut m1 = Matrix::identity();
-        let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m1);
+        let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m1, spare);
         if nn > 0 {
             n = adjust(&m1, a, b, p, nn, n);
             *m = m1;
@@ -407,7 +452,7 @@ fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix) -> usize {
         while n > 3 * n_given / 4 + 1 {
             #[cfg(test)]
             paths::count(&paths::HALF_QUARTER);
-            match step(a, b, n, s, m) {
+            match step(a, b, n, s, m, spare) {
                 Some(nn) => (n, progress) = (nn, true),
                 None => return if progress { n } else { 0 },
             }
@@ -416,7 +461,7 @@ fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix) -> usize {
         if n > s + 2 {
             let p = 2 * s - n;
             let mut m2 = Matrix::identity();
-            let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m2);
+            let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m2, spare);
             if nn > 0 {
                 #[cfg(test)]
                 paths::count(&paths::HALF_SECOND);
@@ -426,54 +471,127 @@ fn hgcd(a: &mut [u64], b: &mut [u64], m: &mut Matrix) -> usize {
             }
         }
     }
-    while let Some(nn) = step(a, b, n, s, m) {
+    while let Some(nn) = step(a, b, n, s, m, spare) {
         (n, progress) = (nn, true);
     }
     if progress { n } else { 0 }
 }
 
-/// `gcd(a, b)` for `a, b > 0` in buffers of the same length, which it spends.
-fn euclid(mut a: Vec<u64>, mut b: Vec<u64>) -> Vec<u64> {
+/// A gcd: below `2^128`, or the limbs of a larger one.
+pub(super) enum Gcd<L> {
+    Small(u128),
+    Large(L),
+}
+
+/// Stein's steps on `a` and `b`, of three limbs, not zero and with an odd gcd: divides each
+/// by its factors 2 and replaces the larger by the difference, until both fit two limbs or
+/// one is 0. The gcd stays the same.
+fn stein_steps(a: &mut [u64; 3], b: &mut [u64; 3]) {
+    /// `x >> z`, for `0 < z < 64`.
+    fn shift([x0, x1, x2]: [u64; 3], z: u32) -> [u64; 3] {
+        [x0 >> z | x1 << (64 - z), x1 >> z | x2 << (64 - z), x2 >> z]
+    }
+    /// `x != 0` without its factors 2.
+    fn odd(mut x: [u64; 3]) -> [u64; 3] {
+        while x[0] == 0 {
+            x = [x[1], x[2], 0];
+        }
+        let z = x[0].trailing_zeros();
+        if z == 0 { x } else { shift(x, z) }
+    }
+    let (mut x, mut y) = (odd(*a), odd(*b));
+    while x[2] | y[2] != 0 {
+        // `x - y` modulo `2^192`, and whether `x < y`.
+        let (d0, c0) = x[0].overflowing_sub(y[0]);
+        let (d1, c1) = x[1].overflowing_sub(y[1]);
+        let (d1, c2) = d1.overflowing_sub(u64::from(c0));
+        let (d2, c3) = x[2].overflowing_sub(y[2]);
+        let (d2, c4) = d2.overflowing_sub(u64::from(c1 | c2));
+        let less = c3 | c4;
+        // `|x - y|` is that or its opposite, `!(x - y) + 1`; the smaller of the two stays.
+        let mask = u64::from(less).wrapping_neg();
+        let (e0, k0) = (d0 ^ mask).overflowing_add(u64::from(less));
+        let (e1, k1) = (d1 ^ mask).overflowing_add(u64::from(k0));
+        let e = [e0, e1, (d2 ^ mask).wrapping_add(u64::from(k1))];
+        for (y, &x) in y.iter_mut().zip(&x) {
+            *y = if less { x } else { *y };
+        }
+        // Both were odd, so the difference is even.
+        x = if e0 != 0 {
+            shift(e, e0.trailing_zeros())
+        } else if e == [0; 3] {
+            e
+        } else {
+            odd(e)
+        };
+        if x == [0; 3] {
+            break;
+        }
+    }
+    (*a, *b) = (x, y);
+}
+
+/// `gcd(a, b)` for `a, b > 0` with an odd gcd, as [`stein_steps`] asks, in buffers of the
+/// same length, which it spends with `spare`, a third one.
+fn euclid<'a>(
+    mut a: &'a mut [u64],
+    mut b: &'a mut [u64],
+    mut spare: &'a mut [u64],
+) -> Gcd<&'a [u64]> {
     let mut n = a.len();
+    let mut steps = Vec::new();
     loop {
-        let (mut na, mut nb) = (significant(&a[..n]), significant(&b[..n]));
-        if na < nb || (na == nb && compare(&a[..na], &b[..na]) == Ordering::Less) {
-            core::mem::swap(&mut a, &mut b);
-            core::mem::swap(&mut na, &mut nb);
-        }
-        n = na;
-        if nb == 0 {
-            a.truncate(n);
-            return a;
-        }
-        if nb <= 2 {
-            // The smaller fits a `u128`: one division, then Stein's method.
-            let r = if n <= 2 {
-                wide(&a[..n]) % wide(&b[..nb])
+        let (na, nb) = (significant(&a[..n]), significant(&b[..n]));
+        n = na.max(nb);
+        if na.min(nb) <= 2 {
+            // The shorter fits a `u128`: one division, then Stein's method.
+            let (long, short) = if na < nb { (b, a) } else { (a, b) };
+            let (long, d) = (&long[..n], wide(&short[..na.min(nb)]));
+            return if n <= 2 {
+                let x = wide(long);
+                // A division first, unless Stein's steps close the gap for less.
+                let close = d.leading_zeros() < x.leading_zeros() + 8;
+                Gcd::Small(gcd_u128(d, if d == 0 || close { x } else { x % d }))
+            } else if d == 0 {
+                Gcd::Large(long)
+            } else if d >> 64 == 0 {
+                // The quotient, which nothing reads, goes to the third buffer.
+                let r = crate::asm::divrem_1(&mut spare[..n], long, d as u64);
+                Gcd::Small(gcd_u128(d, u128::from(r)))
             } else {
-                wide(&remainder(&a[..n], &b[..nb]))
+                Gcd::Small(gcd_u128(d, div::div_by_wide(long, d, |_, _| ())))
             };
-            let g = gcd_u128(wide(&b[..nb]), r);
-            return [g as u64, (g >> 64) as u64][..if g >> 64 == 0 { 1 } else { 2 }].to_vec();
         }
-        if n - nb < 2 {
+        if n == 3 && (a[2] | b[2]) >> STEIN_BITS == 0 {
+            let (Ok(a), Ok(b)) = ((&mut a[..3]).try_into(), (&mut b[..3]).try_into()) else {
+                unreachable!("three limbs of each");
+            };
+            stein_steps(a, b);
+            continue;
+        }
+        if na.abs_diff(nb) < 2 {
             if n >= GCD_DC_THRESHOLD {
                 let p = n / 3;
                 let mut m = Matrix::identity();
-                let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m);
+                let nn = hgcd(&mut a[p..n], &mut b[p..n], &mut m, &mut steps);
                 if nn > 0 {
                     #[cfg(test)]
                     paths::count(&paths::HALF);
-                    n = adjust(&m, &mut a, &mut b, p, nn, n);
+                    n = adjust(&m, a, b, p, nn, n);
                     continue;
                 }
             } else {
-                let (x, y, _) = window(&a, &b, n);
-                if let Some(st) = crate::asm::scalar::lehmer_step(x, y, 1 << 64) {
+                let (x, y, _) = window(a, b, n);
+                if let Some(st) = crate::asm::scalar::lehmer_guess(x, y) {
                     #[cfg(test)]
                     paths::count(&paths::LEHMER);
-                    let top = crate::asm::scalar::mat2_apply(&mut a[..n], &mut b[..n], st);
-                    debug_assert_eq!(top, (0, 0));
+                    if n < APPLY_THRESHOLD {
+                        let top = crate::asm::scalar::mat2_apply(&mut a[..n], &mut b[..n], st);
+                        debug_assert_eq!(top, (0, 0));
+                    } else {
+                        apply(&mut spare[..n], &a[..n], &mut b[..n], st);
+                        core::mem::swap(&mut a, &mut spare);
+                    }
                     continue;
                 }
             }
@@ -481,6 +599,10 @@ fn euclid(mut a: Vec<u64>, mut b: Vec<u64>) -> Vec<u64> {
         // Euclid's step: `a mod b`, by a division.
         #[cfg(test)]
         paths::count(&paths::DIVISION);
+        if na < nb || (na == nb && compare(&a[..n], &b[..n]) == Ordering::Less) {
+            core::mem::swap(&mut a, &mut b);
+        }
+        let nb = na.min(nb);
         let r = remainder(&a[..n], &b[..nb]);
         a[..n].fill(0);
         a[..nb].copy_from_slice(&r);
@@ -506,15 +628,16 @@ fn trailing_zeros(a: &[u64]) -> u64 {
     64 * limbs as u64 + u64::from(a[limbs].trailing_zeros())
 }
 
-/// `a >> k` without its zero top limbs.
-fn shifted_down(a: &[u64], k: u64) -> Vec<u64> {
-    let (limbs, bits) = ((k / 64) as usize, (k % 64) as u32);
-    let mut x = a[limbs..].to_vec();
-    if bits != 0 {
-        crate::asm::shr_bits(&mut x, &a[limbs..], bits);
+/// `r = a >> k`, for `r` of `a.len() - floor(k / 64)` limbs at least, those above the
+/// result zero on entry.
+fn shift_down(r: &mut [u64], a: &[u64], k: u64) {
+    let (a, bits) = (&a[(k / 64) as usize..], (k % 64) as u32);
+    let r = &mut r[..a.len()];
+    if bits == 0 {
+        r.copy_from_slice(a);
+    } else {
+        crate::asm::shr_bits(r, a, bits);
     }
-    x.truncate(significant(&x));
-    x
 }
 
 /// `g << k` without its zero top limbs.
@@ -530,15 +653,31 @@ fn shifted_up(g: &[u64], k: u64) -> Vec<u64> {
     x
 }
 
-/// `gcd(a, b)`, for `a` and `b` not zero, without zero top limbs; its limbs, without zero
-/// top limbs.
-pub(super) fn gcd(a: &[u64], b: &[u64]) -> Vec<u64> {
+/// Operands of up to this many limbs stay on the stack.
+const STACK_LIMBS: usize = 16;
+
+/// `gcd(a, b)`, for `a` and `b` not zero, without zero top limbs.
+pub(super) fn gcd(a: &[u64], b: &[u64]) -> Gcd<Vec<u64>> {
     let (za, zb) = (trailing_zeros(a), trailing_zeros(b));
-    let (mut x, mut y) = (shifted_down(a, za), shifted_down(b, zb));
-    let len = x.len().max(y.len());
-    x.resize(len, 0);
-    y.resize(len, 0);
-    shifted_up(&euclid(x, y), za.min(zb))
+    let len = (a.len() - (za / 64) as usize).max(b.len() - (zb / 64) as usize);
+    let (mut stack, mut heap);
+    let buffers = if len <= STACK_LIMBS {
+        stack = [0; 3 * STACK_LIMBS];
+        &mut stack[..3 * len]
+    } else {
+        heap = vec![0; 3 * len];
+        &mut heap[..]
+    };
+    let (x, rest) = buffers.split_at_mut(len);
+    let (y, spare) = rest.split_at_mut(len);
+    shift_down(x, a, za);
+    shift_down(y, b, zb);
+    let k = za.min(zb);
+    Gcd::Large(match euclid(x, y, spare) {
+        Gcd::Small(g) if k <= u64::from(g.leading_zeros()) => return Gcd::Small(g << k),
+        Gcd::Small(g) => shifted_up(&[g as u64, (g >> 64) as u64], k),
+        Gcd::Large(g) => shifted_up(g, k),
+    })
 }
 
 #[cfg(test)]
@@ -630,6 +769,13 @@ mod tests {
         }
     }
 
+    /// `a >> k` without its zero top limbs.
+    fn shifted_down(a: &[u64], k: u64) -> Vec<u64> {
+        let mut r = vec![0; a.len()];
+        shift_down(&mut r, a, k);
+        trim(r)
+    }
+
     /// The Fibonacci numbers `F(k)` and `F(k + 1)`.
     fn fibonacci(k: usize) -> (Vec<u64>, Vec<u64>) {
         let (mut x, mut y) = (vec![0u64], vec![1u64]);
@@ -646,7 +792,10 @@ mod tests {
         if a.is_empty() || b.is_empty() {
             return if a.is_empty() { b } else { a };
         }
-        gcd(&a, &b)
+        match gcd(&a, &b) {
+            Gcd::Small(g) => trim(vec![g as u64, (g >> 64) as u64]),
+            Gcd::Large(g) => g,
+        }
     }
 
     /// The value of a counter of [`paths`].
@@ -720,6 +869,88 @@ mod tests {
     }
 
     #[test]
+    fn short_gcds_match_the_binary_method_at_every_length() {
+        // The operands on the stack and just past it, the shorter of one limb or two in the
+        // end, and common factors 2 that take a small gcd past two limbs.
+        let mut rng = SplitMix64(0x517);
+        let most = if cfg!(miri) { 4 } else { STACK_LIMBS + 2 };
+        for an in 1..=most {
+            for bn in 1..=most {
+                for gn in 0..=3usize {
+                    let (mut a, mut b) = (rng.limbs(an), rng.limbs(bn));
+                    if gn > 0 {
+                        let g = rng.limbs(gn);
+                        (a, b) = (times(&a, &g), times(&b, &g));
+                    }
+                    let (i, j) = (rng.next() % 150, rng.next() % 150);
+                    let (a, b) = (shifted_up(&a, i), shifted_up(&b, j));
+                    assert_eq!(
+                        engine_gcd(&a, &b),
+                        binary_gcd(&a, &b),
+                        "{an} {bn} {gn} {i} {j}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn steins_steps_keep_the_gcd_of_three_limbs() {
+        let mut rng = SplitMix64(0x519);
+        let check = |a: &[u64], b: &[u64]| {
+            let (mut x, mut y): ([u64; 3], [u64; 3]) =
+                (a.try_into().unwrap(), b.try_into().unwrap());
+            let gcd = binary_gcd(a, b);
+            assert_eq!(gcd[0] & 1, 1, "an even gcd");
+            stein_steps(&mut x, &mut y);
+            let zero = x == [0; 3] || y == [0; 3];
+            assert!(zero || x[2] | y[2] == 0, "{a:x?} {b:x?}: {x:x?} {y:x?}");
+            let left = if x == [0; 3] {
+                trim(y.to_vec())
+            } else if y == [0; 3] {
+                trim(x.to_vec())
+            } else {
+                binary_gcd(&x, &y)
+            };
+            assert_eq!(left, gcd, "{a:x?} {b:x?}");
+        };
+        for _ in 0..if cfg!(miri) { 20 } else { 3_000 } {
+            let bits = rng.next() % 64;
+            let mut draw = |low: u64| [low, rng.next(), (rng.next() | 1 << 63) >> bits];
+            let (a, b) = (draw(5), draw(5));
+            // Odd values, whose difference has a low limb of zero; one even; and equal ones,
+            // whose gcd has three limbs.
+            check(&a, &b);
+            check(&a, &[b[0], a[1], b[2]]);
+            check(&a, &[b[0] - 1, b[1], b[2]]);
+            check(&a, &[0, 1, b[2]]);
+            check(&a, &a);
+        }
+        // A gcd of three limbs that the steps have to find.
+        check(&[3 * 7, 0, 3], &[5 * 7, 0, 5]);
+        check(&[1, 0, 1], &[u64::MAX, u64::MAX, 0xff_ffff]);
+    }
+
+    #[test]
+    fn the_kernels_apply_the_matrix_of_a_step() {
+        let mut rng = SplitMix64(0x520);
+        for n in 3..if cfg!(miri) { 6 } else { 40 } {
+            let (mut a, mut b) = (rng.limbs(n), rng.limbs(n));
+            // Values of the same length, for which the top bits always allow a step.
+            (a[n - 1], b[n - 1]) = (a[n - 1] | 1 << 63, b[n - 1] | 1 << 63);
+            let (x, y, _) = window(&a, &b, n);
+            let Some(m) = crate::asm::scalar::lehmer_guess(x, y) else {
+                panic!("no step on {x:#x} and {y:#x}");
+            };
+            let (mut p, mut q, mut r) = (a.clone(), b.clone(), b.clone());
+            assert_eq!(crate::asm::scalar::mat2_apply(&mut p, &mut q, m), (0, 0));
+            let mut spare = rng.limbs(n);
+            apply(&mut spare, &a, &mut r, m);
+            assert_eq!((spare, r), (p, q), "{n} limbs");
+        }
+    }
+
+    #[test]
     fn consecutive_fibonacci_numbers_are_coprime() {
         // The longest runs of Euclid's steps, times a common factor `c`: `gcd(c F(k + 1),
         // c F(k)) = c`. Then `gcd(F(i), F(j)) = F(gcd(i, j))`.
@@ -748,7 +979,7 @@ mod tests {
         let n = a.len();
         let s = n / 2 + 1;
         let (mut x, mut y, mut m) = (a.to_vec(), b.to_vec(), Matrix::identity());
-        let nn = hgcd(&mut x, &mut y, &mut m);
+        let nn = hgcd(&mut x, &mut y, &mut m, &mut Vec::new());
         if nn == 0 {
             assert_eq!((&x[..], &y[..], &m), (a, b, &Matrix::identity()));
             return false;
@@ -819,6 +1050,16 @@ mod tests {
         assert!(counted(&paths::HALF_DIVISION_BACK) > back);
     }
 
+    /// `q x + y`, for `y` shorter than `x`: Euclid's method takes it and `x` back to `x` and
+    /// `y` by the quotient `q`.
+    fn raised(x: &[u64], y: &[u64], q: u64) -> Vec<u64> {
+        let mut sum = y.to_vec();
+        sum.resize(x.len(), 0);
+        sum.push(0);
+        sum[x.len()] = crate::asm::scalar::addmul_1(&mut sum[..x.len()], x, q);
+        trim(sum)
+    }
+
     #[test]
     fn large_gcds_reach_every_path() {
         if cfg!(miri) {
@@ -849,6 +1090,14 @@ mod tests {
                     *limb = rng.next();
                 }
                 assert_eq!(engine_gcd(&x, &z), binary_gcd(&x, &z));
+                // A quotient of about two limbs, which no Lehmer step takes, after 16 of one:
+                // early enough to fall in the half-gcd.
+                let (mut x, mut y) = (draw(&mut rng, n - 16), draw(&mut rng, n - 18));
+                let g = binary_gcd(&x, &y);
+                for _ in 0..16 {
+                    (x, y) = (raised(&x, &y, rng.next() | 1), x);
+                }
+                assert_eq!(engine_gcd(&x, &y), g);
             }
         }
         // The draws sit around the thresholds. With the distributed ones they reach every

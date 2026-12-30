@@ -6,25 +6,16 @@
 //! algorithm 4), and `divexact_by3` runs a difference of the halves of the products by
 //! `(2^64 - 1) / 3` through `subs` and `sbc`. aarch64 has no instruction that divides
 //! 128 bits by 64, so the mirror's `u128` division runs the runtime's software routine
-//! for every limb; here it runs once, for the reciprocal, and each limb of the quotient
-//! takes `mul`, `umulh` and `msub`. A shift by a register count `c` shifts by `c mod 64`,
-//! so the bits that the limb below gives, `a >> (64 - s)`, are `(a >> 1) >> (63 - s)`,
-//! which is 0 when `s = 0`.
+//! for every limb; here the reciprocal comes from a table and products
+//! ([`invert_limb`](crate::asm::scalar::invert_limb)), and each limb of the quotient takes
+//! `mul`, `umulh` and `msub`. A shift by a register count `c` shifts by `c mod 64`, so the
+//! bits that the limb below gives, `a >> (64 - s)`, are `(a >> 1) >> (63 - s)`, which is 0
+//! when `s = 0`.
 //!
-//! Below four limbs the versions run the mirror's own code, as the linear kernels do
-//! ([`super::limbs`]).
+//! `divrem_1` runs the mirror's own code for one limb alone, whose division fits 64 bits,
+//! and `divexact_by3` below four, as the linear kernels do ([`super::limbs`]).
 
 use core::arch::asm;
-
-/// The reciprocal of a normalized limb `d`, as [`scalar::invert_limb`](crate::asm::scalar::invert_limb):
-/// `2^128 - 1 - 2^64 d = (2^64 - 1 - d) 2^64 + 2^64 - 1`, whose high limb is below `d`, so
-/// the runtime divides two limbs by one, with a quotient that fits in a limb.
-#[inline]
-fn reciprocal(d: u64) -> u64 {
-    debug_assert!(d >> 63 == 1);
-    let n = (u128::from(!d) << 64) | u128::from(u64::MAX);
-    (n / u128::from(d)) as u64
-}
 
 /// `q = floor(a / d)` on `n >= 1` limbs, by the division of Möller and Granlund with
 /// `dn = d 2^s` and its reciprocal `v`; returns `a mod d`.
@@ -218,7 +209,7 @@ unsafe fn divexact_by3_raw(r: *mut u64, a: *const u64, n: usize) -> u64 {
 // ---------------------------------------------------------------------------------------
 
 /// [`scalar::divrem_1`](crate::asm::scalar::divrem_1) by the division of Möller and Granlund,
-/// from four limbs on.
+/// from two limbs on.
 ///
 /// # Safety
 ///
@@ -226,13 +217,14 @@ unsafe fn divexact_by3_raw(r: *mut u64, a: *const u64, n: usize) -> u64 {
 pub(crate) unsafe fn divrem_1(qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
     debug_assert!(qp.len() == ap.len() && d != 0);
     match qp.len() {
-        0..=3 => crate::asm::scalar::divrem_1(qp, ap, d),
+        0..=1 => crate::asm::scalar::divrem_1(qp, ap, d),
         n => {
             let s = d.leading_zeros();
             let dn = d << s;
-            // SAFETY: the slices hold `n >= 4` limbs each and are disjoint; `d >= 1`, so
+            let v = crate::asm::scalar::invert_limb(dn);
+            // SAFETY: the slices hold `n >= 2` limbs each and are disjoint; `d >= 1`, so
             // `s <= 63` and `dn` has its top bit set, and `v` is its reciprocal.
-            unsafe { divrem_1_raw(qp.as_mut_ptr(), ap.as_ptr(), n, dn, reciprocal(dn), s) }
+            unsafe { divrem_1_raw(qp.as_mut_ptr(), ap.as_ptr(), n, dn, v, s) }
         }
     }
 }

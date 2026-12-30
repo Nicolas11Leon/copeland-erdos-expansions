@@ -1,12 +1,20 @@
 name: Release A/B on aarch64
 
-# Protocol A5.2 on a GitHub-hosted Linux aarch64 runner, the second architecture of the
-# release runs (#451): the example telemetry of ceexp_core and the 16 public calls of
-# benchmarks/bench_release.py, this tree against each release tag of `bases`. Every tree is
-# taken from a git archive and built in the release profile with the pinned toolchain, at a
-# path of the same length, and its package ceexp_core is given as a folder, the method of
-# benchmarks/results/release_4.1.0_vs_4.0.0.md. It runs only on demand, so ordinary CI spends
-# no minutes on it.
+# Protocol A5.2 on a GitHub-hosted Linux runner, aarch64 (the second architecture of the
+# release runs, #451) or x86_64 (other processors than the author's, #517): the example
+# telemetry of ceexp_core and the 16 public calls of benchmarks/bench_release.py, this tree
+# against every release tag of `bases` in the same rounds, and the integer engine against
+# dashu-int, the one of 3.0.1. Every tree is taken from a git archive and built in the release
+# profile with the pinned toolchain, at a path of the same length, and its package ceexp_core
+# is given as a folder, the method of benchmarks/results/release_4.1.0_vs_4.0.0.md. The example
+# came with 4.0.0: an older tag takes part in the public calls only. It runs only on demand, so
+# ordinary CI spends no minutes on it.
+#
+# To repeat and explain an apparent regression, `parts` and `only` choose what to run, and
+# `controls` adds the first tag and this tree built with every function and loop on a 64-byte
+# boundary, which moves the native code and changes none of it, compares the machine code of the
+# two trees (benchmarks/code_diff.py), and adds for the public calls the controls --pad and
+# --cross of benchmarks/ab_release.py, the second when both trees have one native contract.
 #
 # A hosted runner is a shared virtual machine, and the pool behind this label mixes
 # processors (benchmarks/results/powmod_neon_aarch64.md): every ratio is read with its A/A
@@ -18,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       bases:
-        description: Release tags to compare against, separated by spaces; the first one is the baseline of the telemetry
+        description: Release tags to compare against, separated by spaces; the first one is the baseline, which runs twice in each round
         required: true
-        default: v4.1.0 v4.0.0
+        default: v4.2.0 v4.1.0 v4.0.0 v3.0.1
         type: string
       rounds:
         description: Rounds of protocol A5.2 (1 to 99)
@@ -32,14 +40,37 @@ on:
         required: true
         default: "20261224"
         type: string
+      parts:
+        description: What to run, separated by spaces (telemetry calls engine)
+        required: true
+        default: telemetry calls engine
+        type: string
+      only:
+        description: Public calls to run, separated by spaces; empty for the 16
+        required: false
+        default: ""
+        type: string
+      controls:
+        description: Add the controls of the layout, for a few public calls or the telemetry
+        required: true
+        default: false
+        type: boolean
+      runner:
+        description: Hosted runner, aarch64 or x86_64
+        required: true
+        default: ubuntu-24.04-arm
+        type: choice
+        options:
+          - ubuntu-24.04-arm
+          - ubuntu-24.04
 
 permissions:
   contents: read
 
 jobs:
   ab:
-    name: A5.2 on linux-aarch64
-    runs-on: ubuntu-24.04-arm
+    name: A5.2 on ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 300
     defaults:
       run:
@@ -49,6 +80,9 @@ jobs:
       BASES: ${{ inputs.bases }}
       ROUNDS: ${{ inputs.rounds }}
       SEED: ${{ inputs.seed }}
+      PARTS: ${{ inputs.parts }}
+      ONLY: ${{ inputs.only }}
+      CONTROLS: ${{ inputs.controls }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +101,8 @@ jobs:
           done
           [[ "$ROUNDS" =~ ^[1-9][0-9]?$ ]] || { echo "rounds must be 1 to 99"; exit 1; }
           [[ "$SEED" =~ ^[0-9]{1,12}$ ]] || { echo "the seed must be a non-negative integer"; exit 1; }
+          [[ "$PARTS" =~ ^((telemetry|calls|engine)(\ |$))+$ ]] || { echo "parts takes telemetry, calls and engine"; exit 1; }
+          [[ "$ONLY" =~ ^[a-z_\ ]*$ ]] || { echo "only takes names of public calls"; exit 1; }
           # Paths of the same length for every tree: t0 is this tree, t1, t2, ... the tags.
           echo "RR=$RUNNER_TEMP/rr" >> "$GITHUB_ENV"
           echo "OUT=$RUNNER_TEMP/rr/out" >> "$GITHUB_ENV"
@@ -101,12 +137,30 @@ jobs:
             git archive "$commit" "${paths[@]}" | tar -x -C "$RR/t$i"
             (
               cd "$RR/t$i/rust"
-              cargo build --release --locked -p ceexp_core --example telemetry
               cargo build --release --locked -p ceexp_py --features pyo3/extension-module
+              if [ -f ceexp_core/examples/telemetry.rs ]; then
+                cargo build --release --locked -p ceexp_core --example telemetry
+                cp target/release/examples/telemetry "$RR/bin/telemetry-$i"
+              fi
             )
-            cp "$RR/t$i/rust/target/release/examples/telemetry" "$RR/bin/telemetry-$i"
             cp -r "$RR/t$i/rust/ceexp_py/python/ceexp_core" "$RR/c$i/"
             cp "$RR/t$i/rust/target/release/lib_native.so" "$RR/c$i/ceexp_core/_native.abi3.so"
+            if [ "$CONTROLS" = true ] && [ "$i" -le 1 ]; then
+              (
+                cd "$RR/t$i/rust"
+                export RUSTFLAGS="-C llvm-args=-align-all-functions=6 -C llvm-args=-align-loops=64"
+                export CARGO_TARGET_DIR="$RR/t$i/rust/aligned"
+                cargo build --release --locked -p ceexp_py --features pyo3/extension-module
+                if [ -f ceexp_core/examples/telemetry.rs ]; then
+                  cargo build --release --locked -p ceexp_core --example telemetry
+                  cp aligned/release/examples/telemetry "$RR/bin/aligned-$i"
+                fi
+              )
+              mkdir -p "$RR/a$i"
+              cp -r "$RR/t$i/rust/ceexp_py/python/ceexp_core" "$RR/a$i/"
+              cp "$RR/t$i/rust/aligned/release/lib_native.so" "$RR/a$i/ceexp_core/_native.abi3.so"
+              python -m compileall -q "$RR/a$i"
+            fi
             # Bytecode first, as an installed package has it: a run that compiled the sources
             # would count the compiler's memory in its peak, and more of it for a larger tree.
             python -m compileall -q "$RR/t$i/src" "$RR/c$i"
@@ -117,35 +171,73 @@ jobs:
           print("ceexp", ceexp.__version__, "ceexp_core", ceexp_core.__version__, "contract", ceexp_core.CONTRACT_VERSION)')
             echo "t$i ${refs[$i]} $commit $version" | tee -a "$OUT/trees.txt"
           done
+      - name: Machine code, against the first tag
+        if: ${{ inputs.controls }}
+        run: |
+          read -ra tags <<< "$BASES"
+          for pair in "c1/ceexp_core/_native.abi3.so c0/ceexp_core/_native.abi3.so" "bin/telemetry-1 bin/telemetry-0"; do
+            read -r old new <<< "$pair"
+            [ -e "$RR/$old" ] || continue # 3.0.1 has no example telemetry
+            echo "\`$new\`:"; echo
+            python benchmarks/code_diff.py "$RR/$old" "$RR/$new" --labels "${tags[0]#v}" candidate
+            echo
+          done | tee "$OUT/code.md"
       - name: Telemetry, against the first tag (A5.2)
+        if: ${{ contains(inputs.parts, 'telemetry') }}
         run: |
           read -ra tags <<< "$BASES"
           builds=()
-          for i in "${!tags[@]}"; do builds+=(--build "${tags[$i]#v}=$RR/bin/telemetry-$((i + 1))"); done
+          for i in "${!tags[@]}"; do
+            bin="$RR/bin/telemetry-$((i + 1))"
+            if [ -x "$bin" ]; then builds+=(--build "${tags[$i]#v}=$bin"); fi
+          done
+          if [ "${#builds[@]}" = 0 ]; then echo "no tag has the example telemetry"; exit 0; fi
+          if [ "$CONTROLS" = true ] && [ -x "$RR/bin/aligned-1" ]; then
+            builds+=(--build "${tags[0]#v} aligned=$RR/bin/aligned-1" --build "candidate aligned=$RR/bin/aligned-0")
+          fi
           cd "$RR/t0"
           python benchmarks/ab_telemetry.py "${builds[@]}" --build "candidate=$RR/bin/telemetry-0" \
             --rounds "$ROUNDS" --seed "$SEED" --out "$OUT/telemetry" > "$OUT/telemetry.md"
           cat "$OUT/telemetry.md"
-      - name: Public calls, against each tag (A5.2)
+      - name: Public calls, against every tag (A5.2)
+        if: ${{ contains(inputs.parts, 'calls') }}
         run: |
           read -ra tags <<< "$BASES"
+          also=()
+          for i in "${!tags[@]}"; do
+            if [ "$i" != 0 ]; then also+=(--also "${tags[$i]#v}=$RR/t$((i + 1))/src:$RR/c$((i + 1))"); fi
+          done
+          read -ra only <<< "$ONLY"
+          if [ "${#only[@]}" != 0 ]; then also+=(--only "${only[@]}"); fi
+          if [ "$CONTROLS" = true ]; then
+            also+=(--also "${tags[0]#v} aligned=$RR/t1/src:$RR/a1" --also "candidate aligned=$RR/t0/src:$RR/a0")
+            also+=(--pad 450 --pad 900)
+            # Each version loads the library of the other only under one native contract.
+            contract() { awk -v tree="t$1" '$1 == tree { print $NF }' "$OUT/trees.txt"; }
+            if [ "$(contract 1)" = "$(contract 0)" ]; then also+=(--cross); fi
+          fi
           cd "$RR/t0"
           rc=0
-          for i in "${!tags[@]}"; do
-            j=$((i + 1))
-            MALLOC_MMAP_THRESHOLD_=131072 python benchmarks/ab_release.py run --base-src "$RR/t$j/src" \
-              --base-native "$RR/c$j" --src "$RR/t0/src" --native "$RR/c0" --base "${tags[$i]#v}" \
-              --label candidate --rounds "$ROUNDS" --seed "$SEED" --json "$OUT/release_${tags[$i]}.json" \
-              > "$OUT/release_${tags[$i]}.md" || rc=1
-            cat "$OUT/release_${tags[$i]}.md"
-          done
+          MALLOC_MMAP_THRESHOLD_=131072 python benchmarks/ab_release.py run --base "${tags[0]#v}" \
+            --base-src "$RR/t1/src" --base-native "$RR/c1" "${also[@]}" --label candidate --src "$RR/t0/src" \
+            --native "$RR/c0" --rounds "$ROUNDS" --seed "$SEED" --json "$OUT/release.json" > "$OUT/release.md" || rc=1
+          if [ "$CONTROLS" = true ]; then
+            { echo; python benchmarks/ab_release.py read "$OUT/release.json" --base "${tags[0]#v} aligned" --label "candidate aligned"; } >> "$OUT/release.md"
+          fi
+          cat "$OUT/release.md"
           echo "$rc" > "$OUT/release_rc.txt"
+      - name: The integer engine against dashu-int, the one of 3.0.1
+        if: ${{ contains(inputs.parts, 'engine') }}
+        run: |
+          cd "$RR/t0/benchmarks/engine_bench"
+          cargo run --release --locked > "$OUT/engine_bench.md"
+          cat "$OUT/engine_bench.md"
       - name: Summary
         if: always()
         run: |
           [ -d "${OUT:-}" ] || exit 0
           {
-            echo "## Release A/B on linux-aarch64 (A5.2, $ROUNDS rounds, seed $SEED)"
+            echo "## Release A/B on linux-$(uname -m) (A5.2, $ROUNDS rounds, seed $SEED)"
             echo
             echo '```'
             # The summary must never fail the job: a missing file or line only leaves a gap.
@@ -153,33 +245,37 @@ jobs:
             grep -m 1 'Model name' "$OUT/machine.txt" 2> /dev/null || true
             grep -m 1 '^nproc' "$OUT/machine.txt" 2> /dev/null || true
             echo '```'
+            if [ -s "$OUT/code.md" ]; then
+              echo; echo "### Machine code"; echo; cat "$OUT/code.md"
+            fi
             if [ -s "$OUT/telemetry.md" ]; then
               echo; echo "### Telemetry"; echo; cat "$OUT/telemetry.md"
             fi
-            for f in "$OUT"/release_v*.md; do
-              [ -s "$f" ] || continue
-              name=$(basename "$f" .md)
-              echo; echo "### Public calls against ${name#release_}"; echo; cat "$f"
-            done
+            if [ -s "$OUT/release.md" ]; then
+              echo; echo "### Public calls, a table for each tag"; echo; cat "$OUT/release.md"
+            fi
+            if [ -s "$OUT/engine_bench.md" ]; then
+              echo; echo "### The engine against dashu-int"; echo; tail -n 1 "$OUT/engine_bench.md"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep every run
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-ab-aarch64
+          name: release-ab-${{ inputs.runner }}
           path: ${{ runner.temp }}/rr/out
           if-no-files-found: warn
           retention-days: 90
           overwrite: true # a re-run of the job, for a repetition under A5.2, keeps its own tables
       - name: Same results on every build
         run: |
-          python -c '
+          if [ -f "$OUT/telemetry/summary.json" ]; then python -c '
           import json, sys
           rows = json.load(open(sys.argv[1]))["rows"]
           bad = [str(r["group"]) + "/" + str(r["name"]) + " " + str(r["size"]) for r in rows if not r["same_fingerprint"]]
           print(f"{len(rows)} telemetry points, {len(bad)} with differing fingerprints", *bad, sep="\n")
-          sys.exit(1 if bad or not rows else 0)' "$OUT/telemetry/summary.json"
-          if [ "$(cat "$OUT/release_rc.txt")" != 0 ]; then
+          sys.exit(1 if bad or not rows else 0)' "$OUT/telemetry/summary.json"; fi
+          if [ -f "$OUT/release_rc.txt" ] && [ "$(cat "$OUT/release_rc.txt")" != 0 ]; then
             echo "the configurations of a public call returned different digests (see the log of that step)"
             exit 1
           fi

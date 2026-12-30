@@ -11,12 +11,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from fractions import Fraction
+from math import isqrt
 import re
 import threading
 from typing import Any
 
 from ceexp import _backend
-from ceexp.certificate import certify_rational_interval
+from ceexp.certificate import _check_rational_bounds, _rational_interval_terms, _rational_point_terms
 from ceexp.constant import int_from_digits
 from ceexp.compute.constants import (
     e_interval,
@@ -173,7 +174,12 @@ def _evaluate(op: _Operation, bits: int) -> BinInterval:
                 continue
             child_op = child._op
             if child_op is None:
-                leaf = child._bound(child_bits)
+                bound = child._bound
+                if type(bound) is _Rational:  # as bound(child_bits), without the call of __call__
+                    num, den = bound.num, bound.den
+                    leaf = iv_from_int(num, child_bits) if den == 1 else iv_from_rational(num, den, child_bits)
+                else:
+                    leaf = bound(child_bits)
                 if child_cached is None or leaf.bits > child_cached.bits:
                     child._cache_iv = leaf
                 value = iv_rescale(leaf, child_bits)
@@ -260,29 +266,50 @@ class _Mul(_Operation):
         return iv_mul(a, b, bits)
 
 
+def _sign_guard_limit(x: NLPReal, bits: int) -> int:
+    """The largest guard that ``_Div`` and ``_PowReal`` try on an operand whose enclosure still
+    holds zero: 4096 bits beyond the precision asked, plus, for an exact rational known to be
+    nonzero, the bits that its magnitude needs, so that its enclosure leaves zero and the answer
+    does not depend on the precisions asked before (#503)."""
+    limit = bits + 4096
+    q = x._exact_rational
+    if q:  # |q| >= 2**-(den_bits - num_bits + 1), and an enclosure narrower than that leaves zero
+        limit += max(0, q.denominator.bit_length() - abs(q.numerator).bit_length() + 2)
+    return limit
+
+
 class _Div(_Operation):
     __slots__ = ("x", "y")
 
     def __init__(self, x: NLPReal, y: NLPReal) -> None:
         self.x, self.y = x, y
 
+    # The limit is computed only once a first enclosure of the divisor holds zero, so that the
+    # common path asks and computes what it did in 4.2.0.
+
     def bound(self, bits: int) -> BinInterval:
         guard = 32
-        while guard <= bits + 4096:
+        limit = bits + 4096
+        while guard <= limit:
             b_iv = self.y.interval(bits + guard)
             if not b_iv.contains_zero():
                 a_iv = self.x.interval(bits + guard)
                 return iv_div(a_iv, b_iv, bits)
+            if guard == 32:
+                limit = _sign_guard_limit(self.y, bits)
             guard *= 2
         raise ZeroDivisionError("divisor interval still contains zero after refinement")
 
     def steps(self, bits: int) -> _Step:
         guard = 32
-        while guard <= bits + 4096:
+        limit = bits + 4096
+        while guard <= limit:
             b_iv = yield self.y, bits + guard
             if not b_iv.contains_zero():
                 a_iv = yield self.x, bits + guard
                 return iv_div(a_iv, b_iv, bits)
+            if guard == 32:
+                limit = _sign_guard_limit(self.y, bits)
             guard *= 2
         raise ZeroDivisionError("divisor interval still contains zero after refinement")
 
@@ -309,11 +336,29 @@ class _PowReal(_Operation):
     def __init__(self, x: NLPReal, y: NLPReal) -> None:
         self.x, self.y = x, y
 
+    # The base is asked at 32 guard bits, then, while its enclosure holds zero and a positive
+    # number, with twice the guard up to _sign_guard_limit: a positive base too small for the
+    # first enclosure, such as 2**-128, no longer depends on the precisions asked before (#503).
+    # An enclosure that is positive, or at most zero, is used at once, as before.
+
     def bound(self, bits: int) -> BinInterval:
-        return pow_real_interval(self.x.interval(bits + 32), self.y.interval(bits + 32), bits)
+        guard = 32
+        base = self.x.interval(bits + guard)
+        if base.lo <= 0 < base.hi:
+            limit = _sign_guard_limit(self.x, bits)
+            while base.lo <= 0 < base.hi and guard * 2 <= limit:
+                guard *= 2
+                base = self.x.interval(bits + guard)
+        return pow_real_interval(base, self.y.interval(bits + 32), bits)
 
     def steps(self, bits: int) -> _Step:
-        base = yield self.x, bits + 32
+        guard = 32
+        base = yield self.x, bits + guard
+        if base.lo <= 0 < base.hi:
+            limit = _sign_guard_limit(self.x, bits)
+            while base.lo <= 0 < base.hi and guard * 2 <= limit:
+                guard *= 2
+                base = yield self.x, bits + guard
         exponent = yield self.y, bits + 32
         return pow_real_interval(base, exponent, bits)
 
@@ -570,6 +615,31 @@ def _coerce(value: NLPReal | int | Fraction | str) -> NLPReal:
     return NLPReal(value)
 
 
+class _Rational:
+    """The ``_bound`` of an exact rational leaf (#513): its interval at ``bits`` from ``num / den``,
+    two integers in slots, where 4.2.0 kept a closure with its cells and their tuple."""
+
+    # The closures were local to NLPReal.__init__: pickle refused them, and copy and deepcopy shared
+    # them. This name keeps the class local for pickle, which refuses it with the same error (a real
+    # built from a rational has no pickle yet), and the two methods below share the object.
+    __qualname__ = "NLPReal.__init__.<locals>._Rational"
+    __slots__ = ("den", "num")
+
+    def __init__(self, num: int, den: int) -> None:
+        self.num, self.den = num, den
+
+    def __call__(self, bits: int) -> BinInterval:
+        if self.den == 1:
+            return iv_from_int(self.num, bits)
+        return iv_from_rational(self.num, self.den, bits)
+
+    def __copy__(self) -> _Rational:
+        return self
+
+    def __deepcopy__(self, memo: object) -> _Rational:
+        return self
+
+
 class NLPReal:
     """Nested Lazy Precision Real — computable real with adaptive exact intervals.
 
@@ -605,31 +675,16 @@ class NLPReal:
         elif isinstance(value, bool):
             raise TypeError("bool is not accepted as NLPReal; pass int explicitly")
         elif isinstance(value, int):
-            q = Fraction(value, 1)
+            q = Fraction(value)  # as Fraction(value, 1), without its gcd
             self._exact_rational = q
-            n_val = value
-
-            def _int_bound(bits: int) -> BinInterval:
-                return iv_from_int(n_val, bits)
-
-            self._bound = _int_bound
+            self._bound = _Rational(q.numerator, 1)
         elif isinstance(value, Fraction):
             self._exact_rational = value
-            num, den = value.numerator, value.denominator
-
-            def _frac_bound(bits: int) -> BinInterval:
-                return iv_from_rational(num, den, bits)
-
-            self._bound = _frac_bound
+            self._bound = _Rational(value.numerator, value.denominator)
         elif isinstance(value, str):
             q = _parse_decimal_to_fraction(value)
             self._exact_rational = q
-            num, den = q.numerator, q.denominator
-
-            def _str_bound(bits: int) -> BinInterval:
-                return iv_from_rational(num, den, bits)
-
-            self._bound = _str_bound
+            self._bound = _Rational(q.numerator, q.denominator)
         elif callable(value):
             self._bound = value
         else:
@@ -652,7 +707,12 @@ class NLPReal:
             return iv_rescale(cached, bits)
         op = self._op
         if op is None:
-            iv = self._bound(bits)
+            bound = self._bound
+            if type(bound) is _Rational:  # as bound(bits), without the call of __call__
+                num, den = bound.num, bound.den
+                iv = iv_from_int(num, bits) if den == 1 else iv_from_rational(num, den, bits)
+            else:
+                iv = bound(bits)
         else:
             # As op(bits), the _bound of the node, without the call of __call__ (#440).
             state = _depth
@@ -691,6 +751,11 @@ class NLPReal:
         is ``"0.1"``. Any other real that lies exactly on a decimal boundary of
         ``rounding`` (or on a tie, for ``"nearest"``) raises
         ``PrecisionLimitError``.
+
+        ``max_digits`` bounds the refinement, never the digits asked: below ``n``
+        it is raised to ``n + 64``. The inner nodes of the expression take the
+        guard bits they need beyond it, such as those that bring the enclosure of
+        a tiny divisor or of a tiny positive base away from zero.
         """
         ctx = get_precision()
         d = ctx.digits if n is None else n
@@ -761,28 +826,43 @@ class NLPReal:
     def _certify_map(
         self, map_name: str, count: int, *, max_digits: int = 5_000
     ) -> list[int]:
-        """Extract ``count`` certified expansion terms via adaptive refinement."""
+        """Extract ``count`` certified expansion terms via adaptive refinement.
+
+        A real known to be an exact rational takes the terms of the point itself, by the
+        exact recurrence of the map, once: refining an enclosure of a point on the boundary
+        of a cylinder, such as ``1/3`` for Engel, never decides its term (#502). Any other real
+        takes, at each precision, the terms common to its enclosure, as
+        ``certify_rational_interval`` finds them, without the digests and decimal texts of a
+        certificate that the caller never sees. The first precision follows the terms asked,
+        even past ``max_digits``, which bounds the refinement only, as in :meth:`digits`.
+        """
         if count < 0:
             raise ValueError("count must be non-negative")
         if count == 0:
             return []
+        q = self._exact_rational
+        if q is not None:
+            _check_rational_bounds(q, q)
+            terms = _rational_point_terms(map_name, q, count)
+            if len(terms) >= count:
+                return terms[:count]
+            raise PrecisionLimitError(
+                f"only {len(terms)}/{count} {map_name} terms certified within max_digits={max_digits}"
+            )
         max_bits = ((max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         # Initial bit budget scaled conservatively by expansion type.
         bits = max(64, count * (24 if map_name in ("engel", "pierce") else 12))
         while True:
             iv = self.interval(bits)
             den = 1 << iv.bits
-            cert = certify_rational_interval(
-                map_name,
-                Fraction(iv.lo, den),
-                Fraction(iv.hi, den),
-                max_terms=count,
-            )
-            if len(cert.terms) >= count:
-                return list(cert.terms[:count])
+            lo, hi = Fraction(iv.lo, den), Fraction(iv.hi, den)
+            _check_rational_bounds(lo, hi)
+            terms = _rational_interval_terms(map_name, lo, hi, max_terms=count)
+            if len(terms) >= count:
+                return terms[:count]
             if bits >= max_bits:
                 raise PrecisionLimitError(
-                    f"only {len(cert.terms)}/{count} {map_name} terms certified "
+                    f"only {len(terms)}/{count} {map_name} terms certified "
                     f"within max_digits={max_digits}"
                 )
             bits = min(max_bits, bits * 2)
@@ -1021,9 +1101,36 @@ e: NLPReal = NLPReal(e_interval, label="e")
 ln2: NLPReal = NLPReal(ln2_interval, label="ln2")
 
 
+# Quadratic residues: most integers that are not squares fail one of these before an isqrt.
+_SQUARE_RESIDUES = tuple((m, frozenset(i * i % m for i in range(m))) for m in (64, 63, 65, 11))
+
+
+def _exact_isqrt(n: int) -> int | None:
+    """The square root of ``n >= 0`` when ``n`` is a perfect square, else None."""
+    for modulus, residues in _SQUARE_RESIDUES:
+        if n % modulus not in residues:
+            return None
+    root = isqrt(n)
+    return root if root * root == n else None
+
+
 def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal:
-    """Return the exact computable square root as an ``NLPReal``."""
+    """Return the exact computable square root as an ``NLPReal``.
+
+    The square root of a real known to be an exact rational ``p/q`` (in lowest terms, not
+    negative) whose numerator and denominator are squares is that rational, known as such
+    (#505): its digits are then rounded exactly in every mode, also on a decimal boundary such
+    as ``sqrt(Fraction(1, 100))``, where refining an enclosure never decides. Any other value
+    takes the computable square root by intervals, as before.
+    """
     x = _coerce(value)
+    q = x._exact_rational
+    if q is not None and q >= 0:
+        num = _exact_isqrt(q.numerator)
+        if num is not None:
+            den = _exact_isqrt(q.denominator)
+            if den is not None:
+                return NLPReal(Fraction(num, den))
     return _op_real(_Unary(iv_sqrt, x, 16))
 
 

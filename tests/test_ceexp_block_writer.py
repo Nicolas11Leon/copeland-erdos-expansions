@@ -10,6 +10,7 @@ pieces, iterators. ``from_ceexp``, ``CeexpReader.iter_blocks`` and the independe
 from __future__ import annotations
 
 import dataclasses
+import errno
 import hashlib
 import io
 import random
@@ -156,6 +157,62 @@ def _outcome(call: Any) -> str:
         return f"{type(exc).__name__}: {exc}"
 
 
+class _Quota(io.RawIOBase):
+    """A raw destination that takes at most ``quota`` bytes a call and, once it holds
+    ``block_after`` bytes, returns ``None``: it would block."""
+
+    def __init__(self, quota: int, block_after: int | None = None) -> None:
+        self.quota = quota
+        self.block_after = block_after
+        self.data = bytearray()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b: Any) -> int | None:
+        if self.block_after is not None and len(self.data) >= self.block_after:
+            return None
+        chunk = bytes(memoryview(b)[: self.quota])
+        self.data += chunk
+        return len(chunk)
+
+
+class _Returns(io.RawIOBase):
+    """A raw destination whose ``write`` takes nothing and returns ``value``."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b: Any) -> Any:
+        return self.value
+
+
+class _Collector:
+    """A destination that is no stream class and whose ``write`` returns nothing."""
+
+    def __init__(self) -> None:
+        self.data = bytearray()
+
+    def write(self, b: Any) -> None:
+        self.data += bytes(b)
+
+
+class _FailsOnSecondCall:
+    def __init__(self) -> None:
+        self.data = bytearray()
+        self.calls = 0
+
+    def write(self, b: Any) -> int:
+        self.calls += 1
+        if self.calls == 2:
+            raise RuntimeError("the destination failed")
+        self.data += bytes(b)
+        return len(self.data)
+
+
 class BlockWriterTests(unittest.TestCase):
     def test_the_bytes_of_to_ceexp_whatever_the_pieces(self) -> None:
         rng = random.Random(438)
@@ -262,6 +319,59 @@ class BlockWriterTests(unittest.TestCase):
         sink = io.BytesIO()
         self.assertEqual(writer.finish_into(sink), len(sink.getvalue()))
         self.assertEqual(sink.getvalue(), to_ceexp(cert, block_size=16))
+
+    def _pierce_writer(self) -> tuple[CeexpBlockWriter, bytes]:
+        cert = certify_expansion("pierce", DIGITS)
+        writer = _writer(cert, 16)
+        writer.write(cert.terms)
+        return writer, to_ceexp(cert, block_size=16)
+
+    def test_finish_into_writes_every_byte_to_a_destination_that_takes_a_few(self) -> None:
+        # The audit's case (#498): with seven bytes a call, 4.2.0 reported the whole length and
+        # delivered seven bytes of each part.
+        for quota in range(1, 8):
+            with self.subTest(quota=quota):
+                writer, expected = self._pierce_writer()
+                sink = _Quota(quota)
+                self.assertEqual(writer.finish_into(sink), len(expected))
+                self.assertEqual(bytes(sink.data), expected)
+
+    def test_finish_into_and_destinations_that_return_nothing(self) -> None:
+        # An object that is not a raw stream and returns None has written all it was given.
+        writer, expected = self._pierce_writer()
+        sink = _Collector()
+        self.assertEqual(writer.finish_into(sink), len(expected))
+        self.assertEqual(bytes(sink.data), expected)
+        # A raw stream that returns None would block: the error says how much went out.
+        writer, expected = self._pierce_writer()
+        raw = _Quota(5, block_after=12)
+        with self.assertRaises(BlockingIOError) as caught:
+            writer.finish_into(raw)
+        self.assertEqual(caught.exception.errno, errno.EAGAIN)
+        self.assertEqual(caught.exception.characters_written, 15)
+        self.assertEqual(bytes(raw.data), expected[:15])
+        with self.assertRaises(ValueError):
+            writer.finish()
+
+    def test_finish_into_refuses_a_write_without_progress(self) -> None:
+        for returned in (0, -1, 1 << 40, 2.0, True, "3"):
+            with self.subTest(returned=returned):
+                writer, _ = self._pierce_writer()
+                with self.assertRaises(OSError) as caught:
+                    writer.finish_into(_Returns(returned))
+                self.assertNotIsInstance(caught.exception, BlockingIOError)
+                with self.assertRaises(ValueError):
+                    writer.finish()
+
+    def test_finish_into_passes_on_the_error_of_the_destination(self) -> None:
+        writer, expected = self._pierce_writer()
+        sink = _FailsOnSecondCall()
+        with self.assertRaises(RuntimeError):
+            writer.finish_into(sink)
+        self.assertEqual(sink.calls, 2)
+        self.assertTrue(expected.startswith(bytes(sink.data)))
+        with self.assertRaises(ValueError):
+            writer.finish()
 
     def test_the_writer_defaults_to_the_provenance_of_this_ceexp(self) -> None:
         cert = certify_expansion("luroth", DIGITS)

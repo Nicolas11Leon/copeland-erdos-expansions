@@ -16,12 +16,14 @@ from fractions import Fraction
 
 from ceexp import _backend
 from ceexp.operators._batches import (
+    BUFFERS,
     U64_MAX,
+    WINDOW_MIN_BUFFER,
     WINDOW_MIN_LENGTH,
     is_base,
     is_u64,
-    native_digits,
     native_windows,
+    reachable,
     readable,
 )
 from ceexp.operators.positional import format_in_base
@@ -71,15 +73,14 @@ def rad(n: int) -> int:
 
 def rad_sequence(seq: Iterable[int]) -> Iterator[int]:
     """Lazily map each positive term ``a_k`` to ``rad(a_k)``."""
-    if readable(seq, WINDOW_MIN_LENGTH):
-        for value in native_windows((seq,), "rad_window", rad):
-            yield value
+    if readable(seq, WINDOW_MIN_LENGTH, WINDOW_MIN_BUFFER):
+        yield from native_windows((seq,), "rad_window", rad)
         return
     for a in seq:
         yield rad(a)
 
 
-# rad_sequence_buffer reads an exact range, tuple or list in windows of this many terms: the
+# rad_sequence_buffer reads the sequences of readable() in windows of this many terms: the
 # list of int objects that the kernel returns for a window lives only until its values are
 # copied into the array, about 2.4 MB for one of 65,536 radicals, and a call costs a few
 # microseconds against the 1 to 4 ms that the kernel takes for such a window.
@@ -94,19 +95,24 @@ def rad_sequence_buffer(seq: Iterable[int]) -> memoryview:
     ``view.tolist() == list(rad_sequence(seq))``, and the errors are those of
     ``array("Q", rad_sequence(seq))``: ``rad`` raises for a term below 1, and a radical of
     ``2**64`` or more raises ``OverflowError``. With ``ceexp-core``, the Rust kernel of
-    ``rad_sequence`` computes the radicals of an exact ``range``, ``tuple`` or ``list`` a
-    window at a time, on its thread pool; without it, or for any other iterable, ``rad``
-    computes them one at a time (#439).
+    ``rad_sequence`` computes the radicals of an exact ``range``, ``tuple`` or ``list``, or
+    of an ``array`` or ``memoryview`` of integers, a window at a time, on its thread pool;
+    without it, or for any other iterable, ``rad`` computes them one at a time (#439).
     """
     out = array("Q")
     if not readable(seq):
         out.extend(map(rad, seq))
         return memoryview(out).toreadonly()
+    if type(seq) in BUFFERS:
+        for start in range(0, len(seq), _BUFFER_WINDOW):
+            terms: list[int] = seq[start : start + _BUFFER_WINDOW].tolist()  # type: ignore[attr-defined]
+            out.frombytes(rad_sequence_buffer(terms).cast("B"))
+        return memoryview(out).toreadonly()
     # As native_windows: the length is read again after each term that rad computes, which
     # may run code of the caller's objects.
     index = 0
-    while index < len(seq):
-        count = min(_BUFFER_WINDOW, len(seq) - index)
+    while index < (length := len(seq)):
+        count = min(_BUFFER_WINDOW, length - index)
         window: list[int] | None = _backend.call_native("rad_window", seq, index, count)
         if window is None:
             break  # the kernel refused the arguments: rad takes the rest
@@ -158,7 +164,7 @@ def radical_embed_digits(
     if not (2 <= base <= 36):
         raise ValueError("base must be between 2 and 36")
     if is_u64(n) and is_base(base) and (min_primes is None or is_u64(min_primes)):
-        digits = native_digits("radical_embed_digits", n, base, min_primes or 0)
+        digits: str | None = _backend.call_native("radical_embed_digits", n, base, min_primes or 0)
         if digits is not None:
             return digits
 
@@ -222,7 +228,9 @@ def staircase_digits(
     if not (2 <= base <= 36):
         raise ValueError("base must be between 2 and 36")
     if readable(seq) and is_u64(terms) and is_base(base):
-        digits = native_digits("staircase_digits", seq, terms, base)
+        digits: str | None = _backend.call_native(
+            "staircase_digits", reachable(seq, terms), terms, base
+        )
         if digits is not None:
             return digits
     parts: list[str] = []

@@ -21,6 +21,7 @@ from .certificate import (
     ExpansionCertificate,
     _ALGORITHM_ALIASES,
     _BUILTIN_ALGORITHMS,
+    _common_denominator,
     _rational_interval_terms,
     certify_rational_interval,
 )
@@ -1005,9 +1006,7 @@ def _binomial_bisect(
     s_hi = _sign_at_ratio(coeffs, hi_f.numerator, hi_f.denominator)
     if s_lo * s_hi >= 0:
         return None
-    den = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_v = lo_f.numerator * (den // lo_f.denominator)
-    hi_v = hi_f.numerator * (den // hi_f.denominator)
+    lo_v, hi_v, den = _common_denominator(lo_f, hi_f)
     width = hi_v - lo_v
     steps = _closed_form_steps(width, den, width_target, max_steps)
     if steps is None:
@@ -1067,9 +1066,7 @@ def _bisect_loop(
             return cand, cand, 0
 
     s_lo = p_sf.sign_at(lo_f)
-    den = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_num = lo_f.numerator * (den // lo_f.denominator)
-    hi_num = hi_f.numerator * (den // hi_f.denominator)
+    lo_num, hi_num, den = _common_denominator(lo_f, hi_f)
 
     use_gmpy2 = _backend.gmpy2 is not None
     if use_gmpy2:
@@ -1315,6 +1312,8 @@ def certify_algebraic(
     else:
         raise ValueError("provide both lo and hi, or omit both to isolate automatically")
 
+    # From here on lo_f <= hi_f, so the comparisons below are equalities: `<` on two fractions
+    # multiplies each numerator by the other denominator, at every step of the loop (#517).
     lo_f, hi_f, total_steps = _narrow_to_domain(p_sf, lo_f, hi_f, algo)
 
     width_target = _compute_width_target(precision_bits, tol)
@@ -1329,7 +1328,7 @@ def certify_algebraic(
     if width_target is None and needed_terms is None:
         width_target = Fraction(1, 1 << 128)
 
-    if width_target is not None and lo_f < hi_f:
+    if width_target is not None and lo_f != hi_f:
         remaining = max(0, max_steps_v - total_steps)
         lo_f, hi_f, step_inc = _bisect_loop(
             p_sf,
@@ -1356,7 +1355,7 @@ def certify_algebraic(
         )
 
     cert = _certify_bounds(lo_f, hi_f)
-    if needed_terms is not None and lo_f < hi_f and len(cert.terms) < needed_terms:
+    if needed_terms is not None and lo_f != hi_f and len(cert.terms) < needed_terms:
         # The loop needs only the number of terms of each cell: it counts them without the
         # certificate and certifies the last cell (#431). Without the kernels, the continued
         # fraction of each cell resumes from the terms of the cell before (_NestedCFTerms).
@@ -1368,7 +1367,7 @@ def certify_algebraic(
             else None
         )
         n_terms = len(cert.terms)
-        while lo_f < hi_f and n_terms < needed_terms:
+        while lo_f != hi_f and n_terms < needed_terms:
             if total_steps >= max_steps_v:
                 raise ValueError(
                     f"reached max_bisection_steps={max_bisection_steps} with only "
@@ -1385,12 +1384,7 @@ def certify_algebraic(
             )
             total_steps += step_inc
             if counter is not None:
-                den = math.lcm(lo_f.denominator, hi_f.denominator)
-                n_terms = counter.extend(
-                    lo_f.numerator * (den // lo_f.denominator),
-                    hi_f.numerator * (den // hi_f.denominator),
-                    den,
-                )
+                n_terms = counter.extend(*_common_denominator(lo_f, hi_f))
             else:
                 n_terms = len(
                     _rational_interval_terms(

@@ -8,7 +8,9 @@
 //! digits. A round times a batch of each, back to back, and alternates which goes first,
 //! because the clock of a laptop drifts between rounds. A cell is the fastest round of
 //! each side; the last column is the median of the paired ratios `dashu-int / engine`, so
-//! a ratio below 1 marks the engine slower, which the gate of ADR-0011 forbids. Up to
+//! a ratio below 1 marks the engine slower, which the gate of ADR-0011 forbids. Every row
+//! repeats one pair of operands, whose branches the processor learns, but the last ones,
+//! `gcd_many`, `divrem_many` and `divrem_quarter_many`, which take many in turn. Up to
 //! A3.3 (#302) this was the example `engine_bench` of `ceexp_core`, which timed the engine
 //! against `Int` while `Int` still ran on `dashu-int`; it moved here when #303 removed
 //! `dashu-int` from the dependencies of `ceexp_core`.
@@ -18,6 +20,7 @@
 //! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- add shl
 //! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- mul sqr mul_two_thirds mul_quarter pow
 //! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- divrem divrem_quarter divrem_few div_exact
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- gcd_many divrem_many divrem_quarter_many
 //! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- to_decimal to_radix36 to_radix16 to_radix8 from_decimal
 //! ```
 
@@ -47,11 +50,18 @@ const DIVISION_SIZES: [usize; 19] = [
     1, 2, 3, 4, 8, 16, 32, 47, 48, 64, 96, 128, 256, 512, 1024, 2048, 4096, 16384, 51_906,
 ];
 /// Sizes of the gcds, roots and modular powers, in limbs: through the base cases of the
-/// roots (1 to 5 limbs) and the threshold of the half-gcd (400 limbs), and up to a square
+/// roots (1 to 5 limbs) and the threshold of the half-gcd (640 limbs), and up to a square
 /// root of 10^6 decimal digits (51,906 limbs), the only cell at that size.
 const ROOT_SIZES: [usize; 15] = [
     1, 2, 3, 4, 5, 8, 16, 32, 64, 128, 400, 1024, 4096, 16384, 51_906,
 ];
+
+/// The rows named `_many` take `MANY_LIMBS / n` pairs of operands of `n` limbs in turn, too
+/// many for a processor to learn how their branches go, as it learns those of the one pair
+/// that every other row repeats (#517). With 256 pairs of one limb, Zen 5 still did.
+const MANY_LIMBS: usize = 4096;
+/// Sizes of the gcds of many pairs, in limbs.
+const MANY_SIZES: [usize; 11] = [1, 2, 3, 4, 5, 6, 8, 16, 32, 64, 128];
 
 /// Sizes of the radix conversions, in limbs, up to 10^6 decimal digits (51,906 limbs).
 const RADIX_SIZES: [usize; 15] = [
@@ -464,6 +474,55 @@ fn main() {
                     || Integer::from_decimal_digits(&text),
                 ),
             );
+        }
+    }
+    // The same operations on many pairs of operands in turn, from a generator of their own,
+    // which leaves the operands of the other rows as they were: the gcd of two operands of
+    // `n` limbs, `2n` limbs by `n`, and `n` limbs by `n / 4 + 1`. A cell is the time of one.
+    let mut rng = SplitMix64(0x517);
+    for &n in &MANY_SIZES {
+        let pairs = MANY_LIMBS / n;
+        let mut draw = |xs: usize, ys: usize| -> (Vec<(Int, Int)>, Vec<(Integer, Integer)>) {
+            (0..pairs)
+                .map(|_| {
+                    let (a, b) = (rng.limbs(xs), rng.limbs(ys));
+                    (
+                        (Int::from_limbs_le(&a), Int::from_limbs_le(&b)),
+                        (Integer::from_limbs_le(&a), Integer::from_limbs_le(&b)),
+                    )
+                })
+                .unzip()
+        };
+        let each = |(int, engine, ratio): (f64, f64, f64)| {
+            (int / pairs as f64, engine / pairs as f64, ratio)
+        };
+        let (int, engine) = draw(n, n);
+        if wanted("gcd_many") {
+            let t = compare(
+                || int.iter().for_each(|(x, y)| drop(black_box(x.gcd(y)))),
+                || engine.iter().for_each(|(e, f)| drop(black_box(e.gcd(f)))),
+            );
+            row("gcd_many", n, each(t));
+        }
+        for (name, xs, ys) in [
+            ("divrem_many", 2 * n, n),
+            ("divrem_quarter_many", n, n / 4 + 1),
+        ] {
+            let (int, engine) = draw(xs, ys);
+            if wanted(name) && xs > ys {
+                let t = compare(
+                    || {
+                        int.iter()
+                            .for_each(|(x, y)| drop(black_box(x.divmod_floor(y))))
+                    },
+                    || {
+                        engine
+                            .iter()
+                            .for_each(|(e, f)| drop(black_box(e.divmod_floor(f))))
+                    },
+                );
+                row(name, n, each(t));
+            }
         }
     }
     if slower.is_empty() {

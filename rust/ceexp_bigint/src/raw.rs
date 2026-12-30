@@ -28,6 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
+use super::gcd::Gcd;
 use super::{MAX_BITS, div, gcd, modpow, mul, ntt, radix, root};
 use crate::Error;
 
@@ -85,6 +86,10 @@ fn done<T>(result: Result<T, Error>) -> T {
         Err(error) => unreachable!("an operation that aborts reported {error:?}"),
     }
 }
+
+/// Up to this many limbs, [`Integer::checked_shl`] shifts limb by limb into the room of the
+/// result, for less than filling it with zeros and calling the kernel.
+const SHORT_SHIFT: usize = 8;
 
 /// The number of limbs of `limbs` below its trailing zero limbs.
 fn significant(limbs: &[u64]) -> usize {
@@ -559,7 +564,21 @@ impl Integer {
     }
 
     /// `self << k`, refused when the result could exceed [`MAX_BITS`].
+    #[inline]
     pub fn checked_shl(&self, k: u64) -> Result<Integer, Error> {
+        if let Some(x) = self.small() {
+            if k < 128 && k <= u64::from(x.leading_zeros()) {
+                // `x 2^k < 2^128`: the result stays inline.
+                return Ok(Integer::from_small(self.is_negative(), x << k));
+            }
+        }
+        self.shl_wide(k)
+    }
+
+    /// [`Integer::checked_shl`] when the result needs the heap or `self` is zero, out of
+    /// line as [`Integer::add_large`].
+    #[inline(never)]
+    fn shl_wide(&self, k: u64) -> Result<Integer, Error> {
         if self.is_zero() || k == 0 {
             return self.try_clone();
         }
@@ -572,10 +591,6 @@ impl Integer {
         };
         let negative = self.is_negative();
         if let Some(x) = self.small() {
-            if bits <= 128 {
-                // `x < 2^(128 - k)`, so `k < 128`: the result stays inline.
-                return Ok(Integer::from_small(negative, x << k));
-            }
             if bits <= 192 {
                 // Three limbs, from the two halves of `x 2^k` over 256 bits.
                 let (low, high) = if k < 128 {
@@ -589,22 +604,36 @@ impl Integer {
             }
         }
         let limbs = self.limbs();
-        // `bits <= MAX_BITS = 2^32`: the counts fit a `usize` on every target.
+        // `bits <= MAX_BITS = 2^32`: the counts fit a `usize` on every target. The top limb
+        // of the result, limb `len - 1 >= 2`, holds its top bit, so it is not zero.
         let len = usize::try_from(bits.div_ceil(64)).map_err(|_| Error::TooLarge)?;
         let whole = usize::try_from(k / 64).map_err(|_| Error::TooLarge)?;
         let part = (k % 64) as u32;
         let mut shifted = Fallible::vec(len)?;
-        shifted.resize(len, 0);
-        let end = whole + limbs.len();
+        shifted.resize(whole, 0);
         if part == 0 {
-            shifted[whole..end].copy_from_slice(limbs);
+            shifted.extend_from_slice(limbs);
+        } else if limbs.len() <= SHORT_SHIFT {
+            // `limb 2^part` over 128 bits: its low half joins the bits that the limb below
+            // shifted out, and there is a limb above the top one only when it gets some.
+            let mut below = 0;
+            shifted.extend(limbs.iter().map(|&limb| {
+                let both = u128::from(limb) << part;
+                both as u64 | std::mem::replace(&mut below, (both >> 64) as u64)
+            }));
+            if below != 0 {
+                shifted.push(below);
+            }
         } else {
+            shifted.resize(len, 0);
+            let end = whole + limbs.len();
             let out = crate::asm::shl_bits(&mut shifted[whole..end], limbs, part);
             if out != 0 {
                 shifted[end] = out;
             }
         }
-        Ok(Integer::new(negative, SmallLimbs::from_vec(shifted)))
+        debug_assert!(shifted.len() == len && len > 2 && shifted[len - 1] != 0);
+        Ok(Integer(large(negative, shifted)))
     }
 
     /// `floor(self / 2**k)`, as Python's `self >> k`.
@@ -673,13 +702,15 @@ impl Integer {
     /// `(self < 0, little-endian bytes of |self|)`, with no trailing zero byte.
     pub fn to_sign_magnitude_le(&self) -> (bool, Vec<u8>) {
         let limbs = self.limbs();
-        let mut bytes = Vec::with_capacity(8 * limbs.len());
-        for limb in limbs {
-            bytes.extend_from_slice(&limb.to_le_bytes());
-        }
-        while bytes.last() == Some(&0) {
-            bytes.pop();
-        }
+        // As arrays of eight bytes, which on a little-endian target makes one copy of them
+        // all; a loop that extends a vector of bytes checks its capacity at every limb.
+        let words: Vec<[u8; 8]> = limbs.iter().map(|limb| limb.to_le_bytes()).collect();
+        let mut bytes = words.into_flattened();
+        // The top limb is not zero, so the zero bytes to leave out are all in it.
+        let zeros = limbs
+            .last()
+            .map_or(0, |top| top.leading_zeros() as usize / 8);
+        bytes.truncate(bytes.len() - zeros);
         (self.is_negative(), bytes)
     }
 
@@ -1088,10 +1119,18 @@ fn mul_small(negative: bool, x: u128, y: u128) -> Result<Integer, Error> {
 /// four come from [`Fallible`].
 #[inline(never)]
 fn mul_wide(negative: bool, x: u128, y: u128) -> Result<Integer, Error> {
-    Ok(Integer::new(
-        negative,
-        SmallLimbs::from_slice::<Fallible>(&mul::mul_dwords(x, y))?,
-    ))
+    let product = mul::mul_dwords(x, y);
+    if product[2] | product[3] == 0 {
+        return Ok(Integer::from_small(negative, wide(&product[..2])));
+    }
+    // All four limbs at once, which costs no call to copy them, and the top one off when it
+    // is zero: the room is that of four in both cases.
+    let mut limbs = Fallible::vec(4)?;
+    limbs.extend_from_slice(&product);
+    if product[3] == 0 {
+        limbs.truncate(3);
+    }
+    Ok(Integer(large(negative, limbs)))
 }
 
 /// Whether [`Integer::fraction_join`] shares the transforms of its products, for operands
@@ -1127,7 +1166,9 @@ fn mul_magnitudes(a: &[u64], b: &[u64]) -> Result<SmallLimbs, Error> {
     let mut product = zeroed(an + bn)?;
     if bn == 1 {
         product[an] = crate::asm::mul_1(&mut product[..an], a, b[0]);
-    } else if a == b {
+    } else if core::ptr::eq(a, b) || (a[0] == b[0] && a == b) {
+        // Two different numbers most often differ in their low limb already, which costs no
+        // call to compare them.
         let mut scratch = zeroed(mul::sqr_scratch_len(an))?;
         mul::sqr(&mut product, a, &mut scratch);
     } else {
@@ -1406,15 +1447,17 @@ fn pow_of_limbs<'a>(
 // ---------------------------------------------------------------------------
 
 /// Up to this many limbs together, the quotient, the remainder and the work of a division
-/// live in one buffer on the stack; up to [`STACK_DIVISION_LARGE`], and then up to
-/// [`STACK_DIVISION_HUGE`], in larger ones. Past that, each takes a vector of its own, and
-/// the vectors of the quotient and of the remainder become the results. Zeroing a larger
+/// live in one buffer on the stack; up to [`STACK_DIVISION`], [`STACK_DIVISION_LARGE`] and
+/// then [`STACK_DIVISION_HUGE`], in larger ones. Past that, each takes a vector of its own,
+/// and the vectors of the quotient and of the remainder become the results. Zeroing a larger
 /// buffer costs less than the allocations it saves, but more than the division of a few
 /// limbs that a smaller one serves.
+const STACK_DIVISION_SHORT: usize = 8;
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION: usize = 32;
-/// See [`STACK_DIVISION`].
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION_LARGE: usize = 256;
-/// See [`STACK_DIVISION`].
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION_HUGE: usize = 512;
 
 /// `len` zero limbs, for the work of a division: the operations that use it return no
@@ -1450,6 +1493,9 @@ fn div_magnitudes(a: &[u64], d: &[u64], remainder: bool) -> (SmallLimbs, Option<
     let (nn, dn) = (a.len(), d.len());
     let (qn, wn) = (nn - dn + 1, div::div_qr_work_len(nn, d));
     let total = qn + dn + wn;
+    if total <= STACK_DIVISION_SHORT {
+        return div_in(&mut [0; STACK_DIVISION_SHORT], a, d, wn, remainder);
+    }
     if total <= STACK_DIVISION {
         return div_in(&mut [0; STACK_DIVISION], a, d, wn, remainder);
     }
@@ -1475,6 +1521,9 @@ fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
         div::div_exact(q, a, d, &mut work[..wn]);
         done(SmallLimbs::from_slice::<Aborting>(q))
     };
+    if qn + wn <= STACK_DIVISION_SHORT {
+        return exact_in(&mut [0; STACK_DIVISION_SHORT]);
+    }
     if qn + wn <= STACK_DIVISION {
         return exact_in(&mut [0; STACK_DIVISION]);
     }
@@ -1490,19 +1539,14 @@ fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
 }
 
 impl Integer {
-    /// The magnitudes of `trunc(self / d)` and of the remainder, when `remainder`, for
-    /// `d != 0`; and whether `d` divides `self`.
-    fn divide(&self, d: &Integer, remainder: bool) -> (SmallLimbs, Option<SmallLimbs>, bool) {
-        if let (Some(x), Some(y)) = (self.small(), d.small()) {
-            let q = x / y;
-            let r = x - q * y;
-            return (
-                SmallLimbs::inline(q),
-                remainder.then(|| SmallLimbs::inline(r)),
-                r == 0,
-            );
+    /// The magnitudes of `trunc(self / d)` and of the remainder, for `d != 0`, when both
+    /// operands are below `2^128`.
+    #[inline]
+    fn divide_small(&self, d: &Integer) -> Option<(u128, u128)> {
+        match (self.small(), d.small()) {
+            (Some(x), Some(y)) => Some(div::divrem_dwords(x, y)),
+            _ => None,
         }
-        div_magnitudes(self.limbs(), d.limbs(), remainder)
     }
 
     /// `|d| - r`, for the magnitude `r` of a remainder by `d`, `0 < r < |d|`.
@@ -1520,8 +1564,13 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
+        if let Some((q, r)) = self.divide_small(d) {
+            // As below; a quotient with a remainder is below `2^127`.
+            let q = q + u128::from(negative && r != 0);
+            return Some(Integer::from_small(negative, q));
+        }
+        let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
         // A negative quotient that is not exact rounds away from zero.
         let q = if negative && !exact {
             done(q.incremented::<Aborting>())
@@ -1536,8 +1585,13 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
+        if let Some((q, r)) = self.divide_small(d) {
+            // As below; a quotient with a remainder is below `2^127`.
+            let q = q + u128::from(!negative && r != 0);
+            return Some(Integer::from_small(negative, q));
+        }
+        let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
         // A positive quotient that is not exact rounds away from zero.
         let q = if !negative && !exact {
             done(q.incremented::<Aborting>())
@@ -1552,9 +1606,14 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
-        let q = Integer::new(negative, q);
+        let (q, exact) = match self.divide_small(d) {
+            Some((q, r)) => (Integer::from_small(negative, q), r == 0),
+            None => {
+                let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
+                (Integer::new(negative, q), exact)
+            }
+        };
         if exact {
             return Some((q.clone(), q));
         }
@@ -1573,9 +1632,20 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, r, exact) = self.divide(d, true);
-        let r = r.unwrap_or(SmallLimbs::inline(0));
         let negative = self.is_negative() != d.is_negative();
+        if let (Some(x), Some(y)) = (self.small(), d.small()) {
+            let (mut q, mut r) = div::divrem_dwords(x, y);
+            if negative && r != 0 {
+                // As below; a quotient with a remainder is below `2^127`.
+                (q, r) = (q + 1, y - r);
+            }
+            return Some((
+                Integer::from_small(negative, q),
+                Integer::from_small(d.is_negative(), r),
+            ));
+        }
+        let (q, r, exact) = div_magnitudes(self.limbs(), d.limbs(), true);
+        let r = r.unwrap_or(SmallLimbs::inline(0));
         if negative && !exact {
             // `self = -(q + 1) d + (d - r)`, in the signs of `d`.
             let q = done(q.incremented::<Aborting>());
@@ -1593,8 +1663,8 @@ impl Integer {
             return None;
         }
         let negative = self.is_negative() != d.is_negative();
-        let q = if let (Some(x), Some(y)) = (self.small(), d.small()) {
-            Integer::from_small(negative, x / y)
+        let q = if let Some((q, _)) = self.divide_small(d) {
+            Integer::from_small(negative, q)
         } else {
             let (a, b) = (self.limbs(), d.limbs());
             if a.len() < b.len() {
@@ -1623,8 +1693,10 @@ impl Integer {
         if other.is_zero() {
             return self.abs();
         }
-        let g = gcd::gcd(self.limbs(), other.limbs());
-        Integer::new(false, SmallLimbs::from_vec(g))
+        match gcd::gcd(self.limbs(), other.limbs()) {
+            Gcd::Small(g) => Integer::from_small(false, g),
+            Gcd::Large(g) => Integer::new(false, SmallLimbs::from_vec(g)),
+        }
     }
 
     /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and
@@ -1856,10 +1928,23 @@ mod tests {
     use std::hash::{BuildHasher, RandomState};
 
     use super::{
-        Fallible, Integer, Large, LargeNeg, MAX_BITS, Reserve, Small, SmallNeg, compare, decrement,
-        increment,
+        Fallible, Integer, Large, LargeNeg, MAX_BITS, Reserve, SHORT_SHIFT, Small, SmallNeg,
+        compare, decrement, increment,
     };
     use crate::Error;
+
+    /// SplitMix64, for reproducible limbs.
+    struct SplitMix64(u64);
+
+    impl SplitMix64 {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        }
+    }
 
     #[test]
     fn fraction_joins_match_their_three_products() {
@@ -2036,6 +2121,80 @@ mod tests {
         assert_eq!((-&top - &Integer::ONE).0, LargeNeg(vec![0, 0, 1]));
         let full = Integer::from_limbs_le(&[u64::MAX; 3]);
         assert_eq!((full + &Integer::ONE).0, Large(vec![0, 0, 0, 1]));
+    }
+
+    /// `(-1)^negative |x| y`, by a doubling and at most a sum for each bit of `y`.
+    fn by_doublings(negative: bool, x: &Integer, y: u128) -> Integer {
+        let x = if x.is_negative() { -x } else { x.clone() };
+        let mut sum = Integer::ZERO;
+        for i in (0..128 - y.leading_zeros()).rev() {
+            sum = &sum + &sum;
+            if y >> i & 1 == 1 {
+                sum = &sum + &x;
+            }
+        }
+        if negative { -sum } else { sum }
+    }
+
+    #[test]
+    fn shifts_of_every_short_length_match_doublings() {
+        let mut rng = SplitMix64(0x521);
+        for n in 0..=SHORT_SHIFT + 2 {
+            for top in [1, u64::MAX, 1 << 63, rng.next() | 1] {
+                let mut limbs: Vec<u64> = (0..n).map(|_| rng.next()).collect();
+                if let Some(last) = limbs.last_mut() {
+                    *last = top;
+                }
+                let x = Integer::from_limbs_le(&limbs);
+                let mut doubled = x.clone();
+                for k in 0..if cfg!(miri) { 3 } else { 260 } {
+                    assert_eq!(x.checked_shl(k), Ok(doubled.clone()), "{limbs:x?} by {k}");
+                    assert_eq!((-&x).checked_shl(k), Ok(-&doubled), "-{limbs:x?} by {k}");
+                    doubled = &doubled + &doubled;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn products_of_two_limbs_match_doublings() {
+        let mut rng = SplitMix64(0x522);
+        let mut lengths = [0; 5];
+        for bits in (1..=128_u32).step_by(if cfg!(miri) { 31 } else { 1 }) {
+            for other in (1..=128_u32).step_by(if cfg!(miri) { 31 } else { 3 }) {
+                let mut draw = |bits: u32| {
+                    let x = u128::from(rng.next()) << 64 | u128::from(rng.next());
+                    (x | 1 << 127) >> (128 - bits)
+                };
+                let (x, y) = (draw(bits), draw(other));
+                let (a, b) = (Integer::from_small(false, x), Integer::from_small(true, y));
+                let product = a.checked_mul(&b).unwrap();
+                assert_eq!(product, by_doublings(true, &a, y), "{x:#x} by {y:#x}");
+                assert_eq!(
+                    b.checked_mul(&b).unwrap(),
+                    by_doublings(false, &b, y),
+                    "{y:#x}^2"
+                );
+                lengths[product.limbs().len()] += 1;
+            }
+        }
+        assert!(lengths[1..].iter().all(|&count| count > 0), "{lengths:?}");
+        let ones = Integer::from_small(false, u128::MAX);
+        assert_eq!(
+            ones.checked_mul(&ones).unwrap().0,
+            Large(vec![1, 0, u64::MAX - 1, u64::MAX])
+        );
+        // Every limb of a product of two powers of 2 is zero but one.
+        for (i, j) in [(64, 0), (64, 64), (127, 64), (127, 127), (100, 28)] {
+            let (x, y) = (1_u128 << i, 1_u128 << j);
+            let product = Integer::from_small(false, x)
+                .checked_mul(&Integer::from_small(false, y))
+                .unwrap();
+            assert_eq!(
+                product,
+                by_doublings(false, &Integer::from_small(false, x), y)
+            );
+        }
     }
 
     #[test]

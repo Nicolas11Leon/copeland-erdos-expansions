@@ -1,8 +1,8 @@
 {
-  "bundle_sha256": "80ff57140d35913ad6b82c69755d7c7551a9abe62c9c6bf169e638a2a5769aba",
+  "bundle_sha256": "0a0b075d70b06fc1f217b11b1be32065dc763546c5594c1cf54dfcbefc007767",
   "campaign": "v4.1-B5.2-part1-papers-18-21-and-oeis",
-  "ceexp_version": "4.2.0",
-  "manifest_sha256": "7bc19adfa52e993ca7bff56929d0c4f5066886e4ac5126107634b36dd007f157",
+  "ceexp_version": "4.2.1",
+  "manifest_sha256": "dc0b01e19fc3b94acd36dba912b9f13579993edd2c807eab44e2b2dff616e4b2",
   "oeis_package": {
     "A403095": {
       "description": "Engel expansion of the Copeland-Erdos constant",
@@ -26,28 +26,28 @@
       "returncode": 0,
       "script": "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py",
       "stdout_lines": 9,
-      "stdout_sha256": "f0d641f4186f022d67b217ae1e550a6d633d035cd1328a98ecce2d166d17b239"
+      "stdout_sha256": "a179427e07917e34bdac3a21218eb961dff53b545d4751c1d8632d666fa490c1"
     },
     {
       "paper": "Paper 19",
       "returncode": 0,
       "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
       "stdout_lines": 13,
-      "stdout_sha256": "0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046"
+      "stdout_sha256": "962e04d8cbdfac665f764228e9e9b253d66aaac1a4b8b593d11086fe9a45680d"
     },
     {
       "paper": "Paper 20",
       "returncode": 0,
       "script": "papers/integral-sphere-packings-arithmetic/verify_paper20.py",
       "stdout_lines": 8,
-      "stdout_sha256": "c9393a2e0d4e0550d83ef40c32cdf15576ed21a2e5e53f1d70b46a3350692583"
+      "stdout_sha256": "8133d310bbdb140fe364f78d2469de6b6e8c96e8bdc3a2884a3ab2b4c583315d"
     },
     {
       "paper": "Paper 21",
       "returncode": 0,
       "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
       "stdout_lines": 11,
-      "stdout_sha256": "1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549"
+      "stdout_sha256": "0184d8fd23f713d29ae508d6a616c251b5ef1f1af87bd1f4240e7690ecc349ff"
     }
   ]
 }

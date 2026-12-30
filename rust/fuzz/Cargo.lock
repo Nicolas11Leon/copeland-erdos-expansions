@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "ceexp-bigint"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "ceexp-fuzz"
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "ceexp_core"
-version = "4.2.0"
+version = "4.2.1"
 dependencies = [
  "ceexp-bigint",
  "rayon",

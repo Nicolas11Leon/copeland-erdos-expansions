@@ -1,6 +1,6 @@
 # Backlog Maestro `ceexp v4.2.0` — «El Súper Salto»
 
-- **Estado:** **Ciclo cerrado a la espera de la etiqueta (`v4.2.0`)** — 6 épicas (`E1`–`E6`), 30 tickets atómicos (`V42-1.1`–`V42-6.2`); plan aprobado y congelado el `2026-12-21`, resultados en la [sección 5](#5-cierre-del-ciclo-resultado-medido-de-cada-ticket).
+- **Estado:** **Ciclo cerrado y publicado en producción (`2026-12-25`)** — `ceexp 4.2.0` (rueda y sdist) y `ceexp-core 4.2.0` (5 ruedas `abi3` y sdist, contrato `14`) en PyPI, con atestaciones de *Trusted Publishing*, y GitHub Release `v4.2.0` sobre `6d7df02`; `ceexp-bigint` sigue en `0.1.0`. 6 épicas (`E1`–`E6`), 30 tickets atómicos (`V42-1.1`–`V42-6.2`); plan aprobado y congelado el `2026-12-21`, resultados en la [sección 5](#5-cierre-del-ciclo-resultado-medido-de-cada-ticket).
 - **Milestone GitHub:** `v4.2.0` (Milestone `#5`, issues **`#417`–`#452`**, etiqueta `v4.2-engine`).
 - **Línea base en producción:** `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (contrato nativo `13`, 5 ruedas `abi3` + `wasm32`, 716 tests) y `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias externas).
 - **Destino de contrato nativo:** `13 → 14`.

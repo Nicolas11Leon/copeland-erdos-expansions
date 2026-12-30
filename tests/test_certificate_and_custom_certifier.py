@@ -32,7 +32,7 @@ from ceexp import (
     pierce,
     verify_certificate,
 )
-from ceexp.certificate import _compute_interval_sha256, _compute_terms_sha256
+from ceexp.certificate import _compute_interval_sha256, _compute_terms_sha256, _OnesThenTerms
 
 
 def _non_monotone_counterexample(n: int, d: int, max_terms: int | None = None) -> list[int]:
@@ -1355,9 +1355,11 @@ class TestExpansionCertificate(unittest.TestCase):
             terms_sha256=_compute_terms_sha256(large_mismatch_terms),
         )
 
+        # The verifier takes the recomputed terms of a rational interval as the count of their
+        # leading ones and the rest (#535); here the rest is the whole list.
         with mock.patch(
-            "ceexp.certificate._certify_builtin_rational_interval",
-            return_value=large_list,
+            "ceexp.certificate._builtin_rational_interval_runs",
+            return_value=_OnesThenTerms(0, large_list),
         ):
             tracemalloc.start()
             try:
