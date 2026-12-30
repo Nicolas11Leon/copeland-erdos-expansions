@@ -7,6 +7,7 @@
 //! number splits by halves at the powers `(b^k)^(2^j)`, whose products and divisions are
 //! the engine's subquadratic ones.
 
+use super::div::LimbDivisor;
 use super::raw::Integer;
 
 /// The digits of every radix, upper case.
@@ -42,20 +43,15 @@ const PARSE_DC_DIGITS: usize = 9_728;
 const PARSE_LEAF_DIGITS: usize = 3_648;
 
 /// The chunk of a radix that is not a power of 2: the largest `k` with `radix^k < 2^64`,
-/// `power = radix^k`, and Möller and Granlund's reciprocal of `power` shifted up to its top
-/// bit, `v = floor((2^128 - 1) / (power 2^shift)) - 2^64`. With it, a division by `power`
-/// takes two products and no division instruction (*Improved division by invariant
-/// integers*, IEEE Transactions on Computers 60(2), 2011, algorithm 4).
+/// `power = radix^k`, and what divides by it without a division instruction.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Chunk {
     /// Digits per chunk.
     pub(super) k: usize,
     /// `radix^k`.
     pub(super) power: u64,
-    /// The leading zeros of `power`.
-    shift: u32,
-    /// The reciprocal of `power << shift`.
-    reciprocal: u64,
+    /// The division by `power`.
+    by: LimbDivisor,
 }
 
 impl Chunk {
@@ -65,76 +61,11 @@ impl Chunk {
             power = next;
             k += 1;
         }
-        let shift = power.leading_zeros();
-        let reciprocal = (u128::MAX / ((power << shift) as u128) - (1 << 64)) as u64;
         Chunk {
             k,
             power,
-            shift,
-            reciprocal,
+            by: LimbDivisor::of_constant(power),
         }
-    }
-
-    /// `(q, r)` with `u1 2^64 + u0 = q d + r` and `r < d`, for `d = power << shift` and
-    /// `u1 < d` (algorithm 4). The estimate from the reciprocal is at most one too large or
-    /// too small, and the second correction almost never runs.
-    #[inline(always)]
-    fn div_2by1(&self, u1: u64, u0: u64) -> (u64, u64) {
-        let d = self.power << self.shift;
-        debug_assert!(u1 < d);
-        // `v u1 + u1 2^64 + u0 < 2^128` when `u1 < d`.
-        let q =
-            u128::from(self.reciprocal) * u128::from(u1) + (u128::from(u1) << 64 | u128::from(u0));
-        let (q1, q0) = ((q >> 64) as u64, q as u64);
-        let mut q1 = q1.wrapping_add(1);
-        let mut r = u0.wrapping_sub(q1.wrapping_mul(d));
-        // Without a branch, as the asm does with `cmov`: `r > q0` comes out either way.
-        let over = 0u64.wrapping_sub(u64::from(r > q0));
-        q1 = q1.wrapping_add(over);
-        r = r.wrapping_add(d & over);
-        if r >= d {
-            q1 += 1;
-            r -= d;
-        }
-        (q1, r)
-    }
-
-    /// `(floor(x / power), x mod power)`.
-    #[inline(always)]
-    fn divrem_u128(&self, x: u128) -> (u128, u64) {
-        let s = self.shift;
-        // `x 2^s` in three limbs; the top one is below `2^s <= d`.
-        let (hi, lo) = ((x >> 64) as u64, x as u64);
-        let (n2, n1, n0) = if s == 0 {
-            (0, hi, lo)
-        } else {
-            (hi >> (64 - s), hi << s | lo >> (64 - s), lo << s)
-        };
-        let (q1, r1) = self.div_2by1(n2, n1);
-        let (q0, r0) = self.div_2by1(r1, n0);
-        (u128::from(q1) << 64 | u128::from(q0), r0 >> s)
-    }
-
-    /// `q = floor(a / power)` on limbs of the same length, `a` not empty; returns `a mod
-    /// power`. As `crate::asm::divrem_1`, with the reciprocal of the table instead of one
-    /// computed per call.
-    fn divrem(&self, q: &mut [u64], a: &[u64]) -> u64 {
-        let s = self.shift;
-        let n = a.len();
-        if s == 0 {
-            let mut r = 0;
-            for (q, &a) in q.iter_mut().zip(a).rev() {
-                (*q, r) = self.div_2by1(r, a);
-            }
-            return r;
-        }
-        // Each step takes the limb shifted up and the top bits of the limb below it.
-        let mut r = a[n - 1] >> (64 - s);
-        for i in (1..n).rev() {
-            (q[i], r) = self.div_2by1(r, a[i] << s | a[i - 1] >> (64 - s));
-        }
-        (q[0], r) = self.div_2by1(r, a[0] << s);
-        r >> s
     }
 }
 
@@ -143,8 +74,7 @@ pub(super) const CHUNKS: [Chunk; 37] = {
     let mut table = [Chunk {
         k: 0,
         power: 1,
-        shift: 0,
-        reciprocal: 0,
+        by: LimbDivisor::of_constant(1),
     }; 37];
     let mut radix = 2;
     while radix <= 36 {
@@ -285,7 +215,7 @@ fn chunked_digits(limbs: &[u64], radix: u32, out: &mut Vec<u8>) {
     if let Some(mut x) = small {
         // Whole chunks while `x >= power`; then `x`, nonzero, is the top.
         while x >= u128::from(chunk.power) {
-            let (q, r) = chunk.divrem_u128(x);
+            let (q, r) = chunk.by.divrem_u128(x);
             full(r, out);
             x = q;
         }
@@ -316,7 +246,7 @@ fn chunked_digits(limbs: &[u64], radix: u32, out: &mut Vec<u8>) {
         let r = if len > ASM_DIVISION_FROM {
             crate::asm::divrem_1(&mut q[..len], &a[..len], chunk.power)
         } else {
-            chunk.divrem(&mut q[..len], &a[..len])
+            chunk.by.divrem(&mut q[..len], &a[..len])
         };
         let mut m = len;
         while m > 0 && q[m - 1] == 0 {
@@ -750,13 +680,13 @@ mod tests {
                     _ => ((x / p) * p).wrapping_sub(1),
                 };
                 assert_eq!(
-                    chunk.divrem_u128(x),
+                    chunk.by.divrem_u128(x),
                     (x / p, (x % p) as u64),
                     "{x} by {radix}"
                 );
                 let limbs = [x as u64, (x >> 64) as u64];
                 let mut q = [0; 2];
-                let r = chunk.divrem(&mut q, &limbs);
+                let r = chunk.by.divrem(&mut q, &limbs);
                 assert_eq!(
                     (u128::from(q[1]) << 64 | u128::from(q[0]), r),
                     (x / p, (x % p) as u64)

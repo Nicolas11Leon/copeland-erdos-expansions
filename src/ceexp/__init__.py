@@ -101,7 +101,7 @@ from .zeta import (
     zeta_interval,
 )
 
-__version__ = "4.2.0"
+__version__ = "4.2.1"
 
 __all__ = [
     "AlgebraicCertification",

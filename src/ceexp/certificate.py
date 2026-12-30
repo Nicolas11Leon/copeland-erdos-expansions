@@ -21,7 +21,7 @@ import operator
 import re
 import struct
 import sys
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Any, BinaryIO, NamedTuple, NoReturn, Protocol
@@ -33,17 +33,26 @@ from .constant import (
     int_from_digits,
     int_to_digits,
 )
+from . import expansions as _expansions
 from .expansions import (
     _ceil_div_rem,
+    _ExactPointUnresolved,
     _certified_block_recursive,
     _certified_cf_block_recursive,
     _certified_greedy_digits,
     _certify_greedy_interval,
+    _certify_greedy_interval_runs,
     _certify_rec,
+    _certify_rec_runs,
     _certified_base_tuple,
     _certify_rec_cf,
+    _digits,
     _digits_to_mpz_or_int,
     _floor_div_rem,
+    _LUROTH_PERIODIC,
+    _luroth_periodic,
+    _luroth_point_brent,
+    _luroth_point_terms,
     _validate_base_digits,
     _validate_certifier_args,
     _validate_decimal_digits,
@@ -2529,6 +2538,10 @@ def certify_rational_interval(
 
     Guarantee: Certified (for built-in maps and ``interval_certifier``); Heuristic
     when passing a custom ``expansion`` callable without ``interval_certifier``.
+
+    An exact point (``lo == hi``) of ``greedy_egyptian``, and one of ``luroth`` without
+    ``max_terms``, raises ``ValueError`` past the bounds that ``docs/api.md`` gives (#537): the
+    message names the ``max_terms`` that certifies a finite prefix.
     """
     from . import __version__
 
@@ -2539,8 +2552,7 @@ def certify_rational_interval(
         raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
     lo_f = Fraction(lo)
     hi_f = Fraction(hi)
-    _check_rational_bounds(lo_f, hi_f)
-    lo_int, hi_int, den_int = _common_denominator(lo_f, hi_f)
+    lo_int, hi_int, den_int = _check_rational_bounds(lo_f, hi_f)
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
         _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
@@ -2652,25 +2664,36 @@ def _builtin_terms(
     ``[lo_int / den_int, hi_int / den_int]``."""
     _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
     has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
-    return _certify_builtin_rational_interval(
-        builtin_key,
-        fn,
-        lo_int,
-        hi_int,
-        den_int,
-        max_terms,
-        guard,
-        allow_fast=not has_extra_kw,
-    )
+    try:
+        return _certify_builtin_rational_interval(
+            builtin_key,
+            fn,
+            lo_int,
+            hi_int,
+            den_int,
+            max_terms,
+            guard,
+            allow_fast=not has_extra_kw,
+        )
+    except _ExactPointUnresolved as exc:
+        # An exact point stopped at its bounds (#537) raises a plain ValueError, the class of the
+        # error of a periodic Lüroth point in 4.2.0.
+        raise ValueError(str(exc)) from None
 
 
-def _check_rational_bounds(lo: Fraction, hi: Fraction) -> None:
+def _check_rational_bounds(lo: Fraction, hi: Fraction) -> tuple[int, int, int]:
     """The checks of ``certify_rational_interval`` on the values of its bounds, which
-    ``_rational_interval_terms`` takes as done; ``NLPReal``'s expansions share them (#502)."""
-    if lo < 0:
+    ``_rational_interval_terms`` takes as done; ``NLPReal``'s expansions share them (#502).
+
+    Returns ``_common_denominator(lo, hi)``, whose numerators it compares: ``hi < lo`` on the
+    fractions multiplies each numerator by the other denominator (#517).
+    """
+    lo_int, hi_int, den_int = _common_denominator(lo, hi)
+    if lo_int < 0:
         raise ValueError(f"lo must be non-negative, got {lo}")
-    if hi < lo:
+    if hi_int < lo_int:
         raise ValueError(f"hi must be >= lo, got lo={lo}, hi={hi}")
+    return lo_int, hi_int, den_int
 
 
 def _rational_interval_terms(
@@ -2692,9 +2715,7 @@ def _rational_interval_terms(
         expansion, None, None, max_terms, guard
     )
     assert fn is not None and builtin_key is not None
-    den_int = math.lcm(lo.denominator, hi.denominator)
-    lo_int = lo.numerator * (den_int // lo.denominator)
-    hi_int = hi.numerator * (den_int // hi.denominator)
+    lo_int, hi_int, den_int = _common_denominator(lo, hi)
     return _builtin_terms(
         builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
     )
@@ -2763,6 +2784,192 @@ def _builtin_domain_empty(algo: str, lo_v: int, hi_v: int, den_v: int) -> bool:
     return False
 
 
+class _OnesThenTerms(Collection[int]):
+    """The terms ``[1] * ones + rest``, without the list of ones (#535).
+
+    An Engel or greedy Egyptian interval above 1 starts with about ``lo // den`` terms 1.
+    ``verify_certificate`` needs only the number of the terms it recomputes and their values in
+    order, which this gives without a reference per term 1.
+    """
+
+    __slots__ = ("ones", "rest")
+
+    def __init__(self, ones: int, rest: list[int]) -> None:
+        self.ones = int(ones)
+        self.rest = rest
+
+    def __len__(self) -> int:
+        return self.ones + len(self.rest)
+
+    def __iter__(self) -> Iterator[int]:
+        if not self.ones:
+            # The list's own iterator: a chain would cost a step per term (#535).
+            return iter(self.rest)
+        # Past sys.maxsize ones no iteration can reach the rest.
+        ones = itertools.repeat(1, self.ones) if self.ones <= sys.maxsize else itertools.repeat(1)
+        return itertools.chain(ones, self.rest)
+
+    def __contains__(self, value: object) -> bool:
+        return (self.ones > 0 and value == 1) or value in self.rest
+
+    def materialize(self, algo: str) -> list[int]:
+        """The terms as a list, or ``MemoryError`` when no list could hold them."""
+        if not self.ones:
+            return self.rest
+        if self.ones > sys.maxsize // 8:
+            raise MemoryError(
+                f"the {algo} expansion of this interval starts with "
+                f"{_canonical_int_str(self.ones)} terms equal to 1, "
+                "more than a list can hold; pass max_terms=... to certify a prefix"
+            )
+        return [1] * self.ones + self.rest
+
+
+def _term_count(terms: Collection[int]) -> int:
+    """``len(terms)``, also for more terms 1 than ``len`` can return (#535)."""
+    if isinstance(terms, _OnesThenTerms):
+        return terms.ones + len(terms.rest)
+    return len(terms)
+
+
+def _recertify_rational_interval_runs(
+    algo: str,
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    *,
+    archived: Sequence[int] | None = None,
+) -> _OnesThenTerms:
+    """``_recertify_rational_interval`` with the leading terms 1 counted (#535)."""
+    if max_terms == 0 or algo not in ("engel", "greedy_egyptian") or den <= 0 or lo < den:
+        return _OnesThenTerms(
+            0, _recertify_rational_interval(algo, lo, hi, den, max_terms, archived=archived)
+        )
+    if _backend.gmpy2 is not None:
+        lo_v: int = _backend.gmpy2.mpz(lo)
+        hi_v: int = _backend.gmpy2.mpz(hi)
+        den_v: int = _backend.gmpy2.mpz(den)
+    else:
+        lo_v, hi_v, den_v = lo, hi, den
+    if algo == "greedy_egyptian":
+        return _OnesThenTerms(
+            *_certify_greedy_interval_runs(lo_v, hi_v, den_v, max_terms, archived=archived)
+        )
+    if lo_v == hi_v:
+        # The exact point recurrence takes a = 1 and n - den while n >= den.
+        k = int(lo_v // den_v)
+        if max_terms is not None and k > max_terms:
+            k = max_terms
+        n = lo_v - k * den_v
+        rem = None if max_terms is None else max_terms - k
+        if n == 0 or rem == 0:
+            return _OnesThenTerms(k, [])
+        return _OnesThenTerms(k, _recertify_rational_interval("engel", n, n, den_v, rem))
+    return _OnesThenTerms(*_certify_rec_runs("engel", lo_v, hi_v, den_v, max_terms, 4096))
+
+
+def _expansion_prefix_runs(
+    algo: str,
+    fn: Callable[..., list[int]],
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    guard: int | None,
+    allow_fast: bool,
+) -> _OnesThenTerms:
+    """The general path of ``_certify_builtin_rational_interval``, ``common_prefix(fn(lo),
+    fn(hi))``, with the leading terms 1 counted (#535).
+
+    ``engel`` and ``greedy_egyptian`` take a term 1 and ``n - den`` while ``n >= den``. Their
+    budget either refuses the first term 1, and then they return nothing, or accepts all of
+    them, since it depends on ``den`` alone and a term 1 adds nothing to Engel's ``used``. So
+    each expansion is ``[1] * k`` then the expansion of ``n - k * den``. The common prefix is
+    the shorter run of ones, then the common prefix of the rests when the runs are equal.
+    A callable that binds anything else than these two functions with ``max_terms`` and
+    ``guard`` takes the general path as it is.
+    """
+    target, partial_kw, has_args = _unwrap_partial_chain(fn)
+    expected = engel if algo == "engel" else greedy_egyptian
+    if has_args or target is not expected or any(k not in ("max_terms", "guard") for k in partial_kw):
+        return _OnesThenTerms(
+            0,
+            _certify_builtin_rational_interval_steps(
+                algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast
+            ),
+        )
+    if _backend.gmpy2 is not None:
+        lo_v: int = _backend.gmpy2.mpz(lo)
+        hi_v: int = _backend.gmpy2.mpz(hi)
+        den_v: int = _backend.gmpy2.mpz(den)
+    else:
+        lo_v, hi_v, den_v = lo, hi, den
+    kw: dict[str, Any] = {}
+    if max_terms is not None:
+        kw["max_terms"] = max_terms
+    if guard is not None:
+        kw["guard"] = guard
+    eff_max: int | None = kw.get("max_terms", partial_kw.get("max_terms", None if algo == "engel" else 64))
+    eff_guard = kw.get("guard", partial_kw.get("guard", 40))
+    budget = _digits(den_v) - eff_guard
+    # engel: `used` stays 0.0 on a term 1, then `used > budget`; greedy: `2 * _digits(g) > budget`.
+    refused = 0.0 > budget if algo == "engel" else 2 * _digits(1) > budget
+    if refused:
+        return _OnesThenTerms(0, [])
+
+    def run_and_rest(n: int) -> tuple[int, list[int]]:
+        k = int(n // den_v)
+        if eff_max is not None and k > eff_max:
+            k = eff_max
+        n_rest = n - k * den_v
+        if n_rest == 0 or (eff_max is not None and k == eff_max):
+            return k, []
+        return k, fn(n_rest, den_v, **dict(kw, max_terms=None if eff_max is None else eff_max - k))
+
+    k_lo, rest_lo = run_and_rest(lo_v)
+    k_hi, rest_hi = run_and_rest(hi_v)
+    if k_lo != k_hi:
+        return _OnesThenTerms(min(k_lo, k_hi), [])
+    return _OnesThenTerms(k_lo, [int(t) for t in common_prefix(rest_lo, rest_hi)])
+
+
+def _starts_with_ones(algo: str, lo: int, den: int, max_terms: int | None) -> bool:
+    """Whether the terms of a built-in map from ``lo / den`` start with a run of ones that
+    ``_builtin_rational_interval_runs`` counts (#535)."""
+    return lo >= den > 0 and algo in ("engel", "greedy_egyptian") and max_terms != 0
+
+
+def _builtin_rational_interval_runs(
+    algo: str,
+    fn: Callable[..., list[int]],
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    guard: int | None,
+    *,
+    allow_fast: bool = True,
+    archived: Sequence[int] | None = None,
+) -> _OnesThenTerms:
+    """The terms of ``_certify_builtin_rational_interval``, with the leading terms 1 that an Engel
+    or greedy Egyptian interval above 1 starts with counted rather than listed (#535).
+
+    ``archived`` are the terms of a certificate being verified (#537), as in
+    ``_recertify_rational_interval``.
+    """
+    if not _starts_with_ones(algo, lo, den, max_terms):
+        return _OnesThenTerms(
+            0,
+            _certify_builtin_rational_interval_steps(
+                algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast, archived=archived
+            ),
+        )
+    if allow_fast and (guard is None or guard == 40):
+        return _recertify_rational_interval_runs(algo, lo, hi, den, max_terms, archived=archived)
+    return _expansion_prefix_runs(algo, fn, lo, hi, den, max_terms, guard, allow_fast)
+
+
 def _certify_builtin_rational_interval(
     algo: str,
     fn: Callable[..., list[int]],
@@ -2774,7 +2981,34 @@ def _certify_builtin_rational_interval(
     *,
     allow_fast: bool = True,
 ) -> list[int]:
-    """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards."""
+    """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards.
+
+    The terms of ``_certify_builtin_rational_interval_steps``; the leading terms 1 of an Engel
+    or greedy Egyptian interval above 1 are counted, not taken one at a time (#535).
+    """
+    if not _starts_with_ones(algo, lo, den, max_terms):
+        return _certify_builtin_rational_interval_steps(
+            algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast
+        )
+    return _builtin_rational_interval_runs(
+        algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast
+    ).materialize(algo)
+
+
+def _certify_builtin_rational_interval_steps(
+    algo: str,
+    fn: Callable[..., list[int]],
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    guard: int | None,
+    *,
+    allow_fast: bool = True,
+    archived: Sequence[int] | None = None,
+) -> list[int]:
+    """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards,
+    one term at a time (the path of 4.2.0), with the bounds of exact points of #537."""
     if max_terms == 0:
         return []
     if _backend.gmpy2 is not None:
@@ -2786,7 +3020,7 @@ def _certify_builtin_rational_interval(
     if _builtin_domain_empty(algo, lo_v, hi_v, den_v):
         return []
     if allow_fast and (guard is None or guard == 40):
-        return _recertify_rational_interval(algo, lo_v, hi_v, den_v, max_terms)
+        return _recertify_rational_interval(algo, lo_v, hi_v, den_v, max_terms, archived=archived)
     kw: dict[str, Any] = {}
     if max_terms is not None:
         kw["max_terms"] = max_terms
@@ -2826,8 +3060,16 @@ def _recertify_rational_interval(
     hi: int,
     den: int,
     max_terms: int | None,
+    *,
+    archived: Sequence[int] | None = None,
 ) -> list[int]:
-    """Re-certify a built-in expansion directly on the rational interval [lo/den, hi/den]."""
+    """Re-certify a built-in expansion directly on the rational interval [lo/den, hi/den].
+
+    A greedy Egyptian point, and a Lüroth point without ``max_terms``, may raise
+    ``_ExactPointUnresolved`` (#537). ``archived``, the terms of a certificate being verified,
+    widens their bounds to the size of the certificate, and bounds a Lüroth point with
+    ``max_terms`` to one term more than the certificate.
+    """
     if max_terms == 0:
         return []
     if _backend.gmpy2 is not None:
@@ -2864,29 +3106,108 @@ def _recertify_rational_interval(
         if lo_v <= 0 or hi_v > den_v:
             return []
         if lo_v == hi_v:
+            # A verifier computes at most one term more than the certificate holds, or the budget
+            # of a point without max_terms when that is more, whatever max_terms the certificate
+            # asks for; certify_rational_interval computes all the terms max_terms asks for, as
+            # 4.2.0 (#537).
+            allowance = None if archived is None else len(archived)
+            stop = _expansions._LUROTH_POINT_SET_STATES
+            if max_terms is not None or den_v.bit_length() * stop > _expansions._LUROTH_POINT_MAX_WORK:
+                return _luroth_point_terms(lo_v, den_v, max_terms, allowance)
+            # The set of 4.2.0 for the first states of the orbit, as in _luroth_point_terms, here
+            # to spare a call to the short orbits; Brent's algorithm takes over past them.
             out_l: list[int] = []
             n_cur = lo_v
-            seen: set[int] | None = set() if max_terms is None else None
-            while n_cur > 0 and (max_terms is None or len(out_l) < max_terms):
-                if seen is not None:
-                    key = int(n_cur)
-                    if key in seen:
-                        raise ValueError(
-                            "luroth expansion of exact rational point (lo == hi) is periodic; "
-                            "pass max_terms=... to certify a finite prefix"
-                        )
-                    seen.add(key)
+            seen: set[int] = set()
+            key = 0
+            for _ in itertools.repeat(None, stop):
+                if n_cur <= 0:
+                    return out_l
+                key = int(n_cur)
+                if key in seen:
+                    if allowance is None:
+                        raise ValueError(_LUROTH_PERIODIC)
+                    _luroth_periodic(out_l, n_cur, den_v, allowance)
+                seen.add(key)
                 if n_cur == den_v:
                     a_l, rem_l = 2, den_v
                 else:
                     a_l, rem_l = _ceil_div_rem(den_v, n_cur)
                 out_l.append(int(a_l))
                 n_cur = (a_l - 1) * rem_l
-            return out_l
+            if n_cur == 0:
+                return out_l
+            if int(n_cur) in seen:
+                _luroth_periodic(out_l, n_cur, den_v, allowance)
+            return _luroth_point_brent(out_l, n_cur, den_v, key, allowance)
         return _certify_rec("luroth", lo_v, hi_v, den_v, max_terms, 4096)
     if algo == "greedy_egyptian":
-        return _certify_greedy_interval(lo_v, hi_v, den_v, max_terms)
+        return _certify_greedy_interval(lo_v, hi_v, den_v, max_terms, archived=archived)
     raise ValueError(f"unsupported built-in algorithm: {algo!r}")
+
+
+def _unresolved_point_verdict(
+    cert: ExpansionCertificate,
+    exc: _ExactPointUnresolved,
+    strict_maximal: bool,
+    expected_terms_sha: str,
+    expected_interval_sha: str,
+) -> CertificateVerification:
+    """The verdict on a certificate of an exact point whose re-certification stopped before the
+    end of its expansion (#537).
+
+    ``exc`` holds the first terms of the expansion, which has more. Its bounds grow with the
+    certificate: a greedy Egyptian point stops only past the bits of the denominator and of the
+    certificate's terms, and a Lüroth point only after one term more than the certificate, or
+    once found periodic with at least as many terms. So the certificate's terms, when they are
+    right, are a strict prefix of the expansion, as the verdict says; otherwise they do not match.
+    """
+    known: Collection[int] = _OnesThenTerms(exc.ones, exc.terms) if exc.ones else exc.terms
+    cert_terms = cert.terms
+    n_cert = len(cert_terms)
+    user = cert.guarantee_level == GUARANTEE_USER_ASSUMED
+    if n_cert <= _term_count(known) and all(map(operator.eq, cert_terms, known)):
+        if strict_maximal:
+            return CertificateVerification(
+                ok=False,
+                status="NON_MAXIMAL_PREFIX",
+                detail=(
+                    f"archived {n_cert} terms form a strict {'' if user else 'certified '}prefix "
+                    f"of the expansion of this exact point, which {exc.reason} (strict_maximal=True)"
+                ),
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        return CertificateVerification(
+            ok=True,
+            status="OK_PREFIX_CERTIFIED",
+            detail=(
+                (
+                    f"verified {n_cert} archived terms for {cert.algorithm}; archived prefix "
+                    f"matches under the user-assumed interval-cylinder hypothesis (not "
+                    f"independently proved for custom expanders), while the expansion of this "
+                    f"exact point {exc.reason}"
+                )
+                if user
+                else (
+                    f"verified {n_cert} archived certified terms for {cert.algorithm}; all "
+                    f"archived terms remain mathematically certified (the expansion of this "
+                    f"exact point {exc.reason})"
+                )
+            ),
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+    return CertificateVerification(
+        ok=False,
+        status="TERMS_MISMATCH",
+        detail=(
+            f"re-certified terms do not match certificate ({n_cert} terms; the expansion of "
+            f"this exact point {exc.reason})"
+        ),
+        expected_terms_sha256=expected_terms_sha,
+        expected_interval_sha256=expected_interval_sha,
+    )
 
 
 def verify_certificate(
@@ -3038,6 +3359,12 @@ def verify_certificate(
     if cert.guard is not None:
         kw["guard"] = cert.guard
 
+    # A list, or for a rational interval of a built-in map the count of its leading terms 1 and
+    # the rest: an Engel or greedy Egyptian interval far above 1 would not fit in a list (#535).
+    recomputed: Collection[int]
+    # The re-certification of a greedy Egyptian or Lüroth point that stops before the end of
+    # its expansion, past bounds that the certificate's own terms widen (#537).
+    unresolved: _ExactPointUnresolved | None = None
     if interval_certifier is not None:
         if cert.digits is not None:
             recomputed = certified_interval(
@@ -3087,16 +3414,20 @@ def verify_certificate(
                 cert.guard if cert.guard is not None else partial_kw_e.get("guard", 40)
             )
             if not has_args_e and target_e in _FUNC_TO_NAME and not extra_kw_e:
-                recomputed = _certify_builtin_rational_interval(
-                    _FUNC_TO_NAME[target_e],
-                    expansion,
-                    lo_v,
-                    hi_v,
-                    den_v,
-                    cert.max_terms,
-                    cert.guard,
-                    allow_fast=(eff_guard_e == 40),
-                )
+                try:
+                    recomputed = _builtin_rational_interval_runs(
+                        _FUNC_TO_NAME[target_e],
+                        expansion,
+                        lo_v,
+                        hi_v,
+                        den_v,
+                        cert.max_terms,
+                        cert.guard,
+                        allow_fast=(eff_guard_e == 40),
+                        archived=cert.terms,
+                    )
+                except _ExactPointUnresolved as exc:
+                    unresolved, recomputed = exc, ()
             else:
                 recomputed = [
                     int(t)
@@ -3138,13 +3469,21 @@ def verify_certificate(
             lo_v = _digits_to_mpz_or_int(cert.lo_num)
             hi_v = _digits_to_mpz_or_int(cert.hi_num)
             den_v = _digits_to_mpz_or_int(cert.den)
-            recomputed = _certify_builtin_rational_interval(
-                canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard
-            )
+            try:
+                recomputed = _builtin_rational_interval_runs(
+                    canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard,
+                    archived=cert.terms,
+                )
+            except _ExactPointUnresolved as exc:
+                unresolved, recomputed = exc, ()
 
+    if unresolved is not None:
+        return _unresolved_point_verdict(
+            cert, unresolved, strict_maximal, expected_terms_sha, expected_interval_sha
+        )
     cert_terms = cert.terms
     n_cert = len(cert_terms)
-    n_exp = len(recomputed)
+    n_exp = _term_count(recomputed)
 
     # The calls of `all(a == b for a, b in zip(cert_terms, recomputed))`, in the same order
     # and stopping at the same term, without a Python frame per term (#509).
@@ -3173,13 +3512,13 @@ def verify_certificate(
                 detail=(
                     (
                         f"archived {n_cert} terms form a strict prefix of the "
-                        f"{n_exp} maximal terms returned by the current engine "
+                        f"{_canonical_int_str(n_exp)} maximal terms returned by the current engine "
                         f"(strict_maximal=True)"
                     )
                     if cert.guarantee_level == GUARANTEE_USER_ASSUMED
                     else (
                         f"archived {n_cert} terms form a strict certified prefix of the "
-                        f"{n_exp} maximal terms certified by the current engine "
+                        f"{_canonical_int_str(n_exp)} maximal terms certified by the current engine "
                         f"(strict_maximal=True)"
                     )
                 ),
@@ -3191,13 +3530,13 @@ def verify_certificate(
                 f"verified {n_cert} archived terms for {cert.algorithm}; "
                 f"archived prefix matches under the user-assumed interval-cylinder hypothesis "
                 f"(not independently proved for custom expanders), while the current engine "
-                f"returns a longer prefix of length {n_exp}"
+                f"returns a longer prefix of length {_canonical_int_str(n_exp)}"
             )
             if cert.guarantee_level == GUARANTEE_USER_ASSUMED
             else (
                 f"verified {n_cert} archived certified terms for {cert.algorithm}; "
                 f"all archived terms remain mathematically certified (current engine certifies "
-                f"a longer maximal prefix of length {n_exp})"
+                f"a longer maximal prefix of length {_canonical_int_str(n_exp)})"
             )
         )
         return CertificateVerification(
@@ -3212,7 +3551,7 @@ def verify_certificate(
         ok=False,
         status="TERMS_MISMATCH",
         detail=(
-            f"re-certified {n_exp} terms do not match certificate "
+            f"re-certified {_canonical_int_str(n_exp)} terms do not match certificate "
             f"({n_cert} terms)"
         ),
         expected_terms_sha256=expected_terms_sha,

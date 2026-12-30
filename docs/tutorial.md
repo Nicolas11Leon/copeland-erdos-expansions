@@ -1,6 +1,6 @@
-# `ceexp` Tutorial: Certified Expansions in 4 Runnable Cases
+# `ceexp` Tutorial: Certified Expansions in 7 Runnable Cases
 
-This tutorial walks through the four core certification workflows in `ceexp` (`v1.7.0` / `2.0.0`). Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; optional `gmpy2` accelerates large inputs without changing outputs or SHA-256 digests).
+Cases 1 to 4 walk through the core certification workflows of `ceexp`. Cases 5 to 7 are about three choices that depend on the workload: the block size of an archive, integers too long for `str(int)`, and one process or several. Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; the optional `gmpy2` and `ceexp-core` accelerate large inputs without changing outputs or SHA-256 digests).
 
 ---
 
@@ -166,3 +166,87 @@ ver = ceexp.verify_certificate(loaded, strict_maximal=True)
 assert ver.ok and ver.status == "OK"
 print("zeta(3) CF terms:", cert.terms, "| offline status:", ver.status)
 ```
+
+---
+
+## Case 5: Archiving a Long Expansion in Blocks (`to_ceexp(..., block_size=...)` & `CeexpReader`)
+
+`ceexp.to_ceexp` writes a certificate as a binary `.ceexp` container. With `block_size`, `ceexp.CeexpReader` opens the container once and then verifies and decodes only the blocks that hold the terms you ask for. Small blocks answer short queries sooner, and large ones make a smaller file:
+
+```python
+import ceexp
+
+cert = ceexp.certify_expansion("continued_fraction", ceexp.copeland_erdos_digits(4_000))
+archives = {size: ceexp.to_ceexp(cert, block_size=size) for size in (32, 256, 2_048)}
+
+# Every archive holds the same certificate; the larger the blocks, the smaller the file
+assert all(ceexp.from_ceexp(data) == cert for data in archives.values())
+assert len(archives[32]) > len(archives[256]) > len(archives[2_048])
+
+# A query decodes the blocks that hold its terms, and no other
+for size, data in archives.items():
+    reader = ceexp.CeexpReader(data)
+    window = reader.read_terms(1_000, 1_003)
+    assert window == cert.terms[1_000:1_003]
+    print(f"block_size={size:4d} | {len(data):6,d} bytes in {reader.block_count:3d} blocks | terms 1000-1002: {window}")
+```
+
+Start with 256 when you will query the archive. Take 32 when one open reader answers hundreds of short queries and the size of the file does not matter, and 2,048 or more when you read the archive from end to end. [Section 1.5 of the guide to readers and buffers](readers_and_buffers.md#15-choosing-the-block-size) has the sizes and the times.
+
+---
+
+## Case 6: Integers Past the `str(int)` Limit (`int_to_digits` & `concat_digits`)
+
+By default Python refuses to write an `int` of more than 4,300 decimal digits (`sys.get_int_max_str_digits()`), a guard against very slow conversions. The positional operators of `ceexp.operators` write base-10 digits with `str(int)` and keep that limit on purpose. `ceexp.int_to_digits` splits the integer in halves instead: it has no limit, and it changes no setting of the interpreter:
+
+```python
+import sys
+
+import ceexp
+from ceexp.operators import concat_digits
+
+limit = sys.get_int_max_str_digits()  # 4,300 unless you changed it; 0 means no limit
+terms = [2, 3 ** (3 * (limit or 4_300)), 5]  # the second term has 1.4 times as many digits as the limit
+
+if limit:
+    try:
+        concat_digits(terms)
+    except ValueError as error:
+        print("concat_digits:", error)
+    else:
+        raise AssertionError("concat_digits should keep the limit of str(int)")
+
+# Write the terms with int_to_digits, join them, and certify the concatenation
+digits = "".join(map(ceexp.int_to_digits, terms))
+assert ceexp.int_from_digits(digits[1:-1]) == terms[1]
+assert sys.get_int_max_str_digits() == limit
+cert = ceexp.certify_expansion("continued_fraction", digits, max_terms=8)
+print(f"{len(digits):,} digits | first terms: {cert.terms}")
+
+# The limit is about decimal text: the other bases of the operators do not have it
+assert int(concat_digits([terms[1]], base=16), 16) == terms[1]
+```
+
+---
+
+## Case 7: A Batch in One Process First (`certify_batch(..., max_workers=1)`)
+
+`ceexp.certify_batch` certifies a list of `(expansion, digits)` tasks. With `max_workers=1` it works in your process; otherwise it starts a pool of processes, which costs more than short certificates take. Start with one process, and add others once the batch takes a few tenths of a second:
+
+```python
+import ceexp
+
+digits = ceexp.copeland_erdos_digits(8_000)
+tasks = [(name, digits[k : k + 2_000]) for name in ("engel", "luroth") for k in range(0, 8_000, 2_000)]
+
+certs = ceexp.certify_batch(tasks, max_workers=1)
+assert certs == [ceexp.certify_expansion(name, text) for name, text in tasks]
+
+# A pool gives the same certificates. On Windows, on macOS, and on Linux from Python 3.14 on, its
+# workers import this file again: without the guard, each would try to start its own pool and fail.
+if __name__ == "__main__":
+    assert ceexp.certify_batch(tasks, max_workers=2) == certs
+    print(f"{len(certs)} certificates, {sum(len(cert.terms) for cert in certs):,} terms in all")
+```
+
+Add one layer of parallelism, not two. With `ceexp-core`, the products of long integers and the operators and analyzers over long sequences already use several threads, and in a pool the threads of every worker wait for the same cores: set `RAYON_NUM_THREADS=1` in the environment to leave each process with one. The entry of `certify_batch` in [the API reference](api.md) shows when a pool pays.

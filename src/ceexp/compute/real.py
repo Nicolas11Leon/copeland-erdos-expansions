@@ -174,7 +174,12 @@ def _evaluate(op: _Operation, bits: int) -> BinInterval:
                 continue
             child_op = child._op
             if child_op is None:
-                leaf = child._bound(child_bits)
+                bound = child._bound
+                if type(bound) is _Rational:  # as bound(child_bits), without the call of __call__
+                    num, den = bound.num, bound.den
+                    leaf = iv_from_int(num, child_bits) if den == 1 else iv_from_rational(num, den, child_bits)
+                else:
+                    leaf = bound(child_bits)
                 if child_cached is None or leaf.bits > child_cached.bits:
                     child._cache_iv = leaf
                 value = iv_rescale(leaf, child_bits)
@@ -610,6 +615,31 @@ def _coerce(value: NLPReal | int | Fraction | str) -> NLPReal:
     return NLPReal(value)
 
 
+class _Rational:
+    """The ``_bound`` of an exact rational leaf (#513): its interval at ``bits`` from ``num / den``,
+    two integers in slots, where 4.2.0 kept a closure with its cells and their tuple."""
+
+    # The closures were local to NLPReal.__init__: pickle refused them, and copy and deepcopy shared
+    # them. This name keeps the class local for pickle, which refuses it with the same error (a real
+    # built from a rational has no pickle yet), and the two methods below share the object.
+    __qualname__ = "NLPReal.__init__.<locals>._Rational"
+    __slots__ = ("den", "num")
+
+    def __init__(self, num: int, den: int) -> None:
+        self.num, self.den = num, den
+
+    def __call__(self, bits: int) -> BinInterval:
+        if self.den == 1:
+            return iv_from_int(self.num, bits)
+        return iv_from_rational(self.num, self.den, bits)
+
+    def __copy__(self) -> _Rational:
+        return self
+
+    def __deepcopy__(self, memo: object) -> _Rational:
+        return self
+
+
 class NLPReal:
     """Nested Lazy Precision Real — computable real with adaptive exact intervals.
 
@@ -645,31 +675,16 @@ class NLPReal:
         elif isinstance(value, bool):
             raise TypeError("bool is not accepted as NLPReal; pass int explicitly")
         elif isinstance(value, int):
-            q = Fraction(value, 1)
+            q = Fraction(value)  # as Fraction(value, 1), without its gcd
             self._exact_rational = q
-            n_val = value
-
-            def _int_bound(bits: int) -> BinInterval:
-                return iv_from_int(n_val, bits)
-
-            self._bound = _int_bound
+            self._bound = _Rational(q.numerator, 1)
         elif isinstance(value, Fraction):
             self._exact_rational = value
-            num, den = value.numerator, value.denominator
-
-            def _frac_bound(bits: int) -> BinInterval:
-                return iv_from_rational(num, den, bits)
-
-            self._bound = _frac_bound
+            self._bound = _Rational(value.numerator, value.denominator)
         elif isinstance(value, str):
             q = _parse_decimal_to_fraction(value)
             self._exact_rational = q
-            num, den = q.numerator, q.denominator
-
-            def _str_bound(bits: int) -> BinInterval:
-                return iv_from_rational(num, den, bits)
-
-            self._bound = _str_bound
+            self._bound = _Rational(q.numerator, q.denominator)
         elif callable(value):
             self._bound = value
         else:
@@ -692,7 +707,12 @@ class NLPReal:
             return iv_rescale(cached, bits)
         op = self._op
         if op is None:
-            iv = self._bound(bits)
+            bound = self._bound
+            if type(bound) is _Rational:  # as bound(bits), without the call of __call__
+                num, den = bound.num, bound.den
+                iv = iv_from_int(num, bits) if den == 1 else iv_from_rational(num, den, bits)
+            else:
+                iv = bound(bits)
         else:
             # As op(bits), the _bound of the node, without the call of __call__ (#440).
             state = _depth

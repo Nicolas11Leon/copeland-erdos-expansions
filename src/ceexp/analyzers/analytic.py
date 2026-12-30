@@ -62,12 +62,16 @@ def analyze_borwein_staircase(
         s_cum.append(acc)
 
     w1 = Fraction(used[0], base ** s_cum[0])
-    # Exact sum of terms 2..T plus rigorous upper bound b^{-S_T} for remaining tail.
-    tail_partial = sum(
-        (Fraction(used[i], base ** s_cum[i]) for i in range(1, len(used))),
-        Fraction(0, 1),
-    )
-    tail_upper = tail_partial + Fraction(1, base ** s_cum[-1])
+    # Exact sum of terms 2..T, over the denominator b^{S_T} of the last one, plus rigorous
+    # upper bound b^{-S_T} for remaining tail.
+    num = 0
+    for i in range(1, len(used)):
+        if type(used[i]) is not int:
+            Fraction(used[i], 1)  # TypeError for a term that is not rational
+        num = num * base ** (s_cum[i] - s_cum[i - 1]) + used[i]
+    den = base ** s_cum[-1]
+    tail_partial = Fraction(num, den)
+    tail_upper = Fraction(num + 1, den)
     unbroken = tail_upper < w1
 
     # Bisection for sigma_0 where sum_{j>=2} a_j^{1-sigma} b^{-S_j} == a_1^{1-sigma} b^{-S_1}.

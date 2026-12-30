@@ -12,6 +12,7 @@ continued fractions of both endpoints by Euclid's algorithm.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import random
 import sys
@@ -21,6 +22,8 @@ from fractions import Fraction
 from unittest import mock
 
 import ceexp.certificate as certificate
+from ceexp import _backend
+from ceexp.algebraic import certify_algebraic
 from ceexp.certificate import ExpansionCertificate, certify_rational_interval, verify_certificate
 from ceexp.constant import int_to_digits
 
@@ -171,6 +174,40 @@ class RationalIntervalCertificateTests(unittest.TestCase):
                 with self.assertRaises(error) as caught:
                     certify_rational_interval("engel", lo, hi)  # type: ignore[arg-type]
                 self.assertEqual(str(caught.exception), message)
+
+    def test_long_endpoints_are_compared_as_integers(self) -> None:
+        """An order between two fractions multiplies each numerator by the other denominator. The
+        certification of an interval, and each step of ``certify_algebraic``, compares integers
+        over one denominator or tests equality instead (#517): no two fractions of more than 200
+        bits are ordered."""
+        ordered: list[int] = []
+
+        def spy(name: str) -> object:
+            real = getattr(Fraction, name)
+
+            def compare(a: Fraction, b: object) -> object:
+                ordered.append(min(a.denominator.bit_length(), getattr(b, "denominator", 1).bit_length()))
+                return real(a, b)
+
+            return compare
+
+        lo, hi = Fraction(1, 3) + Fraction(1, 1 << 2000), Fraction(1, 3) + Fraction(1, 1 << 1999)
+        orders = {name: spy(name) for name in ("__lt__", "__le__", "__gt__", "__ge__")}
+        with mock.patch.multiple(Fraction, **orders):
+            self.assertLess(Fraction(1, 3), Fraction(1, 2))
+            self.assertEqual(ordered, [2])
+            ordered.clear()
+            for name in EXPANSIONS:
+                certify_rational_interval(name, lo, hi, max_terms=8)
+            with self.assertRaisesRegex(ValueError, "hi must be >= lo"):
+                certify_rational_interval("engel", hi, lo)
+            self.assertEqual(ordered, [])
+            for forced in (False, True):
+                with _backend.force_stdlib() if forced else contextlib.nullcontext():
+                    root = certify_algebraic([-2, 0, 0, 1], target_terms=300)
+                self.assertGreaterEqual(len(root.terms), 300)
+        self.assertGreater(root.lo.denominator.bit_length(), 900)
+        self.assertLessEqual(max(ordered, default=0), 200)
 
     def test_low_interpreter_limit(self) -> None:
         seeds = _seeds()[::4]

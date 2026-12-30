@@ -48,7 +48,7 @@ Up to 4.1.0 each inner node of the graph was a closure that called `interval` on
 
 `interval` takes `bound` while fewer than 64 operations of the thread are being evaluated (a `threading.local` counter), and `_evaluate` below that. `_evaluate` answers the requests of `steps` with an explicit stack, caches each interval as `interval` does, and closes the generators left on the stack when an exception passes. Every interval, cache, request and exception is the one of 4.1.0: a log of every request and operation, frozen from its sources, is the same through both paths. The recursion limit is never raised.
 
-An operation keeps its operands in slots instead of a closure, and a node is built without `NLPReal.__init__`, so a graph takes less memory and less time to build. A chain of products still costs the square of its depth, as in 4.1.0, since each product asks for its operands at 16 bits before their full precision.
+An operation keeps its operands in slots instead of a closure, and a node is built without `NLPReal.__init__`, so a graph takes less memory and less time to build. Since 4.2.1 a leaf that is an exact rational keeps its two integers in slots too, where a closure kept them (#513): 10,000 reals built from an `int` take 2.1 MB instead of 4.3. A chain of products still costs the square of its depth, as in 4.1.0, since each product asks for its operands at 16 bits before their full precision.
 
 ## Digits on Balls (4.2.0, #443)
 

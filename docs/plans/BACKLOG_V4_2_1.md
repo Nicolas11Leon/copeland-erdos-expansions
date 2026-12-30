@@ -1,8 +1,8 @@
 # Backlog Maestro `ceexp v4.2.1` — «Afinado sin Pérdidas»
 
-- **Estado:** **Plan aprobado y congelado el `2026-12-26`; ciclo en curso.** 6 épicas (`E1`–`E6`) y 25 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518`, `#531`, `#535` y `#537`). **Ampliaciones del `2026-12-26` y del `2026-12-27`** (decisiones del usuario): `V421-1.6` (`#531`), el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`; `V421-2.5` (`#535`), el verificador que no termina en intervalos racionales muy por encima de 1, que encontró la campaña de alteraciones de `#534`; y `V421-2.6` (`#537`), las verificaciones sin respuesta en puntos exactos de la egipcia voraz y de Lüroth, que encontró la comparación diferencial de `#536`.
+- **Estado:** **Ciclo cerrado a la espera de la etiqueta (`v4.2.1`)**: plan aprobado y congelado el `2026-12-26`, resultados en la [sección 5](#5-cierre-del-ciclo-resultado-medido-de-cada-ticket). 6 épicas (`E1`–`E6`) y 24 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518` salvo `#514`, `#531`, `#535` y `#537`). **Ampliaciones del `2026-12-26` y del `2026-12-27`** (decisiones del usuario): `V421-1.6` (`#531`), el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`; `V421-2.5` (`#535`), el verificador que no termina en intervalos racionales muy por encima de 1, que encontró la campaña de alteraciones de `#534`; y `V421-2.6` (`#537`), las verificaciones sin respuesta en puntos exactos de la egipcia voraz y de Lüroth, que encontró la comparación diferencial de `#536`. **Salida del `2026-12-28`** (decisión del usuario): `V421-4.3` (`#514`), la carga diferida del paquete, pasa a la `4.3.0` por la regla de su propio DoD, porque cambia un comportamiento observable que no se puede igualar (§3).
 - **Regla de secuencia (decisión del usuario, `2026-12-26`):** la `4.3.0` no sale hasta que la línea `4.2` quede perfecta, según el criterio de cierre del §0. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente), no en la `4.3.0`.
-- **Milestone GitHub:** `v4.2.1` (Milestone `#6`, issues **`#497`–`#518`**, **`#531`**, **`#535`** y **`#537`**, etiquetas `libreria` y `v4.2.1-fix`).
+- **Milestone GitHub:** `v4.2.1` (Milestone `#6`, issues **`#497`–`#518`** salvo `#514`, **`#531`**, **`#535`** y **`#537`**, etiquetas `libreria` y `v4.2.1-fix`).
 - **Línea base en producción:** `ceexp 4.2.0` + `ceexp-core 4.2.0` en PyPI (contrato nativo `14`, 5 ruedas `abi3` y sdist, con atestaciones de *Trusted Publishing*), GitHub Release `v4.2.0` sobre `6d7df02`, versión de software en Zenodo `10.5281/zenodo.25637999`, y `ceexp-bigint 0.1.0` en `crates.io`.
 - **Destino de contrato nativo:** `14` (sin cambio; ver la regla del contrato en el §0).
 - **Documentos relacionados:** [`README.md`](README.md), [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md), [`../native/contract.md`](../native/contract.md), [`../readers_and_buffers.md`](../readers_and_buffers.md), [`../adrs/0004-nucleo-rust-opcional-ceexp-core.md`](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), [`../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md`](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md).
@@ -24,17 +24,18 @@
 **Frontera estricta con `v4.3.0`:** en `v4.3.0` queda **únicamente**:
 1. **Análisis complejo y Fourier certificado**, sin cambios respecto de [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md): `ComplexBall`, FFT certificada, series de Fourier, `tanh–sinh` (`#361`) y fracciones continuas complejas de Hurwitz.
 2. **Toda función, parámetro o valor por defecto nuevo que propone la auditoría:** lectura de primos por ventanas (`S11`), estimador optativo de escala para lotes (`S08`: pasar de escala 100 a 300 da hasta `42,8×` en sumas mixtas), destino por bloques para la concatenación (`S12`), accesos nuevos por `array` o búfer en el puente (`S20`), conversión decimal sin el límite del intérprete (`S09`) y una estrategia propia de seno y coseno para extremos interiores (`S03`).
+3. **Carga diferida del paquete** (`S01`, `#514`; era `V421-4.3`): baja `import ceexp` de `48,3` a `11,4 ms`, pero hasta el primer uso `vars(ceexp)` y `sys.modules` no muestran lo mismo que en `4.2.0`, y el prototipo se bloquea cuando varios hilos usan el paquete por primera vez a la vez (§3).
 
 **Los PR abiertos con la etiqueta `4.3.0` no son funciones nuevas, así que pasan a la línea `4.2`:** `#490` (cotas mínimas sin vulnerabilidades conocidas) y `#486` (aceleración de `from_dec` en `ceexp_bigint`) cambian lo que se publica y son los tickets `V421-1.5` y `V421-3.6`; `#487` (informe de alineación y de aarch64) alimenta `V421-5.1`; `#485`, `#489` y `#463` solo tocan el CI, informes o documentación interna, y el usuario puede fusionarlos cuando quiera (`#489` sí toca el `README.md`, que es la portada en PyPI). Al entrar en `qa`, la línea del `CHANGELOG` de cada uno pasa a la versión `4.2.x` en que salga.
 
 ### Criterio de Cierre de la Línea `4.2` (condición para publicar la `4.3.0`)
 
 Decisión del usuario (`2026-12-26`): la `4.3.0` no sale hasta que la línea `4.2` quede perfecta. Ningún trabajo de la `4.3.0` entra en `qa` antes, porque con dos ramas permanentes todo lo que está en `qa` sale en la siguiente versión. «Perfecta» se mide así:
-1. **Los 25 tickets cerrados** con su meta cumplida, `P2` incluidos. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente) con este mismo plan.
+1. **Los 24 tickets cerrados** con su meta cumplida, `P2` incluidos. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente) con este mismo plan.
 2. **Cero fallos conocidos:** todas las reproducciones de la auditoría (`S00`–`S21`) son pruebas normales en verde, o tienen una decisión documentada en el §3.
 3. **Cero regresiones sin explicar** (por encima del `1 %`, protocolo `A5.2`) frente a `4.2.0`, `4.1.0`, `4.0.0`, `3.0.1` y `dashu`, en x86_64 y aarch64.
 4. **Cero fallos intermitentes conocidos** en el CI y en `proptest`.
-5. **Solo pasa a la `4.3.0`** lo que exige una función, un parámetro, un valor por defecto o un formato nuevos (punto 2 de la frontera).
+5. **Solo pasa a la `4.3.0`** lo que exige una función, un parámetro, un valor por defecto o un formato nuevos (punto 2 de la frontera). La única excepción es `V421-4.3` (punto 3), cuyo DoD ya la preveía.
 
 ### Principios y Candados No Negociables (`AGENTS.md` + `ADR-0001`–`0015`)
 1. **Cambios pequeños y reversibles:** un ticket, un PR a `qa`, que se puede revertir solo. Ningún prototipo de la auditoría (`B`, `C`, `D`) se incorpora en bloque: `B` dio `0,992×` en el recorrido conjunto (4 victorias de 11) y aún tiene casos abiertos.
@@ -51,7 +52,7 @@ Decisión del usuario (`2026-12-26`): la `4.3.0` no sale hasta que la línea `4.
 flowchart LR
     E1["E1: Contratos de E/S,\nconsumo y caché\n(S00, S07, S08, S12, S16)"] --> E2["E2: Progreso, signo\ny puntos exactos\n(S03, S04, S05)"]
     E1 --> E3["E3: Velocidad sin cambio\nde resultados\n(S02, S06, S08, S11, S12)"]
-    E1 --> E4["E4: Memoria acotada\ny arranque\n(S01, S04, S08, S13)"]
+    E1 --> E4["E4: Memoria acotada\n(S04, S08, S13)"]
     E2 --> E3
     E3 --> E6["E6: Corrida A5.2\ny release v4.2.1"]
     E4 --> E6
@@ -63,7 +64,7 @@ flowchart LR
 | **`E1`** | — | Corpus congelado de `4.2.0`, escrituras completas, contrato de consumo de iteradores, caché sin ambigüedad, cotas de dependencias sin vulnerabilidades conocidas y un CI sin fallos intermitentes | `V421-1.1`–`V421-1.6` (`#497`–`#501` y `#531`) | `G-E1` |
 | **`E2`** | — | Respuestas independientes de la historia: progreso y signo en `NLPReal` y funciones elementales, ruta racional exacta en las expansiones y un verificador de certificados que siempre responde | `V421-2.1`–`V421-2.6` (`#502`–`#505`, `#535` y `#537`) | `G-E2` |
 | **`E3`** | — | Aceleraciones con los mismos resultados: intervalos, ventanas, rango decimal, verificación, testigos y `from_dec` del motor | `V421-3.1`–`V421-3.6` (`#506`–`#511`) | `G-E3` |
-| **`E4`** | — | Memoria acotada en lotes, análisis y nodos de `NLPReal`, y arranque corto | `V421-4.1`–`V421-4.3` (`#512`–`#514`) | `G-E4` |
+| **`E4`** | — | Memoria acotada en lotes, análisis y nodos de `NLPReal` | `V421-4.1`–`V421-4.2` (`#512`–`#513`) | `G-E4` |
 | **`E5`** | — | Evidencia por arquitectura antes de tocar umbrales y guías de uso sin cambiar valores por defecto | `V421-5.1`–`V421-5.2` (`#515`–`#516`) | `G-E5` |
 | **`E6`** | — | Corrida oficial `A5.2` y publicación conjunta de `ceexp 4.2.1` y `ceexp-core 4.2.1` | `V421-6.1`–`V421-6.2` (`#517`–`#518`) | `G-E6` |
 
@@ -116,13 +117,13 @@ flowchart LR
 
 ---
 
-### Épica 4 (`E4`) — Memoria Acotada y Arranque Corto
+### Épica 4 (`E4`) — Memoria Acotada
 
 | Ticket | Issue | Trazado | Prio / Esf. / Riesgo | Alcance técnico concreto | Meta / Gate (DoD) |
 | :--- | :---: | :--- | :---: | :--- | :--- |
 | **`V421-4.1`** | `#512` | `S08` + `S13` (`P1.3`) | `P1` · M · Medio | **Construcción y análisis por trozos:** `ScaledRationalBatch.from_numerators` (`experimental/batch.py:108`) comprueba los dos extremos de un `range` sin materializarlo y empaqueta los generadores en trozos de 1.024; `analyze_modular_thermometer` (`analyzers/modular_stats.py:78`) reduce cada 1.024 parejas con productos enteros exactos y combina los parciales en árbol. | Un millón de filas desde rango o generador por debajo de 10 MiB de pico trazado (hoy `45,8` y `46,2 MiB`); los cuatro escenarios de memoria terminan con `RLIMIT_AS` de 64 MiB (hoy tres dan `MemoryError`); termómetro de 200.000 valores de `67,5` a `~25 MiB`; excepciones exactas (marcadores y desbordamientos a ambos lados de 1.024 y 2.048, tres tipos de `array`, 45 autoextensiones); 39 medias contra `Fraction`; memoria retenida por fila como mucho `0,3 B` por encima de `4.2.0`, o compactar al final si el lote se conserva mucho tiempo; velocidad sin regresión. |
 | **`V421-4.2`** | `#513` | `S04` (objetos) | `P2` · S · Medio | **Operaciones de `NLPReal` como objetos con `__slots__` en lugar de cierres** (`compute/real.py`; la clase ya tiene `__slots__`, pero cada nodo guarda cierres). | Pico de 10.000 escalares de `4,39` a `~2,0 MB`; `s04obj` $\ge 1{,}1\times$; `pickle`, `copy`, `repr`, subclases y referencias débiles se comportan igual; el grafo de 10.000 sumas y la profundidad 1.024 sin regresión. |
-| **`V421-4.3`** | `#514` | `S01` | `P2` · M · Medio | **Carga diferida del paquete** (`src/ceexp/__init__.py`, PEP 562): construir el mapa de nombres desde el módulo público y resolver cada nombre en su primer acceso. | Importar de `83` a `~20 ms` en Python puro (procesos cortos); `__all__`, `dir(ceexp)`, `from ceexp import *`, importaciones relativas, `pickle`, `mypy --strict` de un consumidor, la documentación y la primera llamada idénticos en los 4 motores; primer acceso concurrente seguro. Si algo difiere y no se puede igualar, el ticket pasa a `4.3.0`, porque cambiaría el comportamiento. |
+| ~~`V421-4.3`~~ | `#514` | `S01` | `P2` · M · Medio | **Pasa a la `4.3.0` (`2026-12-28`, §3).** **Carga diferida del paquete** (`src/ceexp/__init__.py`, PEP 562): construir el mapa de nombres desde el módulo público y resolver cada nombre en su primer acceso. | Importar de `83` a `~20 ms` en Python puro (procesos cortos); `__all__`, `dir(ceexp)`, `from ceexp import *`, importaciones relativas, `pickle`, `mypy --strict` de un consumidor, la documentación y la primera llamada idénticos en los 4 motores; primer acceso concurrente seguro. Si algo difiere y no se puede igualar, el ticket pasa a `4.3.0`, porque cambiaría el comportamiento. |
 
 **Puerta `G-E4`:** un millón de filas por debajo de 10 MiB de pico, los cuatro escenarios bajo 64 MiB virtuales y la API idéntica (560 nombres).
 
@@ -164,6 +165,8 @@ flowchart LR
 | **Un búfer artificial para mover el pico de RSS de `expansions`** | Crear y liberar un `bytearray` en el proceso observador invierte las medianas: el efecto depende del estado del proceso, no del código medido. |
 | **Sustituir la lista pública de `rad_sequence` por la vista de 64 bits** | Cambia el contrato de la función; la vista ya existe (`rad_sequence_buffer`) para quien la acepte. |
 | **Relajar el límite de `str(int)` desde la biblioteca** | Prohibido por `AGENTS.md` §2.2; una conversión sin límite sería una función nueva, explícita y con presupuesto (`4.3.0`). |
+| **Carga diferida del paquete (PEP 562) en la `4.2.1`** (`V421-4.3`, `#514`) | En Python puro, con código compilado y 25 rondas alternadas, `import ceexp` baja de `48,3` a `11,4 ms`, y el import con el primer certificado de Engel de `48,5` a `34,7 ms`. No se puede igualar: hasta el primer uso, `vars(ceexp)` muestra 1 de los 77 nombres y `sys.modules` 1 de los 16 submódulos. Con cuatro hilos en primer uso simultáneo, la versión actual terminó bien 160 de 160 procesos y al prototipo se le bloquearon para siempre al menos 5 de los 8 primeros. Pasa a la `4.3.0`, que tiene que rediseñarla sin ese bloqueo. |
+| **Diferir solo `concurrent.futures`, `json`, `hashlib` y `random`** | `import ceexp` baja de `48,3` a `40,1 ms` sin tocar los nombres públicos, pero quita globales privados como `ceexp.certificate.json` y añade una búsqueda de importación a cada llamada. Los `8 ms` no lo justifican. |
 | **Publicar una cifra única de aceleración para `ceexp 4.2.1`** | Las ganancias son por carga: el recorrido conjunto es inconcluso (`0,992×`). |
 
 ---
@@ -173,7 +176,7 @@ flowchart LR
 1. **Bloque 0 (referencia y CI estable):** `V421-1.1` → `V421-1.5`; `V421-1.6` entra en cuanto se añade (`2026-12-26`), porque un CI intermitente afecta a todos los PR del ciclo.
 2. **Bloque 1 (`P0`, corrección):** `V421-1.2` (`S07`) → `V421-2.1` (`S05`) → `V421-2.2` (`S04`) → `V421-2.3` (`S03`) → `V421-1.3` (consumo).
 3. **Bloque 2 (`P1`, velocidad y memoria):** `V421-3.1` → `V421-3.2` → `V421-3.3` → `V421-3.6` → `V421-2.4` → `V421-3.5` → `V421-1.4` → `V421-2.5` (añadido el `2026-12-26`) → `V421-2.6` (añadido el `2026-12-27`) → `V421-4.1`.
-4. **Bloque 3 (`P2`: pueden quedar para una `4.2.2`, pero la `4.3.0` los espera):** `V421-4.2` → `V421-3.4` → `V421-4.3` → `V421-5.1` → `V421-5.2`.
+4. **Bloque 3 (`P2`: pueden quedar para una `4.2.2`, pero la `4.3.0` los espera):** `V421-4.2` → `V421-3.4` → `V421-5.1` → `V421-5.2` (`V421-4.3` pasó a la `4.3.0` el `2026-12-28`).
 5. **Bloque 4 (publicación):** `V421-6.1` → `V421-6.2`.
 
 > **Regla de contingencia:** cada ticket se fusiona en su propio PR hacia `qa`, con la prueba que fallaba, su oráculo exacto, A/A′ sobre las cargas que toca y verificación en los 4 motores. Un ticket con una sola diferencia de huella sin explicar o una regresión sin explicar por encima del `1 %` sale de la `4.2.1` y se reintenta en una `4.2.2`, sin bloquear al resto; solo pasa a la `4.3.0` si exige cambiar la API, un valor por defecto o el formato. Los tickets `P2` no frenan la `4.2.1`: si no están listos cuando cierran los `P0` y `P1`, salen en una `4.2.2`, y la `4.3.0` los espera (criterio de cierre del §0). Si `V421-2.2` no logra cerrar los oráculos sin signo demostrable, esos casos conservan la excepción de `4.2.0` (documentada) y se arreglan solo los demostrados.
@@ -182,8 +185,31 @@ flowchart LR
 
 ## 5. Cierre del Ciclo: Resultado Medido de Cada Ticket
 
-Se completa al cerrar cada ticket (PR, fecha y resultado medido frente a su meta).
+Tiempos frente a `4.2.0` con el protocolo `A5.2` en el i5-10300H, salvo donde se indica. El detalle, los controles A/A y los casos adversos están en [`CHANGELOG.md`](../../CHANGELOG.md), sección `4.2.1`, y en cada PR.
 
-| Ticket | PR | Resultado medido |
-| :--- | :---: | :--- |
-| — | — | Plan aprobado el `2026-12-26`; se completa al cerrar cada ticket. |
+| Ticket | Issue | PR | Resultado | Meta |
+| :--- | :---: | :---: | :--- | :---: |
+| `V421-1.1` | `#497` | `#519` | Corpus congelado de `4.2.0`: 2.831 resultados en diez rejillas, con oráculo propio donde existe, y los 560 nombres de la API; las doce reproducciones de la auditoría; `pow_real`, 40 corridas de 4.096 casos sin fallos | Cumplida |
+| `V421-1.2` | `#498` | `#520` | Un destino que acepta 7 bytes por llamada recibe los 975 bytes, donde `4.2.0` entregaba 16; el que no avanza se rechaza; a `BytesIO`, 0,999 a 1,006 del tiempo | Cumplida |
+| `V421-1.3` | `#499` | `#524` | `b.extend(b)` y `b.extend(iter(b))` terminan; los operadores leen del iterador solo los términos que usan, y ninguno con `max_terms=0` | Cumplida |
+| `V421-1.4` | `#500` | `#530` | Clave sin ambigüedad y entradas comprobadas al leerlas; 32 celdas en el mismo tiempo, en frío y en caliente | Cumplida |
+| `V421-1.5` | `#501` | `#490` | Límites inferiores sin vulnerabilidades conocidas; `rust_bigint_bench` no se puede publicar | Cumplida |
+| `V421-1.6` | `#531` | `#533` | QEMU 10.2.1 devuelve `EFAULT` si se escribe mientras otros hilos cambian el mapa de memoria: reproducido sin código de `ceexp` en 2 de 10 corridas. Las pruebas bajo QEMU van en un hilo | Cumplida |
+| `V421-2.1` | `#502` | `#521` | 6.328 de 6.328 peticiones, donde `4.2.0` fallaba en 1.183; `1234/7919` con 4 términos 21,9× y $\sqrt{2}$ con 10, 1,92× | Cumplida |
+| `V421-2.2` | `#503` | `#522` | `1 / 2^-5000` y $(2^{-128})^2$ responden igual en frío y en caliente, en los 4 motores | Cumplida |
+| `V421-2.3` | `#504` | `#523` | Terminan las consultas en frío de `ln` y `atan`, y 200 de 200 casos de $\log(2^{-j})$, frente a 113 | Cumplida |
+| `V421-2.4` | `#505` | `#528` | 400 de 400 redondeos, frente a 112; un no cuadrado de un millón de bits se descarta en 0,33 ms | Cumplida |
+| `V421-2.5` | `#535` | `#536` | El certificado con un `lo_num` de 30 cifras, que no terminaba, recibe veredicto en 0,2 ms o menos en los 4 motores | Cumplida |
+| `V421-2.6` | `#537` | `#538` | Los puntos de la egipcia voraz y de Lüroth que no terminaban reciben respuesta o un `ValueError` documentado; los demás, en el mismo tiempo | Cumplida |
+| `V421-3.1` | `#506` | `#525` | `iv_div` de 4.096 bits 3,89×; $\pi$ a 100.000 cifras 1,50× en Python puro | Cumplida |
+| `V421-3.2` | `#507` | `#526` | 4.000 denominadores incompatibles 5,34×; los casi regulares, sin cambio | Cumplida |
+| `V421-3.3` | `#508` | `#527` | 300.000 términos en Python puro: concatenación 2,34× y relleno 3,26× | Cumplida |
+| `V421-3.4` | `#509` | `#534` | De JSON a veredicto a 20.000 dígitos: Lüroth en 0,71 a 0,90 del tiempo y fracciones continuas en 0,75 a 0,94; Engel y Pierce sin cambio (0,996 a 1,006) | En parte: ganan 2 de los 4 mapas |
+| `V421-3.5` | `#510` | `#529` | `False` en las 7 alteraciones; `verify` en 0,64 a 0,74 del tiempo | Cumplida |
+| `V421-3.6` | `#511` | `#486` | `from_dec` a $10^3$ dígitos en 0,96 del tiempo; `ceexp-bigint` pasa a `0.1.1` | Cumplida |
+| `V421-4.1` | `#512` | `#539` | Un millón de filas: de 45,8 a 7,7 MiB desde un rango y de 46,2 a 8,0 desde un generador; termómetro, de 42,8 a 4,3 MiB; los tres terminan con 64 MiB | Cumplida |
+| `V421-4.2` | `#513` | `#540` | 10.000 reales de `int`: de 4,29 a 2,08 MB, en 0,37 del tiempo en Python puro y 0,68 con Rust | Cumplida |
+| `V421-5.1` | `#515` | `#541` | Ningún umbral ni opción de compilación gana en las dos arquitecturas, así que se conservan (los dos del mcd y el tamaño del error cambiaron después, en `V421-6.1`); sumas de racionales con una sola reducción y `array` y `memoryview` por los núcleos, 3× a 41× más rápidos | Cumplida |
+| `V421-5.2` | `#516` | `#542` | Guías del tamaño de bloque, los procesos y los enteros largos, con ejemplos que se ejecutan en CI | Cumplida |
+| `V421-6.1` | `#517` | `#543` | La corrida encontró cinco pérdidas y las cinco se corrigieron (`certify_algebraic`, el mcd de 3 a 64 limbs, las operaciones y las divisiones de pocos limbs y los bytes de un entero); 63 de 64 celdas en 1,01 o menos del tiempo de `4.2.0`, con 8 hilos y en una CPU; ninguna de las 488 filas del motor por debajo de `dashu-int` en el i5; huellas idénticas ([informe](../../benchmarks/results/release_4.2.1_vs_4.2.0.md)) | Cumplida |
+| `V421-6.2` | `#518` | `#544` | Certificados regenerados, ruedas reproducibles y las puertas de `AGENTS.md` | Cumplida |

@@ -372,8 +372,8 @@ const RECIPROCAL_TABLE: [u16; 256] = {
 /// `d` from a table, to 11 bits; two steps of Newton's iteration on the top 40 bits, to
 /// 21 and 34 bits; a third on all of `d`, to 64 bits less one unit at most; and a last
 /// correction by the product `(2^64 + v + 1) d`. A division of 128 bits by 64, which the
-/// definition takes, costs several times as much on x86_64, and runs a software routine
-/// on aarch64.
+/// definition takes, costs several times as much on the x86_64 processors without a fast
+/// divider (`divides_fast`), and runs a software routine on aarch64.
 ///
 /// # Panics
 ///
@@ -448,30 +448,110 @@ pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
 /// even one step keeps its result at `floor` or above (#301).
 ///
 /// Each step takes from the larger value the largest multiple of the smaller that leaves
-/// it at `floor` or above, a quotient that `wide_quotient` finds without a division in
-/// almost every step. The steps stop when neither value can lose the other, so `|x' - y'|
-/// < floor`. `M` is a product of the
-/// matrices `(1 q; 0 1)` and `(1 0; q 1)` of the steps, with determinant 1. Its entries
-/// fit a limb: `x' >= floor >= 2^64` and `y' >= 2^64`, so `x = m00 x' + m01 y' < 2^128`
-/// gives `m00 + m01 < 2^64`, and `y` gives `m10 + m11 < 2^64` alike.
+/// it at `floor` or above. The steps stop when neither value can lose the other, so `|x' -
+/// y'| < floor`. `M` is a product of the matrices `(1 q; 0 1)` and `(1 0; q 1)` of the
+/// steps, with determinant 1. Its entries fit a limb: `x' >= floor >= 2^64` and `y' >=
+/// 2^64`, so `x = m00 x' + m01 y' < 2^128` gives `m00 + m01 < 2^64`, and `y` gives `m10 +
+/// m11 < 2^64` alike.
 ///
 /// This is the step of Lehmer's method for the greatest common divisor, on the top two
 /// limbs of the numbers (Jebelean's double-digit variant, with Möller's condition on the
 /// values instead of a test of each quotient): see [`mat2_apply`].
 ///
+/// **Two passes on one limb (#517).** Nearly every step runs on the top 63 bits of the two
+/// values, `u = floor(x / 2^k)` and `v = floor(y / 2^k)`, by `limb_steps`: a pass takes
+/// about 31 bits from both, and its matrix `S` then takes the whole values to `s11 x - s01
+/// y` and `s00 y - s10 x`. A pass keeps `u'` and `v'` at `l = floor(floor / 2^k) + R` or
+/// above, with `R^2 >= 2^63` (`PASS_ROOM`). Then `u = s00 u' + s01 v' >= (s00 + s01) l`
+/// puts `s00` and `s01` below `2^63 / l <= R`, as `v` does with the other two, and the
+/// whole `x'`, above `(u' - s01) 2^k >= (floor(floor / 2^k) + 1) 2^k`, stays above `floor`,
+/// as does `y'`.
+///
+/// The passes do not change the matrix. Euclid's steps are subtractions of the smaller
+/// value from the larger, whose order is forced; a subtraction that leaves both whole
+/// values positive, as each of a pass does, is the next one; and as the values only
+/// decrease, there is one last point with both at `floor` or above. The loop on the whole
+/// values, which ends there from any point before it, takes the few steps that are left.
+///
 /// # Panics
 ///
 /// If `floor < 2^64`.
-pub fn lehmer_step(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
+pub fn lehmer_step(x: u128, y: u128, floor: u128) -> Option<[u64; 4]> {
     assert!(
         floor >> 64 != 0,
         "lehmer_step: a floor of {floor:#x} is below 2^64"
     );
+    if divides_fast() {
+        lehmer_passes::<true, true>(x, y, floor)
+    } else {
+        lehmer_passes::<false, true>(x, y, floor)
+    }
+}
+
+/// [`lehmer_step`] with a floor of `2^64`, for a gcd, which takes any run of Euclid's
+/// steps: the matrix of the two passes, without the two or three steps that the loop on
+/// the whole values would add to it. Those take as long as ten of the others.
+pub(crate) fn lehmer_guess(x: u128, y: u128) -> Option<[u64; 4]> {
+    if divides_fast() {
+        lehmer_passes::<true, false>(x, y, 1 << 64)
+    } else {
+        lehmer_passes::<false, false>(x, y, 1 << 64)
+    }
+}
+
+/// Whether the processor divides limbs in some 10 to 20 cycles, less than the comparisons
+/// of [`limb_quotient`] take with their mispredicted branches: aarch64, and x86_64 with
+/// VAES, which came to Intel's processors with Ice Lake and to AMD's with Zen 3, the
+/// generations whose divider is that fast; earlier ones take from 35 to 90 cycles. On
+/// x86_64 the same goes for two limbs by one, against the products of a reciprocal. It
+/// moves the time alone: every quotient is exact.
+#[inline(always)]
+pub(crate) fn divides_fast() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    return std::arch::is_x86_feature_detected!("vaes");
+    #[cfg(not(target_arch = "x86_64"))]
+    cfg!(target_arch = "aarch64")
+}
+
+/// [`lehmer_step`] if `WHOLE`, and otherwise [`lehmer_guess`] for any floor, with the
+/// quotients of one limb from the processor's division or not.
+fn lehmer_passes<const DIVIDE: bool, const WHOLE: bool>(
+    mut x: u128,
+    mut y: u128,
+    floor: u128,
+) -> Option<[u64; 4]> {
     if x < floor || y < floor {
         return None;
     }
     let (mut m00, mut m01, mut m10, mut m11) = (1u64, 0u64, 0u64, 1u64);
-    let mut stepped = false;
+    for pass in 0..2 {
+        // Both values are at least `2^64`, so `k` lies from 2 to 65, and `floor <= x | y`.
+        let k = 65 - (x | y).leading_zeros();
+        let (u, v, least) = (
+            (x >> k) as u64,
+            (y >> k) as u64,
+            (floor >> k) as u64 + PASS_ROOM,
+        );
+        if u < least || v < least {
+            break;
+        }
+        let [s00, s01, s10, s11] = limb_steps::<DIVIDE>(u, v, least);
+        (m00, m01) = (m00 * s00 + m01 * s10, m00 * s01 + m01 * s11);
+        (m10, m11) = (m10 * s00 + m11 * s10, m10 * s01 + m11 * s11);
+        if !WHOLE && pass == 1 && m01 | m10 != 0 {
+            return Some([m00, m01, m10, m11]);
+        }
+        // The results are positive and below `2^128`, so arithmetic modulo it is exact.
+        let of = |s: u64, x: u128| u128::from(s).wrapping_mul(x);
+        (x, y) = (
+            of(s11, x).wrapping_sub(of(s01, y)),
+            of(s00, y).wrapping_sub(of(s10, x)),
+        );
+    }
+    let mut stepped = m01 | m10 != 0;
+    if !WHOLE && stepped {
+        return Some([m00, m01, m10, m11]);
+    }
     loop {
         if x >= y {
             // The largest `q` with `x - q y >= floor`, below `2^64` as `y >= 2^64`.
@@ -498,6 +578,85 @@ pub fn lehmer_step(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
     stepped.then_some([m00, m01, m10, m11])
 }
 
+/// The least `R` with `R^2 >= 2^63`: how far above its share of the floor a pass of
+/// [`lehmer_step`] keeps the top bits of the values.
+const PASS_ROOM: u64 = 3_037_000_500;
+
+/// Euclid's steps on `x` and `y`, from `least` to `2^63 - 1`, for `least >= PASS_ROOM`:
+/// the matrix of the steps that keep both at `least` or above, as in [`lehmer_step`],
+/// whose entries lie below `2^32`; the identity when there is none.
+#[inline(always)]
+fn limb_steps<const DIVIDE: bool>(mut x: u64, mut y: u64, least: u64) -> [u64; 4] {
+    debug_assert!(least >= PASS_ROOM && x.min(y) >= least && (x | y) >> 63 == 0);
+    let (mut m00, mut m01, mut m10, mut m11) = (1u64, 0u64, 0u64, 1u64);
+    // The steps take turns: a remainder is below the value that gave it. One below `least`
+    // is the last, with a quotient less by one: it leaves `r + y >= least` where `x` was,
+    // and then neither value can lose the other.
+    let mut skip = x < y;
+    loop {
+        if !skip {
+            let (q, r) = limb_quotient::<DIVIDE>(x, y);
+            if r < least {
+                m01 += (q - 1) * m00;
+                m11 += (q - 1) * m10;
+                break;
+            }
+            x = r;
+            m01 += q * m00;
+            m11 += q * m10;
+        }
+        skip = false;
+        let (q, r) = limb_quotient::<DIVIDE>(y, x);
+        if r < least {
+            m00 += (q - 1) * m01;
+            m10 += (q - 1) * m11;
+            break;
+        }
+        y = r;
+        m00 += q * m01;
+        m10 += q * m11;
+    }
+    [m00, m01, m10, m11]
+}
+
+/// `floor(n / d)` and `n mod d`, for `PASS_ROOM <= d <= n < 2^63`: by the processor's
+/// division when `DIVIDE`, and otherwise as [`wide_quotient`] does, by three subtractions
+/// at most for the quotients of 1 to 3 and from a quotient in `f64` for the others. That
+/// one, below `2^32`, has three roundings of relative size `2^-53`, so it differs from `n /
+/// d` by less than `2^-19`, and its integer part `g` is `q - 1`, `q` or `q + 1`. The
+/// remainder of `g - 1`, below `3d`, then loses `d` at most twice.
+#[inline(always)]
+fn limb_quotient<const DIVIDE: bool>(n: u64, d: u64) -> (u64, u64) {
+    debug_assert!(PASS_ROOM <= d && d <= n && n >> 63 == 0);
+    if DIVIDE {
+        return (n / d, n % d);
+    }
+    let r = n - d;
+    if r < d {
+        return (1, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (2, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (3, r);
+    }
+    let g = (n as i64 as f64 / d as i64 as f64) as i64 as u64;
+    let mut q = g - 1;
+    let mut r = n - q * d;
+    if r >= d {
+        r -= d;
+        q += 1;
+        if r >= d {
+            r -= d;
+            q += 1;
+        }
+    }
+    (q, r)
+}
+
 /// `floor(n / d)` and `n mod d`, for `2^64 <= d <= n < 2^128`, so the quotient fits a limb.
 ///
 /// A division of `u128` costs a call and a hardware division, from 40 to 90 cycles on some
@@ -511,7 +670,7 @@ pub fn lehmer_step(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
 /// comparisons settle, so every platform gets the same result. Quotients of `2^24` or more,
 /// rare, come from a division.
 #[inline(always)]
-fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
+pub(crate) fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
     debug_assert!(d >> 64 != 0 && d <= n);
     let r = n - d;
     if r < d {
@@ -1472,6 +1631,162 @@ mod tests {
         assert_eq!(lehmer_step(1 << 64, 1 << 64, 1 << 64), None);
         assert_eq!(lehmer_step(u128::MAX, (1 << 64) - 1, 1 << 64), None);
         assert_eq!(lehmer_step(u128::MAX, 1 << 64, u128::MAX), None);
+    }
+
+    /// The steps of [`lehmer_step`] on the whole values alone, with a division each.
+    fn whole_steps(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
+        if x < floor || y < floor {
+            return None;
+        }
+        let mut m = [1u64, 0, 0, 1];
+        loop {
+            // The larger loses `q` times the smaller, and its column of `M` gains it.
+            let q = (x.max(y) - floor) / x.min(y);
+            if q == 0 {
+                return (m != [1, 0, 0, 1]).then_some(m);
+            }
+            let k = q as u64;
+            if x >= y {
+                x -= q * y;
+                (m[1], m[3]) = (m[1] + k * m[0], m[3] + k * m[2]);
+            } else {
+                y -= q * x;
+                (m[0], m[2]) = (m[0] + k * m[1], m[2] + k * m[3]);
+            }
+        }
+    }
+
+    /// Checks that the passes on one limb, with either quotient, take [`whole_steps`], and
+    /// that a guess takes the first of them.
+    fn check_passes(x: u128, y: u128, floor: u128) {
+        fn check<const DIVIDE: bool>(x: u128, y: u128, floor: u128) {
+            let want = whole_steps(x, y, floor);
+            let inputs = format!("{DIVIDE} {x:#x} {y:#x} {floor:#x}");
+            assert_eq!(lehmer_passes::<DIVIDE, true>(x, y, floor), want, "{inputs}");
+            let guess = lehmer_passes::<DIVIDE, false>(x, y, floor);
+            assert_eq!(guess.is_some(), want.is_some(), "{inputs}");
+            let Some([m00, m01, m10, m11]) = guess else {
+                return;
+            };
+            let of = |m: u64, x: u128| u128::from(m).wrapping_mul(x);
+            let (u, v) = (
+                of(m11, x).wrapping_sub(of(m01, y)),
+                of(m00, y).wrapping_sub(of(m10, x)),
+            );
+            assert!(u >= floor && v >= floor, "{inputs}");
+            let [s00, s01, s10, s11] = whole_steps(u, v, floor).unwrap_or([1, 0, 0, 1]);
+            let whole = [
+                m00 * s00 + m01 * s10,
+                m00 * s01 + m01 * s11,
+                m10 * s00 + m11 * s10,
+                m10 * s01 + m11 * s11,
+            ];
+            assert_eq!(Some(whole), want, "{inputs}");
+        }
+        check::<true>(x, y, floor);
+        check::<false>(x, y, floor);
+    }
+
+    #[test]
+    fn passes_on_one_limb_take_the_steps_of_the_whole_values() {
+        let mut rng = Limbs(0x517);
+        let wide = |rng: &mut Limbs| u128::from(rng.next()) << 64 | u128::from(rng.next());
+        for _ in 0..if cfg!(miri) { 40 } else { 30_000 } {
+            // Values and floors of every length, and values of long runs of zeros and ones.
+            let x = wide(&mut rng) >> (rng.next() % 64);
+            let z = u128::from(rng.limb()) << 64 | u128::from(rng.limb());
+            let y = match rng.next() % 6 {
+                0 => x ^ u128::from(rng.next() >> (rng.next() % 64)),
+                1 => x >> (rng.next() % 70),
+                // A quotient of any length in the first steps.
+                2 => x / u128::from(rng.next() >> (rng.next() % 64) | 1),
+                3 => z,
+                _ => wide(&mut rng) >> (rng.next() % 64),
+            };
+            let floor = match rng.next() % 4 {
+                0 => x.min(y) >> (rng.next() % 40),
+                1 => (1 << 64) + (1 << (rng.next() % 127)),
+                _ => 1 << 64,
+            };
+            check_passes(x, y, floor.max(1 << 64));
+            check_passes(y, x, floor.max(1 << 64));
+        }
+        // Values that agree in their top limb or differ by one, and the ends of the ranges.
+        let ends = [
+            1 << 64,
+            (1 << 64) + 1,
+            (1 << 65) - 1,
+            1 << 65,
+            1 << 95,
+            1 << 96,
+            1 << 127,
+        ];
+        for &x in &ends {
+            for &y in &ends {
+                for (x, y) in [
+                    (x, y),
+                    (u128::MAX, y),
+                    (u128::MAX, y - 1),
+                    (u128::MAX - x, y + 1),
+                ] {
+                    for floor in [1 << 64, (1 << 64) + 1, x.min(y).max(1 << 64), 1 << 126] {
+                        check_passes(x, y, floor);
+                    }
+                }
+            }
+        }
+        // Consecutive Fibonacci numbers and those a step apart, of every length.
+        let (mut x, mut y) = (1u128, 1u128);
+        while let Some(z) = x.checked_add(y) {
+            check_passes(z, y, 1 << 64);
+            check_passes(x, z, 1 << 64);
+            (x, y) = (y, z);
+        }
+    }
+
+    #[test]
+    fn quotients_of_one_limb_are_exact() {
+        let mut rng = Limbs(0x518);
+        let top = (1u64 << 63) - 1;
+        let check = |n: u64, d: u64| {
+            if (PASS_ROOM..=n).contains(&d) && n <= top {
+                let want = (n / d, n % d);
+                assert_eq!(limb_quotient::<true>(n, d), want, "{n} / {d}");
+                assert_eq!(limb_quotient::<false>(n, d), want, "{n} / {d}");
+            }
+        };
+        let mut divisors = vec![PASS_ROOM, PASS_ROOM + 1, top / 2, top / 3, top - 1, top];
+        for bits in [32, 33, 40, 52, 53, 54, 61, 62] {
+            divisors.extend([(1 << bits) - 1, 1 << bits, (1 << bits) + 1]);
+        }
+        let draws = if cfg!(miri) { 20 } else { 4_000 };
+        divisors.extend((0..draws).map(|_| (rng.next() >> (1 + rng.next() % 31)).max(PASS_ROOM)));
+        for d in divisors {
+            let last = top / d;
+            let quotients = [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                last / 2,
+                last - last / 3,
+                last - 1,
+                last,
+            ];
+            for q in quotients.into_iter().filter(|q| (1..=last).contains(q)) {
+                // Both sides of each multiple, where a quotient in `f64` rounds across.
+                for n in [q * d - 1, q * d, q * d + d / 2, q * d + (d - 1)] {
+                    check(n, d);
+                }
+            }
+            check(top, d);
+            check(d + rng.next() % (top - d + 1), d);
+        }
     }
 
     #[test]

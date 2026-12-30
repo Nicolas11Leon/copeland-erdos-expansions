@@ -121,6 +121,30 @@ pub fn shr_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
     kernels().shr_bits(rp, ap, shift)
 }
 
+/// [`scalar::invert_limb`], by one division where the processor makes it in less time than
+/// the products ([`scalar::divides_fast`]).
+#[inline(always)]
+pub(crate) fn invert_limb(d: u64) -> u64 {
+    #[cfg(all(feature = "asm", target_arch = "x86_64"))]
+    if scalar::divides_fast() {
+        return arch::x86_64::division::invert_limb(d);
+    }
+    scalar::invert_limb(d)
+}
+
+/// `(floor(x / d), x mod d)`, for `d != 0`, by two divisions, or one when `x < 2^64 d`,
+/// where the processor makes them in less time than the products by a reciprocal
+/// ([`scalar::divides_fast`]); `None` elsewhere.
+#[inline(always)]
+pub(crate) fn divrem_dword_1(x: u128, d: u64) -> Option<(u128, u64)> {
+    #[cfg(all(feature = "asm", target_arch = "x86_64"))]
+    if scalar::divides_fast() {
+        return Some(arch::x86_64::division::divrem_dword_1(x, d));
+    }
+    let _ = (x, d);
+    None
+}
+
 /// `qp = floor(ap / d)`, with the versions in use; returns `ap mod d`. See
 /// [`scalar::divrem_1`].
 #[inline]

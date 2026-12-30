@@ -21,7 +21,20 @@ from unittest import mock
 
 import ceexp
 from ceexp import _backend
-from ceexp.operators import arithmetic, rad_sequence, rad_sequence_buffer
+from ceexp.analyzers import analyze_modular_thermometer, detect_patterns
+from ceexp.operators import (
+    arithmetic,
+    concat_digits,
+    cross_pad,
+    diag_rad,
+    hex_combine,
+    iter_modular_residue,
+    pad_const,
+    pad_linear,
+    rad_sequence,
+    rad_sequence_buffer,
+    staircase_digits,
+)
 
 GUIDE = Path(__file__).resolve().parents[1] / "docs" / "readers_and_buffers.md"
 
@@ -241,6 +254,164 @@ class TestRadSequenceBuffer(unittest.TestCase):
         expected = _outcome(lambda: array("Q", rad_sequence(seq)).tolist())
         self.assertEqual(expected, ("ValueError", "rad(n) requires n >= 1"))
         self.assertEqual(_outcome(lambda: rad_sequence_buffer(seq).tolist()), expected)
+
+
+# Arrays and views, which the kernels take as lists of integers: around the lengths from which
+# they do, past the first windows, with elements that a kernel refuses, and those it never sees.
+SMALL = range(1, 101)
+VIEWS: dict[str, Callable[[], Any]] = {
+    **{f"array {code}": lambda code=code: array(code, SMALL) for code in "bBhHiIlLqQ"},
+    **{f"{n} elements": lambda n=n: array("Q", range(2, n + 2)) for n in (0, 1, 15, 16, 63, 64, 65, 700)},
+    "zero": lambda: array("Q", [*range(1, 70), 0, 7]),
+    "negative": lambda: array("q", [*range(1, 70), -3, 7]),
+    "largest u64": lambda: array("Q", [*range(1, 70), 32589158477190044730 >> 1, 2**64 - 1]),
+    "floats": lambda: array("d", SMALL),
+    "view": lambda: memoryview(array("Q", SMALL)),
+    "read-only view": lambda: memoryview(array("I", SMALL)).toreadonly(),
+    "view with a step": lambda: memoryview(array("Q", range(1, 301)))[::-3],
+    "view of bytes": lambda: memoryview(bytes(SMALL)),
+    "view of characters": lambda: memoryview(bytes(SMALL)).cast("c"),
+    "view of floats": lambda: memoryview(array("d", SMALL)),
+    "view of two dimensions": lambda: memoryview(bytes(SMALL)).cast("B", (10, 10)),
+    "view without dimensions": lambda: memoryview(bytes(8)).cast("Q", ()),
+    "released view": lambda: _released(memoryview(array("Q", SMALL))),
+    "primes_up_to_buffer": lambda: ceexp.primes_up_to_buffer(2_000),
+    "rad_sequence_buffer": lambda: rad_sequence_buffer(SMALL),
+}
+LAZY: dict[str, Callable[..., Any]] = {
+    "rad_sequence": rad_sequence,
+    "iter_modular_residue": lambda seq: iter_modular_residue(seq, base=10),
+    "diag_rad": lambda seq: diag_rad(seq, seq),
+    "diag_rad with a range": lambda seq: diag_rad(range(3, 200), seq),
+}
+EAGER: dict[str, Callable[..., Any]] = {
+    "rad_sequence_buffer": lambda seq: rad_sequence_buffer(seq).tolist(),
+    "detect_patterns": detect_patterns,
+    "analyze_modular_thermometer": lambda seq: analyze_modular_thermometer(seq, base=10),
+}
+BUILDERS: dict[str, Callable[..., Any]] = {
+    "concat_digits": concat_digits,
+    "pad_const": lambda seq, **limits: pad_const(seq, 3, base=7, **limits),
+    "pad_linear": lambda seq, **limits: pad_linear(seq, start_zeros=1, step=0, **limits),
+    "cross_pad": lambda seq, **limits: cross_pad(seq, seq, cap_zeros=4, **limits),
+    "hex_combine": lambda seq, **limits: hex_combine(seq, range(5_000), seq, cap_zeros=4, **limits),
+}
+CALLS: dict[str, Callable[[Any], Any]] = {
+    **{name: lambda seq, fn=fn: list(fn(seq)) for name, fn in LAZY.items()},
+    **EAGER,
+    **{f"staircase_digits, {n} terms": lambda seq, n=n: staircase_digits(seq, terms=n) for n in (0, 5, 900)},
+    **{
+        f"{name}, {limits}": lambda seq, fn=fn, limits=limits: fn(seq, **limits)
+        for name, fn in BUILDERS.items()
+        for limits in ({}, {"max_terms": 7}, {"max_digits": 25}, {"max_terms": 0}, {"max_digits": 0})
+    },
+}
+
+
+def _released(view: memoryview) -> memoryview:
+    view.release()
+    return view
+
+
+@unittest.skipUnless(_backend.HAS_RUST, "needs ceexp-core")
+class TestIntegersFromABuffer(unittest.TestCase):
+    def test_the_values_and_errors_of_the_python_code(self) -> None:
+        outcomes = set()
+        for name, seq in VIEWS.items():
+            for call, fn in CALLS.items():
+                with self.subTest(case=name, call=call):
+                    with mock.patch.object(_backend, "native", return_value=None):
+                        expected = _outcome(lambda: fn(seq()))
+                    self.assertEqual(_outcome(lambda: fn(seq())), expected)
+                    outcomes.add(expected[0])
+        self.assertLessEqual({"ok", "ValueError", "TypeError", "NotImplementedError"}, outcomes)
+
+    def test_long_arrays_give_the_values_of_a_range(self) -> None:
+        terms = range(1, 2 * arithmetic._BUFFER_WINDOW + 5)
+        for call, fn in CALLS.items():
+            with self.subTest(call=call):
+                self.assertEqual(fn(array("Q", terms)), fn(terms))
+
+    def test_an_array_that_changes_between_two_terms(self) -> None:
+        # A lazy operator sees each element of an array as it is when its term is asked for,
+        # as the loops of the Python operators do; of a list, as it was when its window was
+        # read (contract version 9, "One difference").
+        rng = random.Random(515)
+        for trial in range(300):
+            size = rng.choice((64, 65, 100, 200, 500))
+            terms = [rng.randrange(1, 10 ** rng.choice((1, 2, 3))) for _ in range(size)]
+            terms[rng.randrange(size)] *= rng.random() < 0.7
+            changes = {
+                rng.randrange(size + 5): (rng.choice("set append pop extend cut".split()), rng.randrange(1_000))
+                for _ in range(rng.randrange(12))
+            }
+            call, fn = rng.choice(list(LAZY.items()))
+            with mock.patch.object(_backend, "native", return_value=None):
+                expected = self._run(fn, array("Q", terms), changes)
+            with self.subTest(trial=trial, call=call, size=size, changes=changes):
+                self.assertEqual(self._run(fn, array("Q", terms), changes), expected)
+
+    def test_a_view_released_between_two_terms(self) -> None:
+        # Before any term, inside and between windows, before the last term and after it: a
+        # view released once its last term is out ends its operator, as in the Python loops.
+        for call, fn in LAZY.items():
+            for stop in (0, 1, 63, 64, 65, 99, 100, 101):
+                changes = {stop: ("release", 0)}
+                with mock.patch.object(_backend, "native", return_value=None):
+                    expected = self._run(fn, memoryview(array("Q", SMALL)), changes)
+                with self.subTest(call=call, stop=stop):
+                    self.assertEqual(self._run(fn, memoryview(array("Q", SMALL)), changes), expected)
+                    self.assertEqual(len(expected), min(stop, len(SMALL)) + 1)
+
+    @staticmethod
+    def _run(fn: Callable[..., Any], seq: Any, changes: dict[int, tuple[str, int]]) -> list[Any]:
+        iterator = fn(seq)
+        out: list[Any] = []
+        for i in range(1_000):
+            change, value = changes.get(i, ("", 0))
+            if change == "set" and seq:
+                seq[value % len(seq)] = value
+            elif change == "append":
+                seq.append(value)
+            elif change == "pop" and seq:
+                seq.pop()
+            elif change == "extend":
+                seq.extend(range(value % 90))
+            elif change == "cut":
+                del seq[value:]
+            elif change == "release":
+                seq.release()
+            out.append(_outcome(lambda: next(iterator)))
+            if out[-1][0] != "ok":
+                break
+        return out
+
+    def test_the_kernels_take_lists_of_what_they_may_read(self) -> None:
+        calls: list[tuple[Any, ...]] = []
+        call_native = _backend.call_native
+
+        def spy(name: str, *args: Any) -> Any:
+            calls.append(args)
+            return call_native(name, *args)
+
+        window = arithmetic._BUFFER_WINDOW
+        seq = array("Q", range(1, 2 * window + 5))
+        with mock.patch.object(_backend, "call_native", spy):
+            for buffer in (seq, memoryview(seq)):
+                calls.clear()
+                rad_sequence_buffer(buffer)
+                sizes = [(type(terms), len(terms), start) for terms, start, _ in calls]
+                self.assertEqual(sizes, [(list, n, 0) for n in (window, window, 4)])
+            for call, fn in CALLS.items():
+                with self.subTest(call=call):
+                    calls.clear()
+                    fn(seq[:1_000])
+                    self.assertTrue(calls and all(type(args[0]) in (list, range) for args in calls))
+            for call, build in BUILDERS.items():
+                with self.subTest(call=call):
+                    calls.clear()
+                    build(seq, max_terms=20, max_digits=10)
+                    self.assertEqual([len(calls), type(calls[0][0]), len(calls[0][0])], [1, list, 11])
 
 
 if __name__ == "__main__":
