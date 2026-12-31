@@ -41,6 +41,8 @@ If $\lfloor (v-u)/2^{w-p} \rfloor = \lfloor (v+u)/2^{w-p} \rfloor$, that integer
 
 The leading coefficients of the differences are $1/6$, $1/3$, $-1/6$, $1/3$, $-1/3$ and $1/24$. The next terms change them by a factor between $1 - \frac34|x|$ and $1 + \frac{15}{16}|x|$, the extremes being those of $\ln(1+x)$ at $|x| = 1/4$, where the ratios are 0.2812 and 0.4117. The polynomial and both bounds are dyadic, so the integers around $2^p f$ come from exact arithmetic. The rule is used for $|x|^3 \le 2^{-p}$ (and $x^4 \le 2^{-p}$ for the cosine); farther from 0 the kernels need few more bits than usual.
 
+**Short numbers at a huge scale.** An argument $n\,2^{-e}$ may have few bits and an $e$ of any size. The time follows the length of $n$ and of the answer, not $e$: nothing as long as $2^e$ is built, since an argument is compared with 1, and an interval with a turn or with the distance between two poles, by their lengths. Where $|x| < 2^{-p}$, which decides the first terms alone, no kernel runs first.
+
 ## 3. The second end of a narrow interval
 
 The argument is often the result of another operation, a few units wide. Then $f(b)$ needs no evaluation of its own. Let $y = b - a > 0$:
@@ -126,7 +128,7 @@ Let $R = |(d, n)|$ and $E$ the sum of the errors of the sine and the cosine. Bot
 
 Write $x = n 2^k$ with $n$ odd, and $y = m/2^f$ with $m$ odd, or $f = 0$. If $x^y$ is rational, then $x^m = r^{2^f}$ for a rational $r$, so $2^f$ divides $m v_p(x)$ for every prime $p$, hence $v_p(x)$: $2^f$ divides $k$, and $n$ is a perfect power of exponent $2^f$. Successive integer square roots decide it. The value is then $(n^{1/2^f})^m\, 2^{(k/2^f) m}$: dyadic if $m \ge 0$ or $n = 1$, and computed exactly while it has at most $p + 128$ bits; a longer one is not a multiple of the unit of a large end. In every other case $2^p x^y$ is not an integer, and more bits decide it.
 
-When $|y \ln x| < 2^{-p-1}$ the sign of $y(x - 1)$ gives the ends around 1.
+When $|y \ln x| < 2^{-p-1}$ the sign of $y(x - 1)$ gives the ends around 1. The test takes $|\ln x| \le 2|x - 1|$ for $x$ in $[1/2, 2)$. For any other $x = n\,2^{-e}$, with $n$ of $b$ bits, it takes $|\ln x| < |b - e| + 1$, because $2^{b-1} \le n < 2^b$. So an exponent next to 0 asks for no more bits, wherever $x$ is.
 
 ## 7. Constants and sizes in Python
 

@@ -341,9 +341,15 @@ def _tiny(name: str, n: int, e: int, p: int) -> Ends | None:
     return _near(base, min(k, 2 * k), max(k, 2 * k), 3 * e + 3, p)
 
 
-def _tiny_first(e: int, p: int, g: int) -> bool:
-    """A long argument is first tried with as many bits as a short one needs."""
-    return g > 16 or e <= 4 * p + 256
+def _tiny_first(size: int, e: int, p: int, g: int) -> bool:
+    """Whether the first terms come before the kernel: at once below ``2**-p``, where they need no arithmetic, and otherwise for
+    all but a long argument, which is first tried with as many bits as a short one needs."""
+    return size < -p or g > 16 or e <= 4 * p + 256
+
+
+def _past_one(n: int, e: int) -> int | None:
+    """``n - 2**e`` for ``n / 2**e`` in ``[1/2, 2)``, and None elsewhere: ``2**e`` has ``e`` bits, and ``n`` may be short."""
+    return n - (1 << e) if 0 <= n.bit_length() - e <= 1 else None
 
 
 def _narrow(gap: int, e: int, p: int) -> int:
@@ -351,18 +357,24 @@ def _narrow(gap: int, e: int, p: int) -> int:
     return gap if 2 * (gap.bit_length() - e) + 8 < -p else 0
 
 
-def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, root: int = 0, value: int = 0) -> Ends:
-    """The ends for an increasing ``f`` with ``f(root / 2**e) = value / 2**p``, transcendental at every other dyadic point."""
+def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, value: int = 0) -> Ends:
+    """The ends for an increasing ``f`` with the value ``value / 2**p`` at 0, or at 1 for ``ln``, transcendental at every other
+    dyadic point."""
+
+    def away(n: int) -> int | None:
+        """How far ``n / 2**e`` lies from that point, over ``2**e``, or None if that is 1/2 or more."""
+        return _past_one(n, e) if name == "ln" else n
 
     def at(n: int, gap: int) -> tuple[int, int | None]:
         """The end below ``f(n / 2**e)`` and the one above ``f((n + gap) / 2**e)``, None where it takes an evaluation of its own."""
-        size = (n - root).bit_length() - e
-        near = size < -1 and 3 * size <= -p
+        x = away(n)
+        size = 0 if x is None else x.bit_length() - e
+        near = x if size < -1 and 3 * size <= -p else None
         second = gap and _narrow(gap, n.bit_length() - 1 if name == "ln" else e, p)  # ln takes the relative gap
         g = 16
         while True:
-            if near and _tiny_first(e, p, g):
-                ends = _tiny(name, n - root, e, p)
+            if near is not None and _tiny_first(size, e, p, g):
+                ends = _tiny(name, near, e, p)
                 if ends is not None:
                     return ends[0], None if gap else ends[1]
             v, u, w, v2, u2 = kernel(n, second, e, p + g)
@@ -374,23 +386,23 @@ def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, roo
                 return ends
             g *= 4
 
-    low, high = at(lo, hi - lo) if lo != root else (value, None)
+    low, high = at(lo, hi - lo) if away(lo) != 0 else (value, None)
     if high is None:
-        high = at(hi, 0)[1] if hi != root else value
+        high = at(hi, 0)[1] if away(hi) != 0 else value
         assert high is not None
     return low, high
 
 
 def exp(lo: int, hi: int, e: int, p: int) -> Ends:
     if lo >> e >= -p - 2:
-        return _increasing("exp", _exp_point, lo, hi, e, p, 0, 1 << p)
+        return _increasing("exp", _exp_point, lo, hi, e, p, 1 << p)
     # below that, e**x < 2**-p
-    return 0, _increasing("exp", _exp_point, hi, hi, e, p, 0, 1 << p)[1] if hi >> e >= -p - 2 else 1
+    return 0, _increasing("exp", _exp_point, hi, hi, e, p, 1 << p)[1] if hi >> e >= -p - 2 else 1
 
 
 def ln(lo: int, hi: int, e: int, p: int) -> Ends:
     """For ``lo > 0``."""
-    return _increasing("ln", _ln_point, lo, hi, e, p, 1 << e)
+    return _increasing("ln", _ln_point, lo, hi, e, p)
 
 
 def atan(lo: int, hi: int, e: int, p: int) -> Ends:
@@ -411,7 +423,7 @@ def _wave(n: int, gap: int, e: int, p: int) -> tuple[int, Ends, Ends, tuple[Ends
     second = gap and _narrow(gap, e, p)
     g = 16
     while True:
-        if near and _tiny_first(e, p, g):
+        if near and _tiny_first(size, e, p, g):
             s, c = _tiny("sin", n, e, p), _tiny("cos", n, e, p)
             if s is not None and c is not None:
                 return 0, s, c, None if gap else (s, c)
@@ -437,7 +449,7 @@ def sin_cos(lo: int, hi: int, e: int, p: int) -> tuple[Ends, Ends]:
         (a2, b2), (c2, d2) = sin_cos(0, hi, e, p)
         return (min(-b, a2), max(-a, b2)), (min(c, c2), max(d, d2))
     one = 1 << p
-    if hi - lo >= 7 << e:  # more than a turn
+    if (hi - lo).bit_length() > e + 3:  # 8 or more, and a turn is less
         return (-one, one), (-one, one)
     q, (a, b), (c, d), last = _wave(lo, hi - lo, e, p)
     q2 = q
@@ -475,7 +487,7 @@ def tan(lo: int, hi: int, e: int, p: int) -> Ends:
         g = 16
         more = 0
         while True:
-            if near and _tiny_first(e, p, g):
+            if near and _tiny_first(size, e, p, g):
                 ends = _tiny("tan", n, e, p)
                 if ends is not None:
                     return 0, ends[0], None if gap else ends[1]
@@ -514,9 +526,10 @@ def _exact_power(n: int, e: int, y: int, f: int, p: int) -> Ends | None:
     r = min(f, (y & -y).bit_length() - 1)
     y >>= r
     f -= r  # the exponent is y / 2**f with y odd, or f = 0
-    if f > 64 or k & ((1 << f) - 1):  # x has fewer than 2**64 bits, so past 64 square roots only a power of two is left
-        if n != 1 or k & ((1 << f) - 1):
-            return None
+    if k and (k & -k).bit_length() <= f:  # 2**f does not divide k
+        return None
+    if f > 64 and n != 1:  # x has fewer than 2**64 bits, so past 64 square roots only a power of two is left
+        return None
     k = (k >> f) * y
     if n != 1:
         if y < 0:
@@ -542,7 +555,11 @@ def _exact_power(n: int, e: int, y: int, f: int, p: int) -> Ends | None:
 
 def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> Ends:
     """The ends for ``x**y`` with ``x`` in ``[lo, hi] / 2**e``, ``lo > 0``, and ``y`` in ``[y_lo, y_hi] / 2**f``."""
-    one = 1 << e
+
+    def side(x: int) -> int:
+        """A number with the sign of ``ln(x / 2**e)``."""
+        away = _past_one(x, e)
+        return x.bit_length() - e if away is None else away
 
     def at(x: int, y: int, x2: int, y2: int) -> tuple[int, int | None]:
         """The end below ``x**y``, and the one above ``x2**y2``, not less than it, or None where it takes an evaluation of its own."""
@@ -550,15 +567,18 @@ def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> End
         ends = _exact_power(x, e, y, f, p)
         if ends is not None:
             return ends[0], ends[1] if point else None
-        grows = (y > 0) == (x > one)
+        grows = (y > 0) == (side(x) > 0)
         size = y.bit_length() - f
-        if (x - one).bit_length() - e + size < -p - 1 and 2 * x > one:  # |y ln x| < 2**-(p + 1)
+        long = abs(x.bit_length() - e) + 1  # |ln x| < long
+        away = _past_one(x, e)
+        log = long.bit_length() if away is None else away.bit_length() - e + 1  # |ln x| < 2**log, as |ln x| <= 2 |x - 1| from 1/2 on
+        if log + size < -p:  # |y ln x| < 2**-(p + 1)
             return (1 << p) - (not grows), (1 << p) + grows if point else None
-        k = min(CAP, (abs(y) * (abs(x.bit_length() - e) + 1) >> f) + 1) if grows else 0  # x**y < 2**k, or it is past the cap
+        k = min(CAP, (abs(y) * long >> f) + 1) if grows else 0  # x**y < 2**k, or it is past the cap
         gap = x2 - x
         part = gap.bit_length() - x.bit_length() + 1 if gap else -p - f - 9  # |gap / x| < 2**part
         # y2 ln x2 - y ln x < 2**(wide + 2), by the steps in x and in y
-        wide = max(part + max(abs(y), abs(y2)).bit_length(), abs(y2 - y).bit_length() + (abs(x.bit_length() - e) + 1).bit_length()) - f
+        wide = max(part + max(abs(y), abs(y2)).bit_length(), abs(y2 - y).bit_length() + long.bit_length()) - f
         both = not point and part < 0 and 2 * wide + 12 < -p
         if not both:
             gap = 0
@@ -577,15 +597,16 @@ def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> End
             g *= 4
 
     # y ln x is monotone in x and in y, so its extremes are at corners
+    first, last = side(lo), side(hi)
     if y_lo >= 0:
-        low = [(lo, y_lo if lo >= one else y_hi)]
-        high = [(hi, y_hi if hi >= one else y_lo)]
+        low = [(lo, y_lo if first >= 0 else y_hi)]
+        high = [(hi, y_hi if last >= 0 else y_lo)]
     elif y_hi <= 0:
-        low = [(hi, y_lo if hi >= one else y_hi)]
-        high = [(lo, y_hi if lo >= one else y_lo)]
+        low = [(hi, y_lo if last >= 0 else y_hi)]
+        high = [(lo, y_hi if first >= 0 else y_lo)]
     else:
-        low = [(x, y) for x, y, there in ((hi, y_lo, hi > one), (lo, y_hi, lo < one)) if there] or [(lo, y_lo)]
-        high = [(x, y) for x, y, there in ((hi, y_hi, hi > one), (lo, y_lo, lo < one)) if there] or [(lo, y_lo)]
+        low = [(x, y) for x, y, there in ((hi, y_lo, last > 0), (lo, y_hi, first < 0)) if there] or [(lo, y_lo)]
+        high = [(x, y) for x, y, there in ((hi, y_hi, last > 0), (lo, y_lo, first < 0)) if there] or [(lo, y_lo)]
     if len(low) == len(high) == 1:
         a, b = at(*low[0], *high[0])
         if b is None:

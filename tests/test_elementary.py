@@ -231,6 +231,43 @@ class TestOptimalEnclosures(unittest.TestCase):
         self.assertEqual(_power(((4 << 700) + 1,) * 2 + (700,), (1, 1, 1), 64), (2 << 64, (2 << 64) + 1))
         self.assertEqual(_power(((4 << 700) - 1,) * 2 + (700,), (1, 1, 1), 64), ((2 << 64) - 1, 2 << 64))
 
+    def test_short_numbers_at_huge_scales(self) -> None:
+        """They take the time of their own bits: a power of two as long as these scales would not fit in memory."""
+        for e in (10**6, 1 << 40, (1 << 63) - 1, 1 << 70):
+            for p in (0, 1, 64, 1000):
+                one = 1 << p
+                w = p + e.bit_length() + 40
+                ln2 = oracle.enclosure("ln2", (), w)
+                for n in (1, 3, (1 << 200) + 1):
+                    for name in UNARY:
+                        if name == "ln":  # ln n - e ln 2
+                            ln = oracle.enclosure("ln", (Fraction(n),), w)
+                            low = ln[0] - e * ln2[1] >> w - p
+                            self.assertEqual(low, ln[1] - e * ln2[0] >> w - p)
+                            self.assertEqual(_enclosure(name, (n, n, e), p), (low, low + 1), (n, e, p))
+                            continue
+                        base = one if name in ("exp", "cos") else 0
+                        below = name == "cos"
+                        self.assertEqual(_enclosure(name, (n, n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                        below = name != "cos" or below
+                        self.assertEqual(_enclosure(name, (-n - 1, -n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                    for name in ("exp", "sin", "tan", "atan"):
+                        base = one if name == "exp" else 0
+                        self.assertEqual(_enclosure(name, (-1, n, e), p), (base - 1, base + 1), (name, n, e, p))
+                    # x**y = 1 + y ln x + ..., for any x that is not next to 1
+                    for x, grows in (((3, 3, 10), False), ((3, 3, 2), False), ((5, 5, 2), True), ((3, 3, 0), True), ((n + 2, n + 2, e), False)):
+                        size = 0 if x[2] != e else 200
+                        y = (n, n, e + size)
+                        self.assertEqual(_power(x, y, p), (one - (not grows), one + grows), (x, y, p))
+                        self.assertEqual(_power(x, (-n, -n, e + size), p), (one - grows, one + (not grows)), (x, y, p))
+        for e in (1 << 40, 1 << 62):
+            f = e.bit_length() - 3
+            for p in (4, 64, 300):
+                self.assertEqual(_power((1, 1, e), (1, 1, f), p), (1 << p - 4,) * 2)
+                self.assertEqual(_power((3, 3, e), (1, 1, f), p), _optimal("pow", ((3, 3, 0), (1, 1, f)), p - 4))
+                self.assertEqual(_power((3, 5, e), (1, 1, 0), p), (0, 1))
+        self.assertEqual(_power((1, 1, 1), (3, 3, 1 << 40), 64), ((1 << 64) - 1, 1 << 64))
+
     def test_around_the_multiples_of_a_quarter_turn(self) -> None:
         for e in (10, 64, 300):
             pi = oracle.enclosure("pi", (), e + 40)[0]

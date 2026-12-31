@@ -23,6 +23,8 @@ use crate::ball::{Ball, Mag};
 use crate::bigint::Int;
 use crate::bin_interval::{BinInterval, shl, shr_ceil, shr_floor};
 use fixed::Turn;
+use std::borrow::Cow;
+use std::cmp::Ordering;
 
 type Res<T> = Result<T, KernelError>;
 type Ends = (Int, Int);
@@ -249,10 +251,28 @@ fn tiny(f: Function, n: &Int, e: i128, p: i128) -> Res<Option<Ends>> {
     near(base, low, high, 3 * e + 3, p)
 }
 
-/// Whether [`tiny`] is worth a try for a point below `2^size` away from the dyadic one: a long
-/// argument is first tried with as many bits as a short one needs.
+/// Whether [`tiny`] is worth a try for a point below `2^size` away from the dyadic one: at once
+/// below `2^-p`, where it needs no arithmetic. A long argument is first tried with as many bits
+/// as a short one needs.
 fn close(size: i128, e: i128, p: i128, guard: i128) -> bool {
-    size < -1 && 3 * size <= -p && (guard > GUARD || e <= 4 * p + 256)
+    size < -1 && 3 * size <= -p && (size < -p || guard > GUARD || e <= 4 * p + 256)
+}
+
+/// How `n / 2^e > 0` compares with 1.
+fn side(n: &Int, e: i128) -> Ordering {
+    match (bits(n) - 1).cmp(&e) {
+        Ordering::Equal if n.trailing_zeros().map(i128::from) != Some(e) => Ordering::Greater,
+        by_length => by_length,
+    }
+}
+
+/// `n - 2^e` for `n / 2^e` in `[1/2, 2)`, and `None` elsewhere: `2^e` has `e` bits, and `n > 0`
+/// may be short.
+fn past_one(n: &Int, e: i128) -> Res<Option<Int>> {
+    Ok(match bits(n) - e {
+        0 | 1 => Some(n - power_of_two(e)?),
+        _ => None,
+    })
 }
 
 /// The gap if `2^-e` times it is so short that its square is far below `2^-p`.
@@ -264,23 +284,22 @@ fn narrow(gap: &Int, e: i128, p: i128) -> Option<&Int> {
 
 /// The end below `f(n / 2^e)` and the one above `f((n + gap) / 2^e)`, or `None` where that one
 /// takes an evaluation of its own.
-fn increasing_at(
-    f: Function,
-    (n, gap): (&Int, &Int),
-    root: &Int,
-    e: i128,
-    p: i128,
-) -> Res<(Int, Option<Int>)> {
-    let away = n - root;
-    let size = bits(&away) - e;
+fn increasing_at(f: Function, (n, gap): (&Int, &Int), e: i128, p: i128) -> Res<(Int, Option<Int>)> {
+    // How far the point lies from the dyadic one, or `None` for `ln` where that is 1/2 or more.
+    let away = match f {
+        Function::Ln => past_one(n, e)?.map(Cow::Owned),
+        _ => Some(Cow::Borrowed(n)),
+    };
+    let away = away.as_deref();
+    let size = away.map_or(0, |away| bits(away) - e);
     // `ln` takes the relative gap.
     let unit = if f == Function::Ln { bits(n) - 1 } else { e };
     let second = narrow(gap, unit, p);
     let point = gap.is_zero();
     let mut guard = GUARD;
     loop {
-        if close(size, e, p, guard) {
-            if let Some((low, high)) = tiny(f, &away, e, p)? {
+        if let Some(away) = away.filter(|_| close(size, e, p, guard)) {
+            if let Some((low, high)) = tiny(f, away, e, p)? {
                 return Ok((low, point.then_some(high)));
             }
         }
@@ -304,30 +323,26 @@ fn increasing_at(
     }
 }
 
-/// The ends for a function that increases and takes the value `value / 2^p` at `root / 2^e`, the
-/// only dyadic point where it takes a dyadic one.
+/// The ends for a function that increases. The only dyadic point where it takes a dyadic value is
+/// 1 for `ln` and 0 for the others.
 fn increasing(f: Function, lo: &Int, hi: &Int, e: i128, p: i128) -> Res<Ends> {
-    let root = if f == Function::Ln {
-        power_of_two(e)?
-    } else {
-        Int::ZERO
+    let dyadic = |n: &Int| match f {
+        Function::Ln => side(n, e).is_eq(),
+        _ => n.is_zero(),
     };
-    let value = || {
-        if f == Function::Exp {
-            power_of_two(p)
-        } else {
-            Ok(Int::ZERO)
-        }
+    let value = || match f {
+        Function::Exp => power_of_two(p),
+        _ => Ok(Int::ZERO),
     };
-    let (low, high) = if *lo == root {
+    let (low, high) = if dyadic(lo) {
         (value()?, None)
     } else {
-        increasing_at(f, (lo, &(hi - lo)), &root, e, p)?
+        increasing_at(f, (lo, &(hi - lo)), e, p)?
     };
     let high = match high {
         Some(high) => high,
-        None if *hi == root => value()?,
-        None => increasing_at(f, (hi, &Int::ZERO), &root, e, p)?
+        None if dyadic(hi) => value()?,
+        None => increasing_at(f, (hi, &Int::ZERO), e, p)?
             .1
             .ok_or(KernelError::TooLarge)?,
     };
@@ -342,10 +357,10 @@ fn into_interval((lo, hi): Ends, p: i128) -> Res<BinInterval> {
 pub(crate) fn exp(x: &BinInterval, p: i128) -> Res<BinInterval> {
     let e = x.own_bits();
     // Below `-p - 2`, `e^x < 2^-p`.
-    let least = shl(&Int::from(-1), e)?.checked_mul(&Int::from(p as u64 + 2))?;
-    let ends = if *x.lo() >= least {
+    let least = int(-p - 2)?;
+    let ends = if shr_floor(x.lo(), e)? >= least {
         increasing(Function::Exp, x.lo(), x.hi(), e, p)?
-    } else if *x.hi() >= least {
+    } else if shr_floor(x.hi(), e)? >= least {
         let high = increasing(Function::Exp, x.hi(), x.hi(), e, p)?.1;
         (Int::ZERO, high)
     } else {
@@ -467,8 +482,8 @@ fn wave(n: &Int, gap: &Int, e: i128, p: i128) -> Res<(Wave, Option<(Ends, Ends)>
 fn waves(lo: &Int, hi: &Int, e: i128, p: i128) -> Res<(Ends, Ends)> {
     let one = power_of_two(p)?;
     let gap = hi - lo;
-    if gap >= shl(&Int::from(7u64), e)? {
-        // More than a turn.
+    if bits(&gap) > e + 3 {
+        // 8 or more, and a turn is less.
         let all = (-&one, one);
         return Ok((all.clone(), all));
     }
@@ -597,7 +612,8 @@ pub(crate) fn tan(x: &BinInterval, p: i128) -> Res<BinInterval> {
     let e = x.own_bits();
     let ends = odd(x.lo(), x.hi(), |lo, hi| {
         let gap = hi - lo;
-        if gap >= shl(&Int::from(4u64), e)? {
+        if bits(&gap) > e + 2 {
+            // 4 or more, and the poles are pi apart.
             return Err(POLE);
         }
         let (quarter, low, high) = tan_at(lo, &gap, e, p)?;
@@ -695,10 +711,15 @@ fn power_at(
     if let Some((low, high)) = exact_power(x, e, y, f, p)? {
         return Ok((low, point.then_some(high)));
     }
-    let one = power_of_two(e)?;
-    let grows = y.is_positive() == (*x > one);
+    let grows = y.is_positive() == side(x, e).is_gt();
     let size = bits(y) - f;
-    if bits(&(x - &one)) - e + size < -p - 1 && shl(x, 1)? > one {
+    // |ln x| < long, and |ln x| < 2^log, as |ln x| <= 2 |x - 1| from 1/2 on.
+    let long = (bits(x) - e).abs() + 1;
+    let log = match past_one(x, e)? {
+        Some(past) => bits(&past) - e + 1,
+        None => bits(&int(long)?),
+    };
+    if log + size < -p {
         // |y ln x| < 2^-(p + 1)
         let one = power_of_two(p)?;
         let below = &one - &Int::ONE;
@@ -710,7 +731,6 @@ fn power_at(
         });
     }
     // x^y < 2^k, or it is past the cap.
-    let long = (bits(x) - e).abs() + 1;
     let k = if grows {
         let above = shift(&y.abs().checked_mul(&int(long)?)?, -f)?;
         above.to_i64().map_or(CAP, |v| CAP.min(i128::from(v) + 1))
@@ -779,27 +799,27 @@ fn power_at(
 /// `x^y` for `x > 0` and `p >= 0`.
 pub(crate) fn power(x: &BinInterval, y: &BinInterval, p: i128) -> Res<BinInterval> {
     let scales = (x.own_bits(), y.own_bits());
-    let one = power_of_two(scales.0)?;
     let (lo, hi, y_lo, y_hi) = (x.lo(), x.hi(), y.lo(), y.hi());
+    let (first, last) = (side(lo, scales.0), side(hi, scales.0));
     // y ln x is monotone in x and in y, so its extremes are at corners.
     let (low, high): (Vec<Corner<'_>>, Vec<Corner<'_>>) = if !y_lo.is_negative() {
         (
-            vec![(lo, if *lo >= one { y_lo } else { y_hi })],
-            vec![(hi, if *hi >= one { y_hi } else { y_lo })],
+            vec![(lo, if first.is_ge() { y_lo } else { y_hi })],
+            vec![(hi, if last.is_ge() { y_hi } else { y_lo })],
         )
     } else if !y_hi.is_positive() {
         (
-            vec![(hi, if *hi >= one { y_lo } else { y_hi })],
-            vec![(lo, if *lo >= one { y_hi } else { y_lo })],
+            vec![(hi, if last.is_ge() { y_lo } else { y_hi })],
+            vec![(lo, if first.is_ge() { y_hi } else { y_lo })],
         )
     } else {
         // A side of 1 that the interval does not reach adds no corner.
         let pick = |above, below| {
             let mut out = Vec::new();
-            if *hi > one {
+            if last.is_gt() {
                 out.push(above);
             }
-            if *lo < one {
+            if first.is_lt() {
                 out.push(below);
             }
             if out.is_empty() {
@@ -932,6 +952,52 @@ mod tests {
         let v = &(power_of_two(200).unwrap() + power_of_two(65).unwrap()) + &Int::ONE;
         assert!(!mixed(&v, 1, 65) && mixed(&v, 0, 65) && mixed(&v, 1, 66) && mixed(&v, 64, 66));
         assert!(!mixed(&(power_of_two(130).unwrap() - Int::ONE), 3, 130));
+    }
+
+    /// They take the time of their own bits: `2^e` would not fit in memory.
+    #[test]
+    fn short_numbers_at_huge_scales() {
+        for e in [1 << 20, 1 << 40, i64::MAX as u64] {
+            for p in [0u64, 1, 64, 1000] {
+                let (bits, one) = (i128::from(p), power_of_two(p.into()).unwrap());
+                let around = |base: &Int, x: BinInterval, below: i64, above: i64| {
+                    let ends = (base - Int::from(below), base + Int::from(above));
+                    assert_eq!((x.lo(), x.hi()), (&ends.0, &ends.1), "2^-{e} at {p}");
+                };
+                for (lo, hi) in [(1, 1), (3, 5), (-2, -1), (-1, 3)] {
+                    let x = iv(lo, hi, e);
+                    let (below, above) = (i64::from(lo < 0), i64::from(hi > 0));
+                    around(&one, exp(&x, bits).unwrap(), below, above);
+                    let (sin, cos) = sin_cos(&x, bits).unwrap();
+                    around(&one, cos, 1, 0);
+                    for value in [sin, tan(&x, bits).unwrap(), atan(&x, bits).unwrap()] {
+                        around(&Int::ZERO, value, below, above);
+                    }
+                    // A power of 3 / 4, and of numbers far from 1 with a smaller exponent still.
+                    around(&one, power(&iv(3, 3, 2), &x, bits).unwrap(), above, below);
+                    around(&one, power(&iv(3, 3, 0), &x, bits).unwrap(), below, above);
+                    around(
+                        &one,
+                        power(&iv(3, 3, 1 << 20), &x, bits).unwrap(),
+                        above,
+                        below,
+                    );
+                }
+                for n in [1, 3] {
+                    let value = ln(&iv(n, n, e), bits).unwrap();
+                    assert!(
+                        optimal(&value, &oracle::ln(n, e, p + 128)),
+                        "ln {n}/2^{e} at {p}"
+                    );
+                }
+            }
+        }
+        // The root of degree 2^38 of 2^-(2^40).
+        let root = power(&iv(1, 1, 1 << 40), &iv(1, 1, 38), 64).unwrap();
+        assert_eq!(
+            (root.lo(), root.hi()),
+            (&Int::from(1u64 << 60), &Int::from(1u64 << 60))
+        );
     }
 
     #[test]

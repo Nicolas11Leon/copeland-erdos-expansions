@@ -1335,7 +1335,7 @@ A public function forwards a call on the terms of version 4, `tan_interval` incl
 
 - **Domain.** The logarithm of an interval that reaches 0, a power whose base does, and the tangent of an interval that holds an odd multiple of π/2. The Python code then raises its own exception and message.
 - **Size.** A number above `MAX_BITS`, as in version 4.
-- **Wide and huge arguments,** which version 4 refused, have an answer: the values at both ends, and 1 or −1 where the sine or the cosine reach it inside.
+- **Wide and huge arguments,** which version 4 refused, have an answer: the values at both ends, and 1 or −1 where the sine or the cosine reach it inside. A short number at a scale of up to `2^63 − 1` bits has one too, in microseconds.
 
 ### Memory
 
@@ -1345,7 +1345,7 @@ A call for `64 n` bits takes at its peak less than `32 + √n` numbers of `n + 4
 
 - `tests/test_elementary_mpfr.py` compares the kernels, and Python, with MPFR from 1,000 to 215,000 bits, where gmpy2 is installed.
 - `tests/test_native_transcendentals.py` compares the kernels with Python bit for bit on points, narrow and wide intervals, tiny and huge arguments, arguments whose first limb has few bits, the poles of the tangent and random intervals. With `CEEXP_FUZZ_EXAMPLES=8000` it takes 1,183,930 random cases of up to 40,000 bits, and none differs.
-- `tests/test_elementary.py` compares the public functions, which call the kernels where `ceexp-core` is installed, with an exact oracle: also on exact powers, next to the values that a series starts from and past the cap of large ends.
+- `tests/test_elementary.py` compares the public functions, which call the kernels where `ceexp-core` is installed, with an exact oracle: also on exact powers, next to the values that a series starts from, on short numbers at huge scales and past the cap of large ends.
 - `rust/ceexp_core/src/elementary/fixed.rs` and `elementary.rs` check each bound, and the values against an oracle that shares no code with the kernels; the properties of `tests/properties.rs` check the identities between functions, and the balls.
 - `tests/test_native_dispatch.py` checks which calls are forwarded, and the exceptions of the ones that are refused.
 
@@ -1600,12 +1600,14 @@ two of the gcd changed afterwards, when its steps came to run on one limb (#517)
 from 120 to 192, and `GCD_DC` from 400 to 640 on x86_64, measured on the i5-10300H, on EPYC
 9V45 and 9V74 and on Neoverse N2 (`benchmarks/results/release_4.2.1_vs_4.2.0.md`).
 
-The five of the elementary functions (#555) keep on the i5-10300H the values with which they
-were written (`benchmarks/results/calibration_elementary_x86_64.md`), each within 1 % of its
-best candidate. The curves are flat near them: from 6 to 10 halvings of the exponential, or
-from 16 to 28 limbs in the table of `atan`, the time moves by less than 2 %. With `--new` the
-script measures only the thresholds without a result for the kind of processor at hand in
-`benchmarks/results/calibration_*.json`: the CI job `calibrate (aarch64)` runs it.
+The five of the elementary functions (#555) keep the values with which they were written, on
+the i5-10300H and on a Neoverse N2
+(`benchmarks/results/calibration_elementary_x86_64.md` and `_aarch64.md`), each within 1 % of
+its best candidate. The curves are flat near them: from 6 to 10 halvings of the exponential,
+or from 16 to 28 limbs in the table of `atan`, the time moves by about 2 % at most on both.
+With `--new` the script measures only the thresholds without a result for the kind of
+processor at hand in `benchmarks/results/calibration_*.json`: the CI job `calibrate (aarch64)`
+runs it.
 
 ## Acceptance of a Port
 
