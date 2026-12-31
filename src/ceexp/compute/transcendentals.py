@@ -3,12 +3,14 @@
 Every function returns the optimal enclosure: the narrowest ``BinInterval`` at scale ``bits``
 that holds the function on the whole interval. ``ceexp.compute._elementary`` computes it, and
 ``exp_interval`` lives in ``ceexp.compute.constants``. An end past ``2**128`` keeps ``bits + 128``
-significant bits.
+significant bits. When the optional Rust kernels of ``ceexp-core`` are active, they compute the
+same enclosures (see ``ceexp.compute.constants``).
 """
 
 from __future__ import annotations
 
 from ceexp.compute import _elementary
+from ceexp.compute.constants import _native_ends, _native_interval
 from ceexp.compute.interval_ops import BinInterval
 
 __all__ = [
@@ -29,6 +31,9 @@ def _check(bits: int) -> None:
 
 def ln_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``ln(x)`` at scale ``bits``, for ``x > 0``."""
+    native = _native_interval("ln_interval", bits, x)
+    if native is not None:
+        return native
     _check(bits)
     if x.lo <= 0:
         raise ValueError("ln(x) requires strictly positive interval (lo > 0)")
@@ -37,12 +42,18 @@ def ln_interval(x: BinInterval, bits: int) -> BinInterval:
 
 def atan_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``atan(x)`` at scale ``bits``."""
+    native = _native_interval("atan_interval", bits, x)
+    if native is not None:
+        return native
     _check(bits)
     return BinInterval(*_elementary.atan(x.lo, x.hi, x.bits, bits), bits)
 
 
 def sin_cos_interval(x: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]:
     """Return the optimal enclosures of ``sin(x)`` and ``cos(x)`` at scale ``bits``, from one evaluation."""
+    native = _native_ends("sin_cos_interval", bits, x)
+    if native is not None:
+        return BinInterval(*native[0]), BinInterval(*native[1])
     _check(bits)
     sin, cos = _elementary.sin_cos(x.lo, x.hi, x.bits, bits)
     return BinInterval(*sin, bits), BinInterval(*cos, bits)
@@ -60,12 +71,18 @@ def cos_interval(x: BinInterval, bits: int) -> BinInterval:
 
 def tan_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``tan(x)`` at scale ``bits``. ``ZeroDivisionError`` if ``x`` holds a pole."""
+    native = _native_interval("tan_interval", bits, x)
+    if native is not None:
+        return native
     _check(bits)
     return BinInterval(*_elementary.tan(x.lo, x.hi, x.bits, bits), bits)
 
 
 def pow_real_interval(x: BinInterval, y: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``x**y`` at scale ``bits``, for ``x > 0``."""
+    native = _native_interval("pow_real_interval", bits, x, y)
+    if native is not None:
+        return native
     if x.lo <= 0:
         raise ValueError("real power x**y requires x > 0")
     _check(bits)

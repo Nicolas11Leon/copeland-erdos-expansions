@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 14
+# Native Kernels Contract (`ceexp-core`), Version 15
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -181,7 +181,7 @@ Version 4 adds Rust twins of the constants of `ceexp.compute.constants` and of t
 | `sin_cos_interval(x, bits)` | `transcendentals.sin_cos_interval` | pair of dyadic intervals `(sin, cos)` |
 | `pow_real_interval(x, y, bits)` | `transcendentals.pow_real_interval` | dyadic interval |
 
-**Since 4.3.0** the elementary functions return the optimal enclosure ([ADR-0017](../adrs/0017-recintos-optimos-de-las-funciones-elementales.md)), which these kernels do not: they return the wider one of 4.2.1. `ceexp` computes the functions in Python (`ceexp.compute._elementary`) and forwards only the constants, until contract version 15 returns the same bits (#555). What follows on `exp`, `ln`, `atan`, `sin_cos` and `pow_real` describes 4.2.1 and the kernels of `ceexp-core` up to 4.2.
+**Since [version 15](#contract-version-15)** the elementary functions return the optimal enclosure, with other algorithms. What follows on `exp`, `ln`, `atan`, `sin_cos` and `pow_real` describes versions 4 to 14.
 
 ### Dispatch
 
@@ -277,7 +277,7 @@ Up to 4.2.0 the kernels also refused the reductions that cannot progress, on whi
 
 ### What Stays in Python
 
-`zeta_bin_interval`, which bridges `ceexp.zeta` (ported in #259), the wrappers `sin_interval`, `cos_interval` and `tan_interval`, and the transcendental nodes of `NLPReal` (`exp`, `ln`, `log`, `sin`, `cos`, `tan`, `atan`, real powers and the constants `pi`, `e`, `ln2`), whose intervals now come from the kernels.
+`zeta_bin_interval`, which bridges `ceexp.zeta` (ported in #259), the wrappers `sin_interval`, `cos_interval` and `tan_interval` (native since version 15), and the transcendental nodes of `NLPReal` (`exp`, `ln`, `log`, `sin`, `cos`, `tan`, `atan`, real powers and the constants `pi`, `e`, `ln2`), whose intervals now come from the kernels.
 
 ## Contract Version 5
 
@@ -1299,6 +1299,76 @@ The kernel runs with the GIL released. It keeps one ball per value until the las
 
 A ball takes one root or product where an interval takes two, and an elementary function of a ball sums its series on one point by rectangular splitting (#442); the decimal output and the constants π, e and ln 2 cost both paths the same. The Python heap of `digits` is about half on balls.
 
+## Contract Version 15
+
+Version 15 (4.3, #555) makes the elementary functions of version 4 return the optimal enclosure ([ADR-0017](../adrs/0017-recintos-optimos-de-las-funciones-elementales.md)), bit for bit as `ceexp.compute._elementary` does since 4.3.0 (#553, #554), and adds a kernel for the tangent.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `exp_interval(x, bits)` | `constants.exp_interval` | the narrowest dyadic interval at scale `2^bits` that holds the function on all of `x` |
+| `ln_interval(x, bits)`, `atan_interval(x, bits)`, `tan_interval(x, bits)` | those of `transcendentals` | the same |
+| `sin_cos_interval(x, bits)` | `transcendentals.sin_cos_interval` | a pair of them, `(sin, cos)` |
+| `pow_real_interval(x, y, bits)` | `transcendentals.pow_real_interval` | the same, for `x^y` on the box |
+
+An end of absolute value `2^128` or more keeps `bits + 128` significant bits. The functions of π, e and ln 2 do not change. `ball_program_interval` takes the elementary functions of its balls from the new kernels, so its interval may differ from that of version 14 in the last bits, and holds the same real.
+
+### Kernels
+
+The enclosure depends on the function and its argument alone, so the kernels no longer follow the Python code step by step. `rust/ceexp_core/src/elementary.rs` evaluates each function at one point, in fixed point on the limbs of `ceexp-bigint` and with a proved bound of the error, takes the second end of a narrow interval from the derivative, and asks for more bits until the bound decides both ends. [`docs/elementary_functions.md`](../elementary_functions.md#8-the-native-kernels) describes the algorithms and proves the bounds.
+
+It is the only implementation of these functions in the library. It serves the intervals and the balls of version 14, and replaces the interval arithmetic of `transcendentals.rs` and the evaluation of points of `point.rs`.
+
+### Dispatch
+
+A public function forwards a call on the terms of version 4, `tan_interval` included; `sin_interval` and `cos_interval` stay Python wrappers over `sin_cos_interval`. There is no size threshold: from 0 to 65,536 bits no function is slower with `ceexp-core`, and the closest case, `atan` at 96 bits, is a tie. Pure-Python time / time with `ceexp-core`, at a point, on an i5-10300H (`benchmarks/bench_elementary.py --backend`):
+
+| Function | 16 bits | 64 | 256 | 1,024 | 4,096 | 16,384 | 65,536 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `exp_interval` | 2.2× | 1.5× | 2.1× | 6.1× | 16.3× | 25.8× | 37.8× |
+| `ln_interval` | 1.8× | 1.2× | 1.6× | 6.1× | 15.5× | 20.3× | 30.4× |
+| `sin_cos_interval` | 2.4× | 1.6× | 1.9× | 5.1× | 15.8× | 25.7× | 39.5× |
+| `tan_interval` | 2.5× | 1.8× | 2.3× | 5.8× | 16.0× | 25.1× | 39.2× |
+| `atan_interval` | 1.6× | 1.3× | 1.5× | 6.0× | 14.9× | 20.3× | 28.9× |
+| `pow_real_interval` | 3.3× | 2.1× | 2.6× | 7.5× | 16.5× | 22.9× | 34.1× |
+
+### Refusals
+
+- **Domain.** The logarithm of an interval that reaches 0, a power whose base does, and the tangent of an interval that holds an odd multiple of π/2. The Python code then raises its own exception and message.
+- **Size.** A number above `MAX_BITS`, as in version 4.
+- **Wide and huge arguments,** which version 4 refused, have an answer: the values at both ends, and 1 or −1 where the sine or the cosine reach it inside. A short number at a scale of up to `2^63 − 1` bits has one too, in microseconds.
+
+### Memory
+
+A call for `64 n` bits takes at its peak less than `32 + √n` numbers of `n + 4` limbs, which `rust/ceexp_core/tests/elementary_memory.rs` checks from 64 to 65,536 bits: 14 to 18 kB at 4,096 bits, 74 to 90 at 16,384 and 352 to 418 at 65,536. Beside 4.2.1, `exp` takes about a quarter (60 kB there at 4,096 bits), and so does `ln` but for arguments next to 1, where 4.2.1 had a short series and this one takes up to 1.6 times as much; the sine and the cosine take between 0.7 and 1.4 times as much, and the arctangent between 1.2 and 2.3 times (38 to 57 kB there at 16,384 bits), because it keeps the powers of a block of its series. ln 2 and π/4 stay between calls, 1.3 MB each at most.
+
+### Tests
+
+- `tests/test_elementary_mpfr.py` compares the kernels, and Python, with MPFR from 1,000 to 215,000 bits, where gmpy2 is installed.
+- `tests/test_native_transcendentals.py` compares the kernels with Python bit for bit on points, narrow and wide intervals, tiny and huge arguments, arguments whose first limb has few bits, the poles of the tangent and random intervals. With `CEEXP_FUZZ_EXAMPLES=8000` it takes 1,183,930 random cases of up to 40,000 bits, and none differs.
+- `tests/test_elementary.py` compares the public functions, which call the kernels where `ceexp-core` is installed, with an exact oracle: also on exact powers, next to the values that a series starts from, on short numbers at huge scales and past the cap of large ends.
+- `rust/ceexp_core/src/elementary/fixed.rs` and `elementary.rs` check each bound, and the values against an oracle that shares no code with the kernels; the properties of `tests/properties.rs` check the identities between functions, and the balls.
+- `tests/test_native_dispatch.py` checks which calls are forwarded, and the exceptions of the ones that are refused.
+
+### Speed
+
+The kernels without Python around them, on the i5-10300H, and in brackets how many times longer MPFR 4.2.2 (through gmpy2) and `mpmath` 1.4.1 (on numbers of gmpy2) take at the same precision (`benchmarks/bench_elementary.py --peers`):
+
+| Bits | `exp` | `ln` | `sin_cos` | `tan` | `atan` | `pow_real` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0.64 µs (1.6 / 5.1) | 0.70 µs (1.7 / 3.8) | 0.73 µs (1.8 / 5.2) | 0.81 µs (1.8 / 6.2) | 1.13 µs (2.2 / 2.7) | 1.34 µs (2.0 / 4.7) |
+| 128 | 0.93 µs (1.9 / 4.6) | 0.99 µs (2.7 / 3.5) | 1.07 µs (1.8 / 4.4) | 1.22 µs (2.0 / 5.0) | 1.71 µs (2.8 / 2.2) | 1.96 µs (2.6 / 4.2) |
+| 256 | 1.28 µs (2.2 / 4.7) | 1.52 µs (3.0 / 3.1) | 1.60 µs (1.9 / 4.4) | 1.69 µs (2.1 / 5.1) | 2.33 µs (4.6 / 2.3) | 2.87 µs (2.7 / 3.7) |
+| 512 | 2.07 µs (2.6 / 4.4) | 2.75 µs (2.7 / 2.8) | 2.51 µs (2.4 / 4.0) | 2.71 µs (2.3 / 4.3) | 3.70 µs (5.6 / 2.4) | 4.94 µs (2.8 / 3.4) |
+| 1,024 | 4.80 µs (2.7 / 3.4) | 6.42 µs (2.1 / 2.6) | 5.35 µs (2.5 / 3.3) | 5.68 µs (2.5 / 3.4) | 8.05 µs (4.5 / 2.5) | 11 µs (2.5 / 3.0) |
+| 2,048 | 15 µs (2.7 / 3.1) | 18 µs (1.6 / 2.8) | 15 µs (2.3 / 3.4) | 16 µs (2.4 / 3.4) | 22 µs (3.7 / 3.0) | 34 µs (2.1 / 3.0) |
+| 4,096 | 50 µs (2.8 / 2.9) | 59 µs (1.4 / 2.3) | 50 µs (2.5 / 3.1) | 54 µs (2.4 / 3.1) | 70 µs (3.3 / 4.6) | 114 µs (2.0 / 2.7) |
+| 16,384 | 669 µs (2.2 / 2.7) | 765 µs (1.0 / 1.6) | 671 µs (3.0 / 2.7) | 703 µs (2.9 / 2.7) | 841 µs (2.6 / 3.4) | 1.4 ms (1.5 / 2.1) |
+| 65,536 | 8.2 ms (1.6 / 2.7) | 9.4 ms (0.9 / 1.2) | 8.3 ms (2.4 / 2.7) | 8.7 ms (2.3 / 2.6) | 10.0 ms (2.0 / 3.2) | 17.7 ms (1.2 / 1.9) |
+
+Only `ln` at 65,536 bits is behind one of them; #558 brings the methods for such sizes. Four times the bits take 9 to 10 times as long from 1,024 to 4,096 bits, and 12 to 13 times from there on.
+
+Against 4.2.1 with its own `ceexp-core`, a public call is 1.3 to 4.0 times faster at 16 bits, 2.0 to 4.9 at 64, 14 to 20 at 1,024, 31 to 56 at 4,096 and 52 to 203 at 16,384 (`--against`). At 64 bits about 4 of its 5 µs go to the crossing between Python and Rust (#557): without it, the kernels are 6 to 22 times faster than those of 4.2.1 at 64 bits, and 13 to 83 times from 128 to 4,096.
+
 ## Property Tests, Differential Fuzzing and Cross-Validation
 
 Issue #263 adds no kernel and leaves the contract at version 10. It checks the kernels of versions 1 to 10 in three layers, which the CI job `rigor` runs on Linux with Python 3.12 and Rust 1.100. [ADR-0009](../adrs/0009-rigor-nativo-propiedades-fuzzing-y-validacion-cruzada.md) records the decision.
@@ -1450,8 +1520,10 @@ The integer engine changes method at measured sizes: Karatsuba's method for prod
 squares, Toom-Cook in three parts, number-theoretic transforms, the transforms that the
 products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
 division by halves, the half-gcd and the gcd that uses it. A batch of `rad_batch` takes the
-sieve from a length and up to a spread of its values. Each of these thresholds can be
-overridden when its crate (`ceexp-bigint` for the engine, `ceexp_core` for the sieve) is
+sieve from a length and up to a spread of its values. The elementary functions halve their
+argument more times the longer it is, and the exponential, `ln` and `atan` change method at a
+length of their own ([algorithms](../elementary_functions.md#8-the-native-kernels)). Each of these thresholds can be
+overridden when its crate (`ceexp-bigint` for the engine, `ceexp_core` for the rest) is
 compiled, by a variable `CEEXP_TUNE_<NAME>` (`rust/ceexp_bigint/src/tune.rs`), within
 bounds that its tests cover; a value outside them stops the build. No build of the
 distributed packages sets one. The thresholds change the time, never a result: the unit
@@ -1476,6 +1548,11 @@ they draw comes out right.
 | `CEEXP_TUNE_NTT_MAT2` | 512 | 8 to 65,536 limbs, in the entries and in a vector | shared transforms of a 2x2 matrix and its vectors (continued fractions) |
 | `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
 | `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 32 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread (past 8, for values at least `2^16` times the mean gap) |
+| `CEEXP_TUNE_EXP_HALVINGS` | 8 | 4 to 32 | not a size: the exponential of `n` limbs halves its argument until it is below `2^-(this + √n)` |
+| `CEEXP_TUNE_COS_HALVINGS` | 6 | 2 to 32 | the same for the sine and the cosine |
+| `CEEXP_TUNE_EXP_SINH` | 24 | 2 to 1,024 limbs | the exponential through `sinh` |
+| `CEEXP_TUNE_LN_TABLE` | 12 | 4 to 64 limbs | the guess of `ln` comes from its table up to that size, and from `ln` itself past it |
+| `CEEXP_TUNE_ATAN_TABLE` | 20 | 4 to 64 limbs | the same for `atan` |
 
 `CEEXP_TUNE_NTT_MAT2` sets where the continued fractions (`certify_rec_cf`) apply each
 matrix of their half-gcd by transforms that its products share (#349): the entries are
@@ -1522,6 +1599,15 @@ on aarch64: no value changes (`benchmarks/results/evidence_v4.2.1_x86_64_aarch64
 two of the gcd changed afterwards, when its steps came to run on one limb (#517): `HGCD` goes
 from 120 to 192, and `GCD_DC` from 400 to 640 on x86_64, measured on the i5-10300H, on EPYC
 9V45 and 9V74 and on Neoverse N2 (`benchmarks/results/release_4.2.1_vs_4.2.0.md`).
+
+The five of the elementary functions (#555) keep the values with which they were written, on
+the i5-10300H and on a Neoverse N2
+(`benchmarks/results/calibration_elementary_x86_64.md` and `_aarch64.md`), each within 1 % of
+its best candidate. The curves are flat near them: from 6 to 10 halvings of the exponential,
+or from 16 to 28 limbs in the table of `atan`, the time moves by about 2 % at most on both.
+With `--new` the script measures only the thresholds without a result for the kind of
+processor at hand in `benchmarks/results/calibration_*.json`: the CI job `calibrate (aarch64)`
+runs it.
 
 ## Acceptance of a Port
 

@@ -1,6 +1,6 @@
 # The elementary functions: algorithms and error bounds
 
-`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, as `ceexp.compute._elementary` computes them ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Everything is an integer: no step uses a floating-point number, not even a first guess.
+`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, as `ceexp.compute._elementary` computes them in Python (sections 4, 5 and 7) and `ceexp-core` in Rust (section 8) ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Sections 1 to 3 and 6 are common to both. Everything is an integer: no step uses a floating-point number, not even a first guess.
 
 ## 1. What they return
 
@@ -41,6 +41,8 @@ If $\lfloor (v-u)/2^{w-p} \rfloor = \lfloor (v+u)/2^{w-p} \rfloor$, that integer
 
 The leading coefficients of the differences are $1/6$, $1/3$, $-1/6$, $1/3$, $-1/3$ and $1/24$. The next terms change them by a factor between $1 - \frac34|x|$ and $1 + \frac{15}{16}|x|$, the extremes being those of $\ln(1+x)$ at $|x| = 1/4$, where the ratios are 0.2812 and 0.4117. The polynomial and both bounds are dyadic, so the integers around $2^p f$ come from exact arithmetic. The rule is used for $|x|^3 \le 2^{-p}$ (and $x^4 \le 2^{-p}$ for the cosine); farther from 0 the kernels need few more bits than usual.
 
+**Short numbers at a huge scale.** An argument $n\,2^{-e}$ may have few bits and an $e$ of any size. The time follows the length of $n$ and of the answer, not $e$: nothing as long as $2^e$ is built, since an argument is compared with 1, and an interval with a turn or with the distance between two poles, by their lengths. Where $|x| < 2^{-p}$, which decides the first terms alone, no kernel runs first.
+
 ## 3. The second end of a narrow interval
 
 The argument is often the result of another operation, a few units wide. Then $f(b)$ needs no evaluation of its own. Let $y = b - a > 0$:
@@ -54,7 +56,7 @@ The argument is often the result of another operation, a few units wide. Then $f
 
 The bounds of the error enter $u$, so a wrong guess of how narrow is narrow costs a second evaluation and never a wrong end. With an argument 32 bits finer than the result, an interval costs between 1 % and a third more than a point from 16 bits on.
 
-## 4. Series and reductions
+## 4. Series and reductions in Python
 
 All in fixed point: an integer $a$ stands for $a/2^w$, and an error of 1 is a unit of $2^{-w}$. A value is "short by less than $c$" when the true one minus it lies in $[0, c)$, and "off by less than $c$" when the distance is below $c$. $\lfloor\lfloor a/m \rfloor/n\rfloor = \lfloor a/(mn) \rfloor$, so a shift followed by a division loses less than 1, not 2.
 
@@ -113,7 +115,7 @@ $$\theta = t + \arctan\frac{n\cos t - d \sin t}{d\cos t + n \sin t}.$$
 
 Let $R = |(d, n)|$ and $E$ the sum of the errors of the sine and the cosine. Both combinations are off by at most $RE$, and the lower one is $R\,2^w$ to within a part in $2^{h-3}$, so the quotient moves by less than $2E$.
 
-## 5. The kernels at a point
+## 5. The Python kernels at a point
 
 - **`exp`**: $x = k\ln 2 + r$ with $k = \lfloor x/\ln 2 \rfloor$. With `kb` bits such that $|k| \le 2^{kb}$, both numbers are taken with $kb + 1$ bits more, so $r$ is off by less than 2 at scale $q$, which adds less than $2 \cdot 2.02$ to the result. The $g$ guard bits hold $2^s m$: the bound after them is $(m+4)2^{s-g} + 2$.
 - **`ln`**: $x = 2^k y$ with $1 \le y < 2$. The truncation of $y$ adds 1 and $k\ln 2$ less than 2.
@@ -126,9 +128,9 @@ Let $R = |(d, n)|$ and $E$ the sum of the errors of the sine and the cosine. Bot
 
 Write $x = n 2^k$ with $n$ odd, and $y = m/2^f$ with $m$ odd, or $f = 0$. If $x^y$ is rational, then $x^m = r^{2^f}$ for a rational $r$, so $2^f$ divides $m v_p(x)$ for every prime $p$, hence $v_p(x)$: $2^f$ divides $k$, and $n$ is a perfect power of exponent $2^f$. Successive integer square roots decide it. The value is then $(n^{1/2^f})^m\, 2^{(k/2^f) m}$: dyadic if $m \ge 0$ or $n = 1$, and computed exactly while it has at most $p + 128$ bits; a longer one is not a multiple of the unit of a large end. In every other case $2^p x^y$ is not an integer, and more bits decide it.
 
-When $|y \ln x| < 2^{-p-1}$ the sign of $y(x - 1)$ gives the ends around 1.
+When $|y \ln x| < 2^{-p-1}$ the sign of $y(x - 1)$ gives the ends around 1. The test takes $|\ln x| \le 2|x - 1|$ for $x$ in $[1/2, 2)$. For any other $x = n\,2^{-e}$, with $n$ of $b$ bits, it takes $|\ln x| < |b - e| + 1$, because $2^{b-1} \le n < 2^b$. So an exponent next to 0 asks for no more bits, wherever $x$ is.
 
-## 7. Constants and sizes
+## 7. Constants and sizes in Python
 
 `ln 2`, $\pi$ and the entries of the tables stay between calls, with a quarter more bits than the finest request so far. All of them are the floor of the exact number, so no result depends on earlier calls. `ln 2` and $\pi$ are kept up to $2^{22}$ bits each, half a megabyte; the 128 entries, never past 864 bits, take less than 50 kB.
 
@@ -137,6 +139,81 @@ The number of halvings before the series of `exp`, `sin` and `cos` grows as $\sq
 - `DIRECT`, from which `ln` and `atan` correct a guess instead of using the table. On an i5-10300H the table wins up to 1,000 bits, but an entry costs more to fill in than it saves in ten calls: 0.17 ms at 640 bits, 0.4 at 900;
 - `MPZ_BITS`, from which the kernels work with `mpz` numbers where gmpy2 is in use.
 
-## 8. How it is checked
+## 8. The native kernels
+
+`ceexp-core` returns the same ends since contract version 15. `rust/ceexp_core/src/elementary.rs` follows sections 1 to 3 and 6, with the same guard bits, and `elementary/fixed.rs` evaluates $f$ at a point by the methods of this section. An optimal enclosure does not depend on the algorithm, so each language has its own: most of the time goes to the interpreter in Python, and to the products of limbs in Rust.
+
+A **fraction** of $n$ limbs is the number that they make over $B^n$, with $B = 2^{64}$: a number in $[0, 1)$, whose unit is $B^{-n}$. "Short by" and "off by" count units, as in section 4. A product of two fractions keeps the upper half of the exact one, short by less than 1. The value of a kernel is off by less than $2^{\ell}$ units: the bits from $\ell$ up to the unit of the end decide it unless they are all 0 or all 1.
+
+### 8.1 The series
+
+`taylor` sums $1 + \sum_{k \ge 1} \pm y^k/D_k$, where $D_k = d(1) \cdots d(k)$, for a fraction $z$:
+
+| Sum | $z$ below | $y$ | $d(k)$ | Error in units |
+| --- | --- | --- | --- | --- |
+| $e^z$ | $1/32$ | $z$ | $k$ | short by less than 3 |
+| $\sinh(z)/z$ | $1/8$ | $z^2$ | $2k(2k+1)$ | short by less than 2 |
+| $\sin(z)/z$ | $1/8$ | $z^2$, alternating signs | $2k(2k+1)$ | off by less than 2 |
+| $\cos z$ | $1/8$ | $z^2$, alternating signs | $2k(2k-1)$ | off by less than 2.5 |
+
+The terms go in blocks of $m$, from the last one to the first, and the powers $y, \dots, y^m$ are computed once (rectangular splitting; F. Johansson, [arXiv:1410.7176](https://arxiv.org/abs/1410.7176)). An accumulator holds $c\,(1 + s)$: $s$ is the sum of the terms already taken, over the power of $y$ that starts their block and over the divisors still to come, and the integer $c$ gathers divisors while their product is below $2^{62}$. A term adds $c$ times a power, one pass over the limbs. Only the first of a block takes a product of two fractions, and only a full $c$ a division, by one limb. The products between blocks leave out the limbs that $y^k$ makes too small to count, half of them on average, so the best $m$ for $N$ terms is near $\sqrt{N/2}$.
+
+*Number of terms.* The sum stops where a bound of the next term reaches half a unit. The bound takes $\log_2 z$ from the 7 leading bits of $z$, rounded up by less than $1/8$, and $\log_2 d(k)$ rounded down, on the line between two powers of 2. The first limb of $z$ may hold fewer than 7 of those bits, and the next one has the others.
+
+*Bound.* What the accumulator loses when the term $k$ enters counts over $D_k$ in the sum.
+
+- The powers are short by less than 1.04: the errors of two factors below $1/32$ add less than 0.04 to the 1 of their product. The limbs left out stand for less than 1 unit of the sum, so a term loses less than $1.04/D_k$.
+- At the start of a block, the power and the product lose less than $(1.04\,(1 + s) + 1/c)/D_k < 1.6/D_k$: $s < 0.011$, and $c \ge 2$ but for the first step of all, where the accumulator is exactly 1.
+- A division by $c$ loses less than $1/D_k$. None comes before $k = 4$ for $e^z$, 3 for the cosine and 2 for the others, because no factorial lies where an earlier one needs it: at $k = 3$, for instance, $2^{63} \le j! < 6 \cdot 2^{62}$.
+- The last division loses less than 1. The first term left out is at most half a unit, and all of them less than 0.51.
+
+The first power of $e^z$ is $z$ itself, so its losses start at $k = 2$. The totals are below $1.6\,(e - 2) + 0.06 + 1.51 < 2.73$, $1.6\,(\sinh 1 - 1) + 0.01 + 1.51 < 1.81$ and $1.6\,(\cosh 1 - 1) + 0.01 + 1.51 < 2.39$.
+
+### 8.2 The reduction
+
+`reduce`: $|x| = q c + r$ for $c = \ln 2$ or $c = \pi/4$, both kept rounded down. For $|x| < 2^{62}$, $x$ and $c$ take one limb more than $r$. The error of $c$ adds $q/B < 0.37$, the bits left out of $x$ take less than 0.01, and the last limb of $r$ less than 1: $r$ is off by less than 1.1, and $c - r$ by less than 1.4. The quotient of the two limbs at the top of $x$ by the first one of $c$, plus 1, is $q$ or at most 2 less, and subtractions correct it. From $2^{62}$ on, both numbers take as many limbs more as $q$ has, and 2, and one division gives $q$ and $r$.
+
+### 8.3 Exponential
+
+$x = k \ln 2 + z$ with $0 \le z < \ln 2$. Let $s$ be the halvings that bring $z$ below $2^{-h}$, with $h = 8 + \lfloor\sqrt n\rfloor$. From 24 limbs on, $S = \sinh(z/2^s)$ takes half the terms of the exponential, and gives it as $e^{z/2^s} - 1 = S + (\sqrt{1 + S^2} - 1)$.
+
+Either way $f = e^{z/2^s} - 1$ is short by less than 4.04: 3 from the series and 1.04 from the bits that the halvings drop, or 3.14 in all through $\sinh$. A squaring, $(1 + f)^2 - 1 = 2f + f^2$, turns $E$ into less than $2gE + 1$, where $g$ is the exact value of $1 + f$. All the $g$ together multiply to less than $e^z < 2$, so the result is short by less than $2^s (2 \cdot 4.04 + 2) < 10.1 \cdot 2^s$. The error of $z$ adds less than 2.75. The kernel returns $2^{\ell} = 16 \cdot 2^h$.
+
+### 8.4 Sine and cosine
+
+$x$ lies $z \le \pi/4$ past a multiple of $\pi/2$, or short of one. If $z$ is below 4 units, its errors do not tell on which side, and the kernel says so.
+
+`rotation` halves $z$ until it is below $2^{-h}$, with $h = 6 + \lfloor\sqrt n\rfloor$, and works with $u = 1 - \cos$, so that no bit is lost to a cancellation. The series gives $u$ off by less than 2.63, with the bits that the halvings drop. A doubling, $1 - \cos 2\xi = 2\,(2u - u^2)$, turns $E$ into at most $4E + 2$, since its derivative is $4 - 4u$ and $u$ is far more than $E$ units: after $s$ of them, less than $4^s (2.63 + \frac23) < 3.3 \cdot 4^s$. The sine is the root of $2u - u^2$, which is exact in $2n$ limbs, so it is off by at most $E/\sin z + 1$. With $\sin z > 0.9\,z$ and $z \ge 2^{s-h-1}$, that is less than $7.34 \cdot 4^h + 1$. The direction of $(\cos z, \sin z)$ obeys the same bound.
+
+With 2 units more for the error of $z$, all of it stays below $8 \cdot 4^h$, half of the $2^{\ell} = 16 \cdot 4^h$ that the kernel returns. A $z$ that needs no halving takes $\sin z = z\,(\sin(z)/z)$ and $\cos z = \sqrt{1 - \sin^2 z}$, both off by less than 1.4.
+
+### 8.5 Logarithm and arctangent
+
+Both correct a guess $t$, not above the value, with one evaluation of 8.3 or 8.4 at full length:
+
+$$-\ln y = t - \ln(1 - d)\ \text{ with }\ d = 1 - y\,e^t, \qquad \arctan\frac yx = t + \arctan\frac{y\cos t - x\sin t}{x\cos t + y\sin t},$$
+
+for $1/2 \le y < 1$ on the left, and $y \le x$, $1/2 \le x < 1$ on the right. The identities hold for every $t$, so a poor guess only costs more terms of the last series.
+
+- **The guess of a table.** Up to 12 limbs for `ln` and 20 for `atan`, $\ln\frac{128}{64 + i}$ and $\arctan\frac i{64}$ come from two tables of 65 limbs, which the compiler computes, and the rest from their series: seven terms for $\ln(1 + \eta)$ with $\eta < 1/64$, three for the arctangent of a slope below $1/127$. What the series leave out is below $2^{-51}$, and the roundings take a few units of $2^{-64}$. The guess is lowered by $2^{-50}$, and so lies below the value by less than $2^{-49}$.
+- **The guess of the function itself,** at $m = \lfloor n/4 \rfloor + 1$ limbs. Leaving the other limbs out moves the logarithm by less than 2 of its units, and the angle by less than 3. The guess is lowered by the bound of its error, $2^{\ell}$ at $m$ limbs.
+- **`ln`:** $d$ is above its value by less than $10.1 \cdot 2^h + 1$, and the series of $-\ln(1 - d)$ is off by less than $2n + 4$ more: less than $16 \cdot 2^h - 4$ in all. The bits left out of $y$ and the product $k \ln 2$ take less than 2 each.
+- **`atan`:** the vector $(\cos t, \sin t)$ points less than $8 \cdot 4^h$ units away from $t$, and the two combinations are exact. Their quotient is off by less than 2, and the series of the arctangent by less than $2n + 4$: less than $16 \cdot 4^h - 8$ in all. The bits left out of the coordinates take less than 3, and $\pi/2$, for a slope above 1, less than 2.
+
+`add_powers` adds the terms of both series after the first one, $x v^k/(1 + jk)$ with $x, v < 2^{-48}$ and $j = 1$ or 2. Each power keeps only the limbs that count, short by less than 3.01, and its quotient loses 1 more. There are fewer than $4n/3$, so all of them lose less than $2n + 4$, with the terms left out.
+
+### 8.6 Lengths, thresholds and constants
+
+A call that needs $b$ good bits takes the least $n \ge 2$ with $64n \ge b + \ell$. Five thresholds are measured on each kind of processor by `benchmarks/calibrate_thresholds.py`: the two numbers of halvings, the length from which the exponential goes through $\sinh$, and the two up to which the tables serve ([contract](native/contract.md#thresholds-of-the-engine-and-their-calibration-309)). The bounds above hold for every value that the build accepts.
+
+$\ln 2$ and $\pi/4$ stay between calls at $20 \cdot 2^k$ limbs, up to 81,920 (5.2 million bits): at most 1.3 MB each, with every length in use. Longer ones are computed in every call. For a result of $64n$ bits, a call takes less memory at its peak than $32 + \sqrt n$ numbers of $n + 4$ limbs.
+
+The balls of `NLPReal.digits` take these kernels at their midpoints, with 4 bits more than their own, and the bound of the error as their radius.
+
+## 9. How it is checked
 
 `tests/test_elementary.py` checks every bound of sections 4 and 5 at 8 to 60 bits, where the roundings are large beside the values, against an oracle that shares no reduction with this code (`tests/elementary_oracle.py`). It also requires that the largest error seen be at least a twenty-fifth of its bound. The enclosures are compared with the oracle's, and with each other across scales, methods and number types.
+
+The tests of `rust/ceexp_core/src/elementary/fixed.rs` check every bound of section 8 at 2 to 60 limbs, on both sides of every threshold, against the same step with 256 bits more, whose own error does not count, and with the same requirement on the largest error seen. The bound that gives the number of terms has a test of its own, in exact arithmetic. The values and the enclosures are compared with an oracle in Rust that shares no code with the kernels (`series_oracle.rs`), and `tests/elementary_memory.rs` bounds the memory. `tests/test_native_transcendentals.py` compares both languages bit for bit: with `CEEXP_FUZZ_EXAMPLES=8000`, on 1,183,930 random cases of up to 40,000 bits, none of which differs.
+
+MPFR rounds correctly, so it gives the ends at any precision. `tests/test_elementary_mpfr.py` compares both languages with it up to 215,000 bits, where gmpy2 is installed. A longer run of that comparison, up to 1,048,576 bits, took 487,266 random points for the kernels and 496,159 for Python, and found no difference.

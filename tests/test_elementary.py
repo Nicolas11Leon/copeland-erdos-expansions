@@ -89,27 +89,6 @@ def _power(x: Dyadic, y: Dyadic, p: int) -> Ends:
     return out.lo, out.hi
 
 
-def _boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
-    for _ in range(count):
-        e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
-        kind = rng.randrange(8)
-        if kind < 4:
-            lo = rng.getrandbits(max(1, e + rng.choice((-40, -20, -9, -3, -1, 0, 1, 2, 5, 9))))
-        elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
-            lo = 1 << rng.randrange(e + 4)
-        elif kind == 5:  # next to 1
-            lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
-        else:  # few significant bits
-            lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
-        width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))
-        if name == "ln" or name == "pow":
-            lo = max(1, lo)
-        elif rng.random() < 0.45:
-            lo = rng.choice((-lo, -lo, -width, -width // 2, 0))
-        if name != "exp" or max(abs(lo), abs(lo + width)) >> e < 400:
-            yield lo, lo + width, e
-
-
 class TestKernels(unittest.TestCase):
     """The bounds of docs/elementary_functions.md, where roundings are large beside the values."""
 
@@ -198,19 +177,14 @@ class TestOptimalEnclosures(unittest.TestCase):
         for name in UNARY:
             rng = random.Random(f"elementary {name}")
             for p in SCALES:
-                for box in _boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
+                for box in oracle.boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
                     self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
 
     def test_real_powers_against_the_oracle(self) -> None:
         rng = random.Random("elementary pow")
         for p in SCALES:
-            for x in _boxes("pow", rng, p, EXAMPLES):
-                f = rng.choice((0, 1, 2, 5, p + 32))
-                y_lo = rng.getrandbits(max(1, f + rng.choice((-p, -9, 0, 1, 3)))) * rng.choice((1, -1))
-                y = (y_lo, y_lo + rng.choice((0, 0, 1, 3, 1 << f)), f)
-                size = max(abs(end.bit_length() - x[2]) for end in x[:2]) + 1
-                if max(map(abs, y[:2])) * size >> f < 400:
-                    self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
+            for x, y in oracle.powers(rng, p, EXAMPLES):
+                self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
 
     def test_exact_powers(self) -> None:
         rng = random.Random("exact powers")
@@ -257,6 +231,43 @@ class TestOptimalEnclosures(unittest.TestCase):
         self.assertEqual(_power(((4 << 700) + 1,) * 2 + (700,), (1, 1, 1), 64), (2 << 64, (2 << 64) + 1))
         self.assertEqual(_power(((4 << 700) - 1,) * 2 + (700,), (1, 1, 1), 64), ((2 << 64) - 1, 2 << 64))
 
+    def test_short_numbers_at_huge_scales(self) -> None:
+        """They take the time of their own bits: a power of two as long as these scales would not fit in memory."""
+        for e in (10**6, 1 << 40, (1 << 63) - 1, 1 << 70):
+            for p in (0, 1, 64, 1000):
+                one = 1 << p
+                w = p + e.bit_length() + 40
+                ln2 = oracle.enclosure("ln2", (), w)
+                for n in (1, 3, (1 << 200) + 1):
+                    for name in UNARY:
+                        if name == "ln":  # ln n - e ln 2
+                            ln = oracle.enclosure("ln", (Fraction(n),), w)
+                            low = ln[0] - e * ln2[1] >> w - p
+                            self.assertEqual(low, ln[1] - e * ln2[0] >> w - p)
+                            self.assertEqual(_enclosure(name, (n, n, e), p), (low, low + 1), (n, e, p))
+                            continue
+                        base = one if name in ("exp", "cos") else 0
+                        below = name == "cos"
+                        self.assertEqual(_enclosure(name, (n, n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                        below = name != "cos" or below
+                        self.assertEqual(_enclosure(name, (-n - 1, -n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                    for name in ("exp", "sin", "tan", "atan"):
+                        base = one if name == "exp" else 0
+                        self.assertEqual(_enclosure(name, (-1, n, e), p), (base - 1, base + 1), (name, n, e, p))
+                    # x**y = 1 + y ln x + ..., for any x that is not next to 1
+                    for x, grows in (((3, 3, 10), False), ((3, 3, 2), False), ((5, 5, 2), True), ((3, 3, 0), True), ((n + 2, n + 2, e), False)):
+                        size = 0 if x[2] != e else 200
+                        y = (n, n, e + size)
+                        self.assertEqual(_power(x, y, p), (one - (not grows), one + grows), (x, y, p))
+                        self.assertEqual(_power(x, (-n, -n, e + size), p), (one - grows, one + (not grows)), (x, y, p))
+        for e in (1 << 40, 1 << 62):
+            f = e.bit_length() - 3
+            for p in (4, 64, 300):
+                self.assertEqual(_power((1, 1, e), (1, 1, f), p), (1 << p - 4,) * 2)
+                self.assertEqual(_power((3, 3, e), (1, 1, f), p), _optimal("pow", ((3, 3, 0), (1, 1, f)), p - 4))
+                self.assertEqual(_power((3, 5, e), (1, 1, 0), p), (0, 1))
+        self.assertEqual(_power((1, 1, 1), (3, 3, 1 << 40), 64), ((1 << 64) - 1, 1 << 64))
+
     def test_around_the_multiples_of_a_quarter_turn(self) -> None:
         for e in (10, 64, 300):
             pi = oracle.enclosure("pi", (), e + 40)[0]
@@ -293,6 +304,20 @@ class TestOptimalEnclosures(unittest.TestCase):
             for x, y in ((3, 100), (3, 10**5), (10**9, 77)):
                 exact = x**y << p
                 self.assertEqual(_power((x, x, 0), (y, y, 0), p), _capped((exact, exact), p))
+
+    def test_large_ends_next_to_a_power_of_two(self) -> None:
+        """Tangents of ``2**200 (1 - 2**-k)``, with either sign: the end above has one bit more than the value."""
+        w = 900
+        half_pi = oracle.enclosure("pi", (), w)[0] >> 1
+        for k in (3, 100, 140, 150):
+            t = (1 << 200) - (1 << 200 - k)
+            for sign in (1, -1):
+                x = half_pi - sign * ((1 << w) // t - (1 << w) // (3 * t**3))
+                for p in (0, 8, 13, 23, 64):
+                    want = _optimal("tan", ((x, x, w),), p)
+                    self.assertEqual(_enclosure("tan", (x, x, w), p), want, (k, sign, p))
+                    if k >= p + CAP:
+                        self.assertIn(sign << 200 + p, want or ())
 
     def test_errors(self) -> None:
         one = BinInterval(1, 1, 0)
