@@ -953,12 +953,13 @@ mod tests {
         Int::from_limbs_le(x)
     }
 
-    /// `exact - value` in thousandths of a unit, rounded down, for a value of `MORE` limbs less.
-    fn thousandths(exact: &Int, value: &Int) -> i64 {
+    /// `exact - value` in thousandths of `2^loss` units, rounded down, for a value of `MORE`
+    /// limbs less.
+    fn thousandths(exact: &Int, value: &Int, loss: u64) -> i64 {
         let more = 64 * MORE as u64;
         let d = exact - value.checked_shl(more).unwrap();
-        let d = d.checked_mul(&Int::from(1000)).unwrap().shr_floor(more);
-        d.to_i64().unwrap()
+        let d = d.checked_mul(&Int::from(1000)).unwrap();
+        d.shr_floor(more + loss).to_i64().unwrap()
     }
 
     /// The errors seen, in thousandths of a unit, and the bounds that each one meets.
@@ -1070,7 +1071,7 @@ mod tests {
                 let (q2, r2) = reduce(&v, e, n + MORE, c).unwrap();
                 let turns = Int::from(q2.wrapping_sub(q) as i64);
                 let turns = turns.checked_mul(&int(&c.limbs(n + MORE).unwrap()));
-                errors.see(thousandths(&(int(&r2) + turns.unwrap()), &int(&r)));
+                errors.see(thousandths(&(int(&r2) + turns.unwrap()), &int(&r), 0));
             }
         }
     }
@@ -1117,7 +1118,7 @@ mod tests {
                     taylor(series, &z, &mut work).unwrap();
                     taylor(series, &longer(&z), &mut more).unwrap();
                     let exact = int(&more.buf[..=n + MORE]);
-                    errors.see(thousandths(&exact, &int(&work.buf[..=n])));
+                    errors.see(thousandths(&exact, &int(&work.buf[..=n]), 0));
                 }
             }
         }
@@ -1139,7 +1140,7 @@ mod tests {
                 add_powers(&mut sum, &x, &v, step, alternating, &mut work).unwrap();
                 let (x, v) = (longer(&x), longer(&v));
                 add_powers(&mut exact, &x, &v, step, alternating, &mut more).unwrap();
-                let error = thousandths(&int(&exact), &int(&sum));
+                let error = thousandths(&int(&exact), &int(&sum), 0);
                 assert!(-most < error && error < most, "{n}: {error}");
                 assert!(alternating || error >= 0);
             }
@@ -1161,7 +1162,7 @@ mod tests {
                 let mut exact = longer(&z);
                 exp_m1(&mut z, &mut work).unwrap();
                 exp_m1(&mut exact, &mut more).unwrap();
-                errors.see(thousandths(&int(&exact), &int(&z)) >> exp_halvings(n));
+                errors.see(thousandths(&int(&exact), &int(&z), exp_halvings(n)));
             }
         }
         // The greatest argument, whose exponential is next to 2.
@@ -1189,12 +1190,12 @@ mod tests {
                 let (sin, cos) = rotation(&mut z, &mut work).unwrap();
                 let (s, c) = rotation(&mut exact, &mut more).unwrap();
                 let loss = 2 * cos_halvings(n);
-                errors.see(thousandths(&s, &sin) >> loss);
-                errors.see(thousandths(&c, &cos) >> loss);
+                errors.see(thousandths(&s, &sin, loss));
+                errors.see(thousandths(&c, &cos, loss));
                 // `sin (z' - z)` for the angle `z'` of the values.
                 let cross = sin.checked_mul(&c).unwrap() - cos.checked_mul(&s).unwrap();
                 let cross = cross.shr_floor(64 * n as u64);
-                angles.see(thousandths(&cross, &Int::ZERO) >> loss);
+                angles.see(thousandths(&cross, &Int::ZERO, loss));
             }
         }
     }
@@ -1272,7 +1273,7 @@ mod tests {
                 let (mut t, mut exact) = (vec![0; n], vec![0; n + MORE]);
                 minus_ln(&mut t, &y, &mut work).unwrap();
                 minus_ln(&mut exact, &longer(&y), &mut more).unwrap();
-                logs.see(thousandths(&int(&exact), &int(&t)) >> exp_halvings(n));
+                logs.see(thousandths(&int(&exact), &int(&t), exp_halvings(n)));
                 let mut x = rng.fraction(n);
                 x[n - 1] |= 1 << 63;
                 shift_right(&mut y, rng.zeros(n));
@@ -1282,7 +1283,7 @@ mod tests {
                 let (mut t, mut exact) = (vec![0; n], vec![0; n + MORE]);
                 angle(&mut t, &y, &x, &mut work).unwrap();
                 angle(&mut exact, &longer(&y), &longer(&x), &mut more).unwrap();
-                angles.see(thousandths(&int(&exact), &int(&t)) >> (2 * cos_halvings(n)));
+                angles.see(thousandths(&int(&exact), &int(&t), 2 * cos_halvings(n)));
             }
         }
     }
