@@ -11,11 +11,14 @@ is bounded by a geometric one.
 - ``optimal(name, boxes, p)``: the optimal enclosure at scale ``p`` of ``f`` on dyadic intervals ``(lo, hi, bits)``, that is,
   the floor of its least value and the ceiling of its greatest one, times ``2**p``;
 - ``tree_enclosure``, ``optimal_tree`` and ``decimal``: enclosures and digits of an expression given as nested tuples, such
-  as ``("exp", ("div", ("pi",), ("q", Fraction(3))))``.
+  as ``("exp", ("div", ("pi",), ("q", Fraction(3))))``;
+- ``boxes`` and ``powers``: seeded arguments, of the kinds that are hard for the library.
 """
 
 from __future__ import annotations
 
+import random
+from collections.abc import Iterator
 from fractions import Fraction
 from math import isqrt
 from typing import Any
@@ -310,3 +313,37 @@ def decimal(tree: Tree, places: int, mode: str) -> str:
             return ("-" if v < 0 else "") + (f"{raw[:-places]}.{raw[-places:]}" if places else raw)
         w *= 2
     raise ArithmeticError("the value may lie on a boundary of the rounding")
+
+
+def boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
+    """Up to ``count`` arguments ``(lo, hi, bits)`` of the function ``name`` at scale ``p``: tiny, huge and wide ones, with few
+    significant bits, next to 1, and with sizes about a whole number of 64-bit limbs."""
+    for _ in range(count):
+        e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
+        kind = rng.randrange(8)
+        if kind < 4:
+            lo = rng.getrandbits(max(1, e + rng.choice((-130, -64, -61, -40, -20, -9, -3, -1, 0, 1, 2, 5, 9, 62, 66))))
+        elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
+            lo = 1 << rng.randrange(e + 4)
+        elif kind == 5:  # next to 1
+            lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
+        else:  # few significant bits
+            lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
+        width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))
+        if name == "ln" or name == "pow":
+            lo = max(1, lo)
+        elif rng.random() < 0.45:
+            lo = rng.choice((-lo, -lo, -width, -width // 2, 0))
+        if name != "exp" or max(abs(lo), abs(lo + width)) >> e < 400:
+            yield lo, lo + width, e
+
+
+def powers(rng: random.Random, p: int, count: int) -> Iterator[tuple[Dyadic, Dyadic]]:
+    """Up to ``count`` arguments of ``x**y`` at scale ``p``."""
+    for x in boxes("pow", rng, p, count):
+        f = rng.choice((0, 1, 2, 5, p + 32))
+        lo = rng.getrandbits(max(1, f + rng.choice((-p, -9, 0, 1, 3)))) * rng.choice((1, -1))
+        y = (lo, lo + rng.choice((0, 0, 1, 3, 1 << f)), f)
+        size = max(abs(end.bit_length() - x[2]) for end in x[:2]) + 1
+        if max(map(abs, y[:2])) * size >> f < 400:
+            yield x, y

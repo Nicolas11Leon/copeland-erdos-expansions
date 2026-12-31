@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 14)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 15)."""
 
 from collections.abc import Callable
 from typing import TypeAlias, TypedDict
@@ -80,6 +80,7 @@ def ln_interval(x: BinIntervalTuple, bits: int, /) -> BinIntervalTuple: ...
 def atan_interval(x: BinIntervalTuple, bits: int, /) -> BinIntervalTuple: ...
 def sin_cos_interval(x: BinIntervalTuple, bits: int, /) -> tuple[BinIntervalTuple, BinIntervalTuple]: ...
 def pow_real_interval(x: BinIntervalTuple, y: BinIntervalTuple, bits: int, /) -> BinIntervalTuple: ...
+def tan_interval(x: BinIntervalTuple, bits: int, /) -> BinIntervalTuple: ...  # contract version 15, which makes the ones above optimal
 
 # Contract version 5: certified expansions (ceexp.expansions, ceexp.oppenheim).
 def certify_rec(

@@ -89,27 +89,6 @@ def _power(x: Dyadic, y: Dyadic, p: int) -> Ends:
     return out.lo, out.hi
 
 
-def _boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
-    for _ in range(count):
-        e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
-        kind = rng.randrange(8)
-        if kind < 4:
-            lo = rng.getrandbits(max(1, e + rng.choice((-40, -20, -9, -3, -1, 0, 1, 2, 5, 9))))
-        elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
-            lo = 1 << rng.randrange(e + 4)
-        elif kind == 5:  # next to 1
-            lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
-        else:  # few significant bits
-            lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
-        width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))
-        if name == "ln" or name == "pow":
-            lo = max(1, lo)
-        elif rng.random() < 0.45:
-            lo = rng.choice((-lo, -lo, -width, -width // 2, 0))
-        if name != "exp" or max(abs(lo), abs(lo + width)) >> e < 400:
-            yield lo, lo + width, e
-
-
 class TestKernels(unittest.TestCase):
     """The bounds of docs/elementary_functions.md, where roundings are large beside the values."""
 
@@ -198,19 +177,14 @@ class TestOptimalEnclosures(unittest.TestCase):
         for name in UNARY:
             rng = random.Random(f"elementary {name}")
             for p in SCALES:
-                for box in _boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
+                for box in oracle.boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
                     self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
 
     def test_real_powers_against_the_oracle(self) -> None:
         rng = random.Random("elementary pow")
         for p in SCALES:
-            for x in _boxes("pow", rng, p, EXAMPLES):
-                f = rng.choice((0, 1, 2, 5, p + 32))
-                y_lo = rng.getrandbits(max(1, f + rng.choice((-p, -9, 0, 1, 3)))) * rng.choice((1, -1))
-                y = (y_lo, y_lo + rng.choice((0, 0, 1, 3, 1 << f)), f)
-                size = max(abs(end.bit_length() - x[2]) for end in x[:2]) + 1
-                if max(map(abs, y[:2])) * size >> f < 400:
-                    self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
+            for x, y in oracle.powers(rng, p, EXAMPLES):
+                self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
 
     def test_exact_powers(self) -> None:
         rng = random.Random("exact powers")
@@ -293,6 +267,20 @@ class TestOptimalEnclosures(unittest.TestCase):
             for x, y in ((3, 100), (3, 10**5), (10**9, 77)):
                 exact = x**y << p
                 self.assertEqual(_power((x, x, 0), (y, y, 0), p), _capped((exact, exact), p))
+
+    def test_large_ends_next_to_a_power_of_two(self) -> None:
+        """Tangents of ``2**200 (1 - 2**-k)``, with either sign: the end above has one bit more than the value."""
+        w = 900
+        half_pi = oracle.enclosure("pi", (), w)[0] >> 1
+        for k in (3, 100, 140, 150):
+            t = (1 << 200) - (1 << 200 - k)
+            for sign in (1, -1):
+                x = half_pi - sign * ((1 << w) // t - (1 << w) // (3 * t**3))
+                for p in (0, 8, 13, 23, 64):
+                    want = _optimal("tan", ((x, x, w),), p)
+                    self.assertEqual(_enclosure("tan", (x, x, w), p), want, (k, sign, p))
+                    if k >= p + CAP:
+                        self.assertIn(sign << 200 + p, want or ())
 
     def test_errors(self) -> None:
         one = BinInterval(1, 1, 0)

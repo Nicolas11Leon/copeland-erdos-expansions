@@ -12,8 +12,9 @@
 
 use crate::KernelError;
 use crate::bigint::Int;
-use crate::bin_interval::{BinInterval, iv_from_rational};
+use crate::bin_interval::BinInterval;
 use crate::constants;
+use crate::elementary;
 use crate::exact_interval::{ExactInterval, Rational};
 use crate::transcendentals;
 
@@ -1029,19 +1030,6 @@ impl Ball {
         ExactInterval::new(lo, hi)
     }
 
-    /// Exact point [`BinInterval`] for the midpoint `mid * 2^exp` at at least `min_bits` fractional bits.
-    fn midpoint_bin_interval(&self, min_bits: u64) -> Result<BinInterval, KernelError> {
-        let bits = if self.exp < 0 {
-            min_bits.max((-i128::from(self.exp)) as u64)
-        } else {
-            min_bits
-        };
-        let shift = u64::try_from(i128::from(self.exp) + i128::from(bits))
-            .map_err(|_| KernelError::TooLarge)?;
-        let scaled = self.mid.checked_shl(shift)?;
-        BinInterval::with_bits(scaled.clone(), scaled, i128::from(bits))
-    }
-
     /// Certified enclosure of `pi` to `prec` bits (Chudnovsky binary splitting).
     pub fn pi(prec: u64) -> Result<Self, KernelError> {
         let bits = i64::try_from(prec.max(2)).map_err(|_| KernelError::TooLarge)?;
@@ -1069,22 +1057,12 @@ impl Ball {
     /// radius in $O(1)$ via $|e^x - e^m| \le e^m (e^r - 1) \le 2 e^m r$.
     pub fn exp(&self, prec: u64) -> Result<Self, KernelError> {
         let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         // Check if rad <= 1/2 (i.e. rad == 0 or rad.exp <= -1, since val < 2^exp <= 1/2).
         if !self.rad.is_zero() && self.rad.exp > -1 {
-            let iv = self.to_bin_interval(p)?;
-            let out = constants::exp_interval(&iv, bits)?;
+            let out = constants::exp(&self.to_bin_interval(p)?, p.into())?;
             return Self::from_bin_interval(&out);
         }
-        // The midpoint as one point with its error (#442); its BinInterval twin when the
-        // argument is too large for the precision.
-        let mut res = match crate::point::exp_mid(&self.mid, self.exp, p)? {
-            Some(point) => point.into_ball()?,
-            None => {
-                let mid_iv = self.midpoint_bin_interval(p)?;
-                Self::from_bin_interval(&constants::exp_interval(&mid_iv, bits)?)?
-            }
-        };
+        let mut res = elementary::exp_at(&self.mid, self.exp, p)?;
         if !self.rad.is_zero() {
             // Upper bound on e^m: |res.mid * 2^res.exp| + res.rad.
             let em_hi = Mag::from_int_abs_ceil(&res.mid, res.exp)?.add_ceil(res.rad)?;
@@ -1108,21 +1086,19 @@ impl Ball {
     /// When the fast 30-bit lower-bound filter `|mid| - rad > 0` succeeds, evaluates `ln` once
     /// at the midpoint and propagates the radius in $O(1)$ via $|\ln(x) - \ln(m)| \le r / (m - r)$.
     /// When the 30-bit filter is inconclusive (e.g. near-zero positive balls `[2^-j, 2 + 2^-j]`
-    /// with `j >= 30`), verifies exact positivity `a = mid * 2^exp - rad > 0` and evaluates
-    /// monotonic endpoints `ln([a, b]) = [ln(a), ln(b)]` at adaptive working precision
-    /// `work_p = max(prec, lo_shift + 16)` before rounding outward to `prec` bits.
+    /// with `j >= 30`), verifies exact positivity `a = mid * 2^exp - rad > 0` and takes the
+    /// logarithm of both ends at the precision `work_p = max(prec, lo_shift + 16)`, in which `a`
+    /// stays positive, before rounding outward to `prec` bits.
     pub fn ln(&self, prec: u64) -> Result<Self, KernelError> {
         if !self.mid.is_positive() {
             return Err(KernelError::InvalidArgument("ln of non-positive ball"));
         }
         let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let lower = m_lo.sub_lower(self.rad);
         if lower.is_zero() {
-            // Fast 30-bit filter was inconclusive; check exact lower endpoint `a = mid * 2^exp - rad > 0`
-            // and exploit monotonicity ln([a, b]) = [ln(a), ln(b)] with adaptive working precision
-            // so `ln_interval`'s internal rescaling never loses positivity (eliminating j = p + 32).
+            // The 30-bit filter does not decide: the exact lower end does, and the interval keeps
+            // enough bits for that end to stay positive in it.
             let exact = self.to_exact_interval()?;
             if !exact.lo().numer().is_positive() {
                 return Err(KernelError::InvalidArgument(
@@ -1135,23 +1111,10 @@ impl Ball {
                 .bit_length()
                 .saturating_sub(exact.lo().numer().bit_length());
             let work_p = p.max(lo_shift.saturating_add(16));
-            let work_bits = i64::try_from(work_p).map_err(|_| KernelError::TooLarge)?;
-            let a_iv = iv_from_rational(exact.lo().numer(), exact.lo().denom(), work_bits)?;
-            let b_iv = iv_from_rational(exact.hi().numer(), exact.hi().denom(), work_bits)?;
-            let ln_a = transcendentals::ln_interval(&a_iv, work_bits)?;
-            let ln_b = transcendentals::ln_interval(&b_iv, work_bits)?;
-            let combined =
-                BinInterval::with_bits(ln_a.lo().clone(), ln_b.hi().clone(), i128::from(work_p))?;
-            return Self::from_bin_interval(&combined)?.round(p);
+            let ends = transcendentals::ln(&self.to_bin_interval(work_p)?, work_p.into())?;
+            return Self::from_bin_interval(&ends)?.round(p);
         }
-        // The midpoint as one point with its error (#442), or its BinInterval twin.
-        let mut res = match crate::point::ln_mid(&self.mid, self.exp, p)? {
-            Some(point) => point.into_ball()?,
-            None => {
-                let mid_iv = self.midpoint_bin_interval(p)?;
-                Self::from_bin_interval(&transcendentals::ln_interval(&mid_iv, bits)?)?
-            }
-        };
+        let mut res = elementary::ln_at(&self.mid, self.exp, p)?;
         if !self.rad.is_zero() {
             let prop = self.rad.div_ceil(lower)?;
             res.rad = res.rad.add_ceil(prop)?;
@@ -1169,15 +1132,7 @@ impl Ball {
     /// gave it a width of 4, which a later quotient by $1 + x^2$ or a tangent could not survive.
     pub fn atan(&self, prec: u64) -> Result<Self, KernelError> {
         let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
-        // The midpoint as one point with its error (#442), or its BinInterval twin.
-        let mut res = match crate::point::atan_mid(&self.mid, self.exp, p)? {
-            Some(point) => point.into_ball()?,
-            None => {
-                let mid_iv = self.midpoint_bin_interval(p)?;
-                Self::from_bin_interval(&transcendentals::atan_interval(&mid_iv, bits)?)?
-            }
-        };
+        let mut res = elementary::atan_at(&self.mid, self.exp, p)?;
         if !self.rad.is_zero() {
             // A lower bound of |t| on the ball; a Mag at or above 1 has an exponent of 1 or more.
             let lower = Mag::from_int_abs_floor(&self.mid, self.exp)?.sub_lower(self.rad);
@@ -1197,19 +1152,7 @@ impl Ball {
     /// since $|\sin'(t)| \le 1$ and $|\cos'(t)| \le 1$ everywhere on $\mathbb{R}$.
     pub fn sin_cos(&self, prec: u64) -> Result<(Self, Self), KernelError> {
         let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
-        // The midpoint as one point with its error (#442), or its BinInterval twin.
-        let (mut s, mut c) = match crate::point::sin_cos_mid(&self.mid, self.exp, p)? {
-            Some((sin_p, cos_p)) => (sin_p.into_ball()?, cos_p.into_ball()?),
-            None => {
-                let mid_iv = self.midpoint_bin_interval(p)?;
-                let (sin_iv, cos_iv) = transcendentals::sin_cos_interval(&mid_iv, bits)?;
-                (
-                    Self::from_bin_interval(&sin_iv)?,
-                    Self::from_bin_interval(&cos_iv)?,
-                )
-            }
-        };
+        let (mut s, mut c) = elementary::sin_cos_at(&self.mid, self.exp, p)?;
         if !self.rad.is_zero() {
             s.rad = s.rad.add_ceil(self.rad)?;
             c.rad = c.rad.add_ceil(self.rad)?;
@@ -1331,6 +1274,7 @@ fn shift_int_floor_ceil(x: &Int, shift: i128) -> Result<(Int, Int), KernelError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bin_interval::iv_from_rational;
 
     fn encloses_rational(b: &Ball, r: &Rational) -> bool {
         let iv = b.to_exact_interval().unwrap();
@@ -1717,15 +1661,6 @@ mod tests {
             let e_hi = hi_pt.exp(prec).unwrap().to_exact_interval().unwrap();
             assert!(img.lo() <= e_lo.lo() && img.hi() >= e_hi.hi());
         }
-
-        // 2b. `midpoint_bin_interval` must never truncate high-precision midpoints (kills E4):
-        //     mid = 2^1000 + 1, exp = -1000, min_bits = 64 must return exact [1 + 2^-1000, 1 + 2^-1000].
-        let fine_mid = Int::ONE.checked_shl(1000).unwrap() + Int::ONE;
-        let fine_ball = Ball::from_dyadic(fine_mid.clone(), -1000);
-        let fine_iv = fine_ball.midpoint_bin_interval(64).unwrap();
-        assert_eq!(fine_iv.bits(), 1000);
-        assert_eq!(fine_iv.lo(), &fine_mid);
-        assert_eq!(fine_iv.hi(), &fine_mid);
 
         // 3. Negative arguments & parity identities for exp, atan, sin, cos.
         let neg_x = Ball {

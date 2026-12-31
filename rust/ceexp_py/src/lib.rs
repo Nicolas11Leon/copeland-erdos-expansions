@@ -1,6 +1,6 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 13 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 15 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs; so do the methods of the stream
 //! objects of version 8, each of which keeps its state behind a lock. The operator
 //! functions of version 9 and the analyzer functions of version 10 first read the
@@ -46,7 +46,7 @@ use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 14;
+const CONTRACT_VERSION: u32 = 15;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -734,7 +734,7 @@ fn ln2_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
         .map_err(to_py_err)
 }
 
-/// Enclosure of `exp(x)` at precision `bits`.
+/// Optimal enclosure of `exp(x)` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn exp_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
@@ -743,7 +743,7 @@ fn exp_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinIn
         .map_err(to_py_err)
 }
 
-/// Enclosure of `ln(x)` at precision `bits`, for `x > 0`.
+/// Optimal enclosure of `ln(x)` at precision `bits`, for `x > 0`.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn ln_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
@@ -752,7 +752,7 @@ fn ln_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInt
         .map_err(to_py_err)
 }
 
-/// Enclosure of `atan(x)` at precision `bits`.
+/// Optimal enclosure of `atan(x)` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn atan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
@@ -761,7 +761,7 @@ fn atan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinI
         .map_err(to_py_err)
 }
 
-/// Enclosures `(sin x, cos x)` at precision `bits`.
+/// Optimal enclosures of `(sin x, cos x)` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn sin_cos_interval(
@@ -774,7 +774,16 @@ fn sin_cos_interval(
         .map_err(to_py_err)
 }
 
-/// Enclosure of `x^y = exp(y ln x)` at precision `bits`, for `x > 0`.
+/// Optimal enclosure of `tan(x)` at precision `bits`; `ZeroDivisionError` if `x` holds a pole.
+#[pyfunction]
+#[pyo3(signature = (x, bits, /))]
+fn tan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| transcendentals::tan_interval(&x.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Optimal enclosure of `x^y` at precision `bits`, for `x > 0`.
 #[pyfunction]
 #[pyo3(signature = (x, y, bits, /))]
 fn pow_real_interval(
@@ -2467,6 +2476,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ln_interval, m)?)?;
     m.add_function(wrap_pyfunction!(atan_interval, m)?)?;
     m.add_function(wrap_pyfunction!(sin_cos_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(tan_interval, m)?)?;
     m.add_function(wrap_pyfunction!(pow_real_interval, m)?)?;
     m.add_function(wrap_pyfunction!(certify_rec, m)?)?;
     m.add_function(wrap_pyfunction!(certify_rec_cf, m)?)?;

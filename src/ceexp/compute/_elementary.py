@@ -299,8 +299,8 @@ def _ends(v: int, u: int, w: int, p: int) -> Ends | None:
     d = w - p + z
     if d < 0:
         return None
-    m = (v - u) >> d
-    if m != (v + u) >> d or (m.bit_length() != p + CAP if z else m.bit_length() > p + CAP):
+    m = (v - u) >> d  # the powers of two past 2**CAP are multiples of the unit, so f is on the side of them that v is
+    if m != (v + u) >> d:
         return None
     m = int(m)
     return m << z, (m + 1) << z

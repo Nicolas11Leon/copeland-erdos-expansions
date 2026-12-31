@@ -77,11 +77,6 @@ impl BinInterval {
     pub(crate) fn own_bits(&self) -> i128 {
         i128::from(self.bits)
     }
-
-    /// `max(|lo|, |hi|)`.
-    pub(crate) fn max_abs(&self) -> Int {
-        core::cmp::max(self.lo.abs(), self.hi.abs())
-    }
 }
 
 /// `x << s`, as Python's `<<`: a negative count is an error, and `0 << s` is `0`.
@@ -186,16 +181,6 @@ pub fn div_floor(num: &Int, den: &Int) -> Result<Int, KernelError> {
 /// `ceil(num / den)` for `den != 0`.
 pub fn div_ceil(num: &Int, den: &Int) -> Result<Int, KernelError> {
     num.div_ceil(den).ok_or(DIVISION_BY_ZERO)
-}
-
-/// `(div_floor(num, den), div_ceil(num, den))`, from one division.
-pub(crate) fn div_floor_ceil(num: &Int, den: &Int) -> Result<(Int, Int), KernelError> {
-    num.div_floor_ceil(den).ok_or(DIVISION_BY_ZERO)
-}
-
-/// `num / den` when `den` divides `num`.
-pub(crate) fn div_exact(num: &Int, den: &Int) -> Result<Int, KernelError> {
-    num.div_exact(den).ok_or(DIVISION_BY_ZERO)
 }
 
 fn check_root_arguments(n: &Int, k: i64) -> Result<u64, KernelError> {
