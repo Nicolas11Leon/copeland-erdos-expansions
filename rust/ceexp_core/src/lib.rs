@@ -34,6 +34,7 @@ pub mod rootchains;
 #[cfg(test)]
 mod series_oracle;
 pub mod sieve;
+mod splitting;
 pub mod threads;
 pub mod transcendentals;
 pub mod zeta;

@@ -1,6 +1,6 @@
 # The elementary functions: algorithms and error bounds
 
-`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, as `ceexp.compute._elementary` computes them in Python (sections 4, 5 and 7) and `ceexp-core` in Rust (section 8) ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Sections 1 to 3 and 6 are common to both. Everything is an integer: no step uses a floating-point number, not even a first guess.
+`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, as `ceexp.compute._elementary` computes them in Python (sections 4, 5 and 7) and `ceexp-core` in Rust (section 8) ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Sections 1 to 3, 4.7 and 6 are common to both. Everything is an integer: no step uses a floating-point number, not even a first guess.
 
 ## 1. What they return
 
@@ -68,16 +68,18 @@ All in fixed point: an integer $a$ stands for $a/2^w$, and an error of 1 is a un
 
 1. The terms $a_i$ of $\cosh\xi = \sum \xi^{2i}/(2i)!$ satisfy $a_{i+1} = \lfloor a_i u / (2^w j(j-1)) \rfloor$ with $u = \lfloor x^2/2^w \rfloor$ and $j = 2(i+1)$. If $a_i$ is short by $E_i$, then $E_{i+1} < (\xi^2 E_i + 1)/(j(j-1)) + 1$, since $u$ is short by less than 1 and $a_i \le 2^w$. With $E_0 = 0$: $E_1 < 1.5$ and $E_i < 1.1$ from then on.
 2. $\sinh(\xi)/\xi$ adds $\lfloor a_i/(j+1) \rfloor$, short by less than 1.5 for the first and 1.22 for the others. The loop ends when $a_i = 0$; the terms after that one add less than 0.03.
-3. After $N = j/2$ rounds, $\cosh\xi$ is short by less than $1.1N + 0.5$ and $\sinh(\xi)/\xi$ by less than $1.22N + 0.3$, so $v = \cosh\xi + \xi\,(\sinh(\xi)/\xi)$ is short by less than $1.53N + 1.7$, with the unit of its own shift. The bits that $\lfloor t/2^s \rfloor$ drops add less than $e^{0.351} < 1.43$. Together, $E < 1.6N + 3.2$.
+3. After $N = j/2$ rounds, $\cosh\xi$ is short by less than $1.1N + 0.5$ and $\sinh(\xi)/\xi$ by less than $1.22N + 0.3$, so $v = \cosh\xi + \xi\,(\sinh(\xi)/\xi)$ is short by less than $1.53N + 1.7$, with the unit of its own shift. The bits that $\lfloor t/2^s \rfloor$ drops add less than $e^{0.351} < 1.43$. Together, $E < 1.6N + 3.2$. With the first bits taken apart (4.7), $x < 2^{w-12}$, and the product with their value adds less than 1.02: $E < 1.6N + 4.2$ in both cases.
 4. If $v$ is short by $E$, $\lfloor v^2/2^w \rfloor$ is short by less than $2E\,V/2^w + 1$, where $V$ is the true value. The factors $2V/2^w$ of the $s$ squarings multiply to $2^s e^{\tau(1 - 2^{-s})} < 2.02 \cdot 2^s$ with $\tau = t/2^w$, and the units added on the way count less than $2.02 \cdot 2^s$ in all.
 
-So the result is short by less than $2.02 \cdot 2^s (1.6N + 4.2) < 2^s(3.3N + 8.5)$, and hence than $2^s (4N + 8)$, as $N \ge 1$. The function returns $m = 4N + 8 = 2j + 8$.
+So the result is short by less than $2.02 \cdot 2^s (1.6N + 5.2) < 2^s(3.3N + 10.6)$, and hence than $2^s (4N + 10)$, as $N \ge 1$. The function returns $m = 4N + 10 = 2j + 10$.
 
 ### 4.2 Cosine and sine
 
 `_versin(t, w, s)`: $1 - \cos$ for $t \le 2^{w+1}$ and $t \le 2^{w+s}$. With $y = \lfloor t^2/2^{w+2s} \rfloor$, the terms $\xi^2/2, \xi^4/24, \dots$ of $1 - \cos\xi$, $\xi \le 1$, are each short by less than 1.2, by the argument of 4.1. Their signs alternate, so after $L$ rounds of two terms the sum is off by less than $1.2(L+1)$, and by less than 0.1 more for the terms left out.
 
-Doubling: $1 - \cos 2\xi = 4c - 2c^2$ with $c = 1 - \cos\xi$. The derivative is $4\cos\xi$, so an error $E$ becomes at most $4E + 2E^2/2^w + 1$. After $s$ doublings it is below $4^s \left(E + \frac13 + \frac{4^s E^2}{6 \cdot 2^w}\right)$. The callers keep $4^s E^2$ below $2^w$, so the error is below $4^s(1.2L + 1.9)$. The function returns $m = 2L + 5$.
+Doubling: $1 - \cos 2\xi = 4c - 2c^2$ with $c = 1 - \cos\xi$. The derivative is $4\cos\xi$, so an error $E$ becomes at most $4E + 2E^2/2^w + 1$. After $s$ doublings it is below $4^s \left(E + \frac13 + \frac{4^s E^2}{6 \cdot 2^w}\right)$. The callers keep $4^s E^2$ below $2^w$, so the error is below $4^s(1.2L + 1.9)$. The function returns $m = 2L + 5$, hence `(j >> 1) + 4`.
+
+With the first bits taken apart (4.7), `_cos_sin` gives the cosine and the sine of the rest, $x < 2^{w-12}$. The bounds of 4.1 hold for both series: after $N = j/2$ rounds the cosine is off by less than $1.1N + 0.5$, and the sine, which takes its error times $2^{-12}$, by less than $0.001N + 1.1$. The product with the value of the first bits takes them times 1.0003 and $2^{-11.9}$ and adds less than 1.02, and the bits that the halvings drop move the cosine by less than 0.001. So $1 - \cos$ is off by less than $1.1N + 1.6$ before the doublings and $4^s(1.1N + 2)$ after them. The function returns $m = 2N + 2 = j + 2$.
 
 `_sine(u, w, err)`: $2^w\sin = \sqrt{2U 2^w - U^2}$ with $U$ within `err` of $u$. If $S$ and $g$ are the roots at $U$ and $u$, then $|S^2 - g^2| = |U-u|\,|2^{w+1} - U - u| \le 2^{w+1}\,err$, so $|S - g| \le 2^{w+1}\,err/g$, and the integer root is short by less than 1. When that root is 0, $S^2 < 2^{w+1}\,err + 1$.
 
@@ -117,6 +119,30 @@ $$\theta = t + \arctan\frac{n\cos t - d \sin t}{d\cos t + n \sin t}.$$
 
 Let $R = |(d, n)|$ and $E$ the sum of the errors of the sine and the cosine. Both combinations are off by at most $RE$, and the lower one is $R\,2^w$ to within a part in $2^{h-3}$, so the quotient moves by less than $2E$.
 
+### 4.7 Long sums
+
+A sum of rational terms is the one of its two halves over a common denominator (binary splitting). Two numbers of the same length meet at every level, so with a fast product a level takes about as long as one product of full length, and a series in fixed point needs one of those for every few terms. `_splitting.py` and `splitting.rs` take the first bits of a long argument that way, in blocks (R. P. Brent, [Fast multiple-precision evaluation of elementary functions](https://doi.org/10.1145/321941.321944), 1976), and the constants (section 7).
+
+**The blocks.** At most 12 halvings bring the argument below $2^{-12}$. Its bits are then cut into numbers $y_i = m_i 2^{-h_i} < 2^{-\ell_i}$: $\ell_i$ counts the zeros before the block, and $h_i = 4\ell_i$, or all the bits. So $\ell_1 \ge 12$ and $\ell_{i+1} \ge 4\ell_i$: the first numerators are short, and the other blocks have fewer terms. Only the blocks that start before a place `end` go this way. The rest is below $2^{-\text{end}}$ and takes the series in fixed point, which is faster for the last terms. The value is the product of the $e^{y_i}$, or of the $e^{i y_i}$, and that of the rest.
+
+**One block.** With $y < 2^{-\ell}$, `_block` gives $S = \sum_{k=1}^n T_k$ with an error below $0.8 \cdot 2^{-K}$, where $K$ is its `keep` and
+
+$$T_k = \frac{y^k}{D_k},\quad D_k = k!,\quad S \approx e^y - 1, \qquad\text{or}\qquad T_k = \frac{(-y^2)^k}{D_k},\quad D_k = (2k+1)!,\quad S \approx \frac{\sin y}y - 1,$$
+
+the second with $m^2$, $2h$ and $2\ell$ in place of $m$, $h$ and $\ell$.
+
+- *Number of terms.* $n$ is the least one with $(n+1)\ell + \lambda(n+1) \ge K + 2$, where $\lambda(k) \le \log_2 D_k$ comes from $n! \ge (n/e)^n$. The first term left out is at most $2^{-K-2}$, and each of the next ones at most a sixth of the one before: less than $0.3 \cdot 2^{-K}$ together.
+- *Nodes.* The node $(a, b]$ holds $\sum_{k=a+1}^{b} T_k/T_a = t/(q\,2^c)$, where $q = D_b/D_a$. With $c = h(b - a)$ it is exact. Since $|T_a| \le 2^{-a\ell}/D_a$, a unit of $t$ weighs at most $2^{-a\ell-c}/D_b$ in $S$. So a smaller $c$ is enough, $K' - a\ell - \lambda(b)$, or 0 if that is negative: a unit then weighs at most $2^{-K'}$.
+- *Losses.* A leaf loses less than one unit in its shift, and the join of two halves less than three: one in the shift of each, and one in the bits that it leaves out of the power of $m$, which would not reach a unit. With $d$ levels there are at most $2^d$ leaves and $2^d - 1$ joins, so less than $2^{d+2}$ units are lost. $K' = K + d + 3$ makes them less than $0.5 \cdot 2^{-K}$.
+
+The parts of a level have one of two consecutive numbers of terms, so each level needs two powers of $m$, and `levels` computes each one from those of the level below.
+
+**The product.** `wave` works with $K = w + 16$ bits. The value of a block is $1 + S$ for the exponential; for the other two, $\sin y = y(1 + S)$ and $\cos y = \sqrt{1 - \sin^2 y}$. The numerators and the denominator have at least $K$ bits, and their roundings and the error of $S$ move the value by less than $5 \cdot 2^{-K}$ of its size. After a product, cutting its numerators to $K$ bits adds less than $2.9 \cdot 2^{-K}$, and in Rust the denominator less than $2 \cdot 2^{-K}$. In Python the denominator is exact, and shorter than that up to $2^{25}$ bits. There are at most 21 blocks below $2^{45}$ bits, so the whole value is off by less than $210 \cdot 2^{-K}$, which is 0.0033 units of $2^{-w}$.
+
+The real part is then lowered by $2^8$ of its own units, worth between 0.0039 and 0.0079 units of $2^{-w}$. So it is never above its value, and short by less than 0.012. That side matters: next to $\ln 2$, an exponential above its value could reach 2, which the fractions of section 8 do not hold. The product with the value of the rest is rounded down once, which takes less than one unit more.
+
+**Two sums for the constants.** `e` adds $1/k!$: a part $(a, b]$ of the sum is $t/q$ over its term $a$, with whole numbers $q = b!/a!$ and $t$. The first term left out is below $2^{-(w+2)}$ and each of the next ones is at most a third of the one before, so together they are less than $3/8$ of a unit. Nothing is rounded before the last division: `e` is short by less than 1.38, and never above. `atanh_inverse` adds $1/((2k+1)q^{2k+1})$ over $n$ terms with $q^{2n} > 2^w$. Nothing is rounded before its last division either, and the terms left out add less than 0.3: it is short by less than 1.3. Up to `DIVIDE_E` and `DIVIDE_ATANH` bits, Python takes one short division for each term instead, with 16 bits more: fewer than 3,000 terms lose less than $2^{-16}$ units each, so both are short by less than 1.1.
+
 ## 5. The Python kernels at a point
 
 - **`exp`**: $x = k\ln 2 + r$ with $k = \lfloor x/\ln 2 \rfloor$. With `kb` bits such that $|k| \le 2^{kb}$, both numbers are taken with $kb + 1$ bits more, so $r$ is off by less than 2 at scale $q$, which adds less than $2 \cdot 2.02$ to the result. The $g$ guard bits hold $2^s m$: the bound after them is $(m+4)2^{s-g} + 2$.
@@ -137,10 +163,19 @@ When $|y \ln x| < 2^{-p-1}$ the sign of $y(x - 1)$ gives the ends around 1. The 
 
 `ln 2`, $\pi$ and the entries of the tables stay between calls, with a quarter more bits than the finest request so far. All of them are the floor of the exact number, so no result depends on earlier calls. `ln 2` and $\pi$ are kept up to $2^{22}$ bits each, half a megabyte; the 128 entries, never past 864 bits, take less than 50 kB.
 
-The number of halvings before the series of `exp`, `sin` and `cos` grows as $\sqrt{w}/2$, which balances them with the terms of the series: $O(\sqrt{w})$ products in all. Two crossovers are measured, with `PYTHONPATH=src python benchmarks/bench_elementary.py --crossovers`:
+`constants.py` computes them from sums of 4.7 or of the same kind, and decides the floor as in section 2, with 32 bits beyond $p$ at first. So `pi_interval`, `e_interval` and `ln2_interval` return the optimal enclosure too, and Rust sums the same series:
+
+- $\pi = 426880\sqrt{10005}\,Q/T$, where $T/Q$ is the sum of the series of D. and G. Chudnovsky. The $n$-th term is below $(1 + 41n)\,2^{-47.11n}$ of the first one and the signs alternate, so $\lfloor w/47 \rfloor + 2$ terms leave out less than $2^{-w-20}$ of the value. The cut of $Q$ and $T$ to $w + 8$ bits or more and the root change it by less than $1/16$ of a unit.
+- $\ln 2 = 18\operatorname{atanh}\frac1{26} - 2\operatorname{atanh}\frac1{4801} + 8\operatorname{atanh}\frac1{8749}$, since $\bigl(\frac{27}{25}\bigr)^9\,\frac{2400}{2401}\,\bigl(\frac{4375}{4374}\bigr)^4 = 2$. Each term is short by less than $3/2$, so the sum is above its value by less than 3 or short by less than 39.
+
+The number of halvings before the series of `exp`, `sin` and `cos` grows as $\sqrt{w}/2$, which balances them with the terms of the series: $O(\sqrt{w})$ products in all. Five crossovers are measured, with `PYTHONPATH=src python benchmarks/bench_elementary.py --crossovers`:
 
 - `DIRECT`, from which `ln` and `atan` correct a guess instead of using the table. On an i5-10300H the table wins up to 1,000 bits, but an entry costs more to fill in than it saves in ten calls: 0.17 ms at 640 bits, 0.4 at 900;
-- `MPZ_BITS`, from which the kernels work with `mpz` numbers where gmpy2 is in use.
+- `MPZ_BITS`, from which the kernels and the constants work with `mpz` numbers where gmpy2 is in use;
+- `SPLIT`, from which the first bits of an argument go by binary splitting: one number for `int` and another for `mpz`;
+- `DIVIDE_E` and `DIVIDE_ATANH`, from which `e` and `atanh_inverse` do, with a number for each type too.
+
+`SPLIT_REST` is not a crossover: the blocks start before the place $12 + w/32$. Among 8, 16, 32, 64 and 128 in its place, 32 is the fastest or within 4 % of it, from 4,000 to 256,000 bits, for `exp` and the cosine and with both types. With 16 they take 4 to 22 % longer, and with 64 up to 31 %: there is one block more or one less.
 
 ## 8. The native kernels
 
@@ -182,6 +217,8 @@ $x = k \ln 2 + z$ with $0 \le z < \ln 2$. Let $s$ be the halvings that bring $z$
 
 Either way $f = e^{z/2^s} - 1$ is short by less than 4.04: 3 from the series and 1.04 from the bits that the halvings drop, or 3.14 in all through $\sinh$. A squaring, $(1 + f)^2 - 1 = 2f + f^2$, turns $E$ into less than $2gE + 1$, where $g$ is the exact value of $1 + f$. All the $g$ together multiply to less than $e^z < 2$, so the result is short by less than $2^s (2 \cdot 4.04 + 2) < 10.1 \cdot 2^s$. The error of $z$ adds less than 2.75. The kernel returns $2^{\ell} = 16 \cdot 2^h$.
 
+From 320 limbs on, the first bits go by 4.7 after $s \le 12$ halvings, and the blocks end where the rest needs none. The series gives the exponential of the rest short by less than 3; the product with the value of the blocks makes it 4.02, and the bits that the halvings drop 5.03. After the squarings that is less than $2^s(2 \cdot 5.03 + 2) < 12.1 \cdot 2^{12}$, below $10.1 \cdot 2^h$: $h \ge 15$ from 128 limbs on, with the fewest halvings that the build accepts.
+
 ### 8.4 Sine and cosine
 
 $x$ lies $z \le \pi/4$ past a multiple of $\pi/2$, or short of one. If $z$ is below 4 units, its errors do not tell on which side, and the kernel says so.
@@ -191,6 +228,8 @@ If $z \le 2^{-64n/3}$, then $\sin z = z$ and $\cos z = 1 - z^2/2$ up to $1/6$ of
 `rotation` halves $z$ until it is below $2^{-h}$, with $h = 6 + \lfloor\sqrt n\rfloor$, and works with $u = 1 - \cos$, so that no bit is lost to a cancellation. The series gives $u$ off by less than 2.63, with the bits that the halvings drop. A doubling, $1 - \cos 2\xi = 2\,(2u - u^2)$, turns $E$ into at most $4E + 2$, since its derivative is $4 - 4u$ and $u$ is far more than $E$ units: after $s$ of them, less than $4^s (2.63 + \frac23) < 3.3 \cdot 4^s$. The sine is the root of $2u - u^2$, which is exact in $2n$ limbs, so it is off by at most $E/\sin z + 1$. With $\sin z > 0.9\,z$ and $z \ge 2^{s-h-1}$, that is less than $7.34 \cdot 4^h + 1$. The direction of $(\cos z, \sin z)$ obeys the same bound.
 
 With 2 units more for the error of $z$, all of it stays below $8 \cdot 4^h$, half of the $2^{\ell} = 16 \cdot 4^h$ that the kernel returns. A $z$ that needs no halving takes $\sin z = z\,(\sin(z)/z)$ and $\cos z = \sqrt{1 - \sin^2 z}$, both off by less than 1.4.
+
+From 576 limbs on, the first bits go by 4.7 after $s \le 12$ halvings. The sine and the cosine of the rest are off by less than 1.4, and both parts of the product with the value of the blocks by less than 2.42. Without halvings they are the result. With them, $u$ is off by less than $4^s(2.42 + \frac23) < 3.1 \cdot 4^s$, and the sine by less than $3.44 \cdot 2^{2s + c + 1} + 1$ for a $z$ with $c$ zeros before its first bit, where $s + c = 12$: both are below $2^{27}$, and $8 \cdot 4^h \ge 2^{29}$ from 128 limbs on.
 
 ### 8.5 Logarithm and arctangent
 
@@ -209,16 +248,18 @@ for $1/2 \le y < 1$ on the left, and $y \le x$, $1/2 \le x < 1$ on the right. Th
 
 ### 8.6 Lengths, thresholds and constants
 
-A call that needs $b$ good bits takes the least $n \ge 2$ with $64n \ge b + \ell$. Five thresholds are measured on each kind of processor by `benchmarks/calibrate_thresholds.py`: the two numbers of halvings, the length from which the exponential goes through $\sinh$, and the two up to which the tables serve ([contract](native/contract.md#thresholds-of-the-engine-and-their-calibration-309)). The bounds above hold for every value that the build accepts.
+A call that needs $b$ good bits takes the least $n \ge 2$ with $64n \ge b + \ell$. Eight thresholds are measured on each kind of processor by `benchmarks/calibrate_thresholds.py`: the two numbers of halvings, the length from which the exponential goes through $\sinh$, the two up to which the tables serve, the two from which the first bits go by binary splitting, and how far the blocks reach ([contract](native/contract.md#thresholds-of-the-engine-and-their-calibration-309)). The bounds above hold for every value that the build accepts.
 
-$\ln 2$ and $\pi/4$ stay between calls at $20 \cdot 2^k$ limbs, up to 81,920 (5.2 million bits): at most 1.3 MB each, with every length in use. Longer ones are computed in every call. For a result of $64n$ bits, a call takes less memory at its peak than $32 + \sqrt n$ numbers of $n + 4$ limbs.
+$\ln 2$ and $\pi/4$ stay between calls at $20 \cdot 2^k$ limbs, up to 81,920 (5.2 million bits): at most 1.3 MB each, with every length in use. Longer ones are computed in every call. For a result of $64n$ bits below 65,536, a call takes less memory at its peak than $32 + \sqrt n$ numbers of $n + 4$ limbs; from there on, where the products go by transforms and two threads share them, less than 160, or 80 on one thread.
+
+From 65,536 bits on, the two halves of a long sum, of a product of blocks, and the blocks and the rest of an argument, run on two threads each. The values do not depend on the threads.
 
 The balls of `NLPReal.digits` take these kernels at their midpoints, with 4 bits more than their own, and the bound of the error as their radius.
 
 ## 9. How it is checked
 
-`tests/test_elementary.py` checks every bound of sections 4 and 5 at 8 to 60 bits, where the roundings are large beside the values, against an oracle that shares no reduction with this code (`tests/elementary_oracle.py`). It also requires that the largest error seen be at least a twenty-fifth of its bound. The enclosures are compared with the oracle's, and with each other across scales, methods and number types.
+`tests/test_elementary.py` checks every bound of sections 4 and 5 at 8 to 60 bits, where the roundings are large beside the values, against an oracle that shares no reduction with this code (`tests/elementary_oracle.py`). It also requires that the largest error seen be at least a twenty-fifth of its bound. The enclosures are compared with the oracle's, and with each other across scales, methods and number types. `tests/test_splitting.py` does the same for 4.7: every block against exact rationals, the value of the blocks against the oracle, with both of its sides seen, and the constants by both methods.
 
-The tests of `rust/ceexp_core/src/elementary/fixed.rs` check every bound of section 8 at 2 to 60 limbs, on both sides of every threshold, against the same step with 256 bits more, whose own error does not count, and with the same requirement on the largest error seen. The bound that gives the number of terms has a test of its own, in exact arithmetic. The values and the enclosures are compared with an oracle in Rust that shares no code with the kernels (`series_oracle.rs`), and `tests/elementary_memory.rs` bounds the memory. `tests/test_native_transcendentals.py` compares both languages bit for bit: with `CEEXP_FUZZ_EXAMPLES=8000`, on 1,183,930 random cases of up to 40,000 bits, none of which differs.
+The tests of `rust/ceexp_core/src/elementary/fixed.rs` check every bound of section 8 at 2 to 60 limbs, on both sides of every threshold, against the same step with 256 bits more, whose own error does not count, and with the same requirement on the largest error seen. The bound that gives the number of terms has a test of its own, in exact arithmetic, and so has each step of the long sums (`splitting.rs`). The values and the enclosures are compared with an oracle in Rust that shares no code with the kernels (`series_oracle.rs`), and `tests/elementary_memory.rs` bounds the memory. `tests/test_native_transcendentals.py` compares both languages bit for bit: with `CEEXP_FUZZ_EXAMPLES=8000`, on 1,183,930 random cases of up to 40,000 bits, none of which differs.
 
 MPFR rounds correctly, so it gives the ends at any precision. `tests/test_elementary_mpfr.py` compares both languages with it up to 215,000 bits, where gmpy2 is installed. A longer run of that comparison, up to 1,048,576 bits, took 487,266 random points for the kernels and 496,159 for Python, and found no difference.

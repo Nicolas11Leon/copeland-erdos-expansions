@@ -8,19 +8,19 @@ threshold at a time, in the order of ``STEPS``, the script builds the example ``
 once per candidate value, with the values already chosen for the thresholds before it, and
 runs the builds in alternation, in a new random order each round, so that the drift of the
 clock between rounds falls on all of them alike. Each run times the group of operations of
-the threshold at the sizes it affects (best of five batches); a cell is the best of all
-rounds. Every build must give the same fingerprints of the results at each size, or the
+the threshold at the sizes it affects (best of five batches), with every thread, or with one
+and then with every one where the step says so; a cell is the best of all rounds. Every build must give the same fingerprints of the results at each size, or the
 script stops: a threshold changes the time, never a value. The score of a candidate is the
 geometric mean, over those sizes, of its time divided by that of the current value, and the
 lowest score wins, unless it is within ``--noise`` of 1, which keeps the current value.
 
 The transforms are calibrated apart (``NTT``): one build never multiplies by transforms and
 another always does from 4,096 points on (``CEEXP_TUNE_NTT_MODE``). Both are timed at sizes
-through each band of points, with one thread for the table of the sequential transforms
-(``SEQUENTIAL_FROM`` in ``rust/ceexp_bigint/src/ntt.rs``) and with all of them for the
-threaded one (``THREADED_FROM``). In each band, the crossing is the least size from which
-the transforms are faster at every size measured; a second pass refines it between the
-last two coarse sizes.
+through each band of sums that takes the same points, those whose limbs wrap among them, with
+one thread for the table ``CROSSINGS`` of ``rust/ceexp_bigint/src/ntt.rs``, and with all of
+them to confirm that from 8,192 points on the transforms are faster throughout. In each band,
+the crossing is the least size from which the transforms are faster at every size measured; a
+second pass refines it between the last two coarse sizes.
 
 At the end, the unit tests of ``ceexp-bigint`` and ``ceexp_core`` run in release with the
 chosen values (their sizes follow the thresholds), unless ``--no-tests``. ``--check-bounds``
@@ -78,6 +78,14 @@ class Step:
     kept: str = ""
     # The engine's default on aarch64, where it differs.
     aarch64: int | None = None
+    # The threads of each run (None: all of them). Where the method shares its work among
+    # threads and the one before it does not, one thread has a say too: a batch gives each of
+    # its calls one.
+    threads: tuple[int | None, ...] = (None,)
+    # Whether the code compares the size itself with the threshold, in no recursion. The
+    # builds that agree at a size then run the same code there, and each takes the best of
+    # their times, which lowers the noise.
+    crossover: bool = False
 
     @property
     def current(self) -> int:
@@ -106,6 +114,11 @@ STEPS: tuple[Step, ...] = (
          (768, 1024, 1536, 2048, 3072, 4096, 8192)),
     Step("GCD_DC", 640, (320, 400, 512, 640, 800, 1024, 1280, 1600), "gcd",
          (320, 400, 512, 640, 800, 1024, 1280, 1536, 2048, 3072), aarch64=800),
+    # Sixteenths of the points of a transform that the limbs beyond them may take: products of 1/32 to
+    # 1/4 more limbs than 4,096, 8,192 and 16,384 points hold.
+    Step("NTT_WRAP", 4, (0, 1, 2, 3, 4), "mul",
+         (2112, 2176, 2240, 2304, 2432, 2560, 4224, 4352, 4480, 4608, 4864, 5120,
+          8448, 8704, 8960, 9216, 9728, 10240)),
     # The entries of the first matrix of a continued fraction have about a quarter of the
     # limbs of its endpoints, and those of the later ones fewer: from four times the least
     # candidate to where the largest takes the first matrix.
@@ -132,6 +145,14 @@ STEPS: tuple[Step, ...] = (
          (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24)),
     Step("ATAN_TABLE", 20, (8, 12, 16, 18, 20, 22, 24, 28, 32), "atan",
          (9, 10, 12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 30, 32)),
+    # Where the first bits of the argument go by binary splitting, and the place at which the series in
+    # fixed point takes the rest: one in `value` of the bits, past the halvings that it would need.
+    Step("SPLIT_REST", 512, (64, 128, 256, 512, 1024, 2048, 4096), "sin_cos",
+         (600, 1024, 1536, 2048, 3000, 4096), threads=(1, None)),
+    Step("SPLIT_EXP", 320, (192, 224, 256, 288, 320, 352, 384, 448, 512), "exp",
+         (192, 224, 256, 288, 320, 352, 384, 448, 512), threads=(1, None), crossover=True),
+    Step("SPLIT_COS", 576, (320, 384, 448, 512, 576, 640, 704, 832, 1024), "sin_cos",
+         (320, 384, 448, 512, 576, 640, 704, 832, 1024), threads=(1, None), crossover=True),
 )
 
 # For --check-bounds: the lowest value that `tune.rs` accepts for each threshold, one at a
@@ -148,6 +169,7 @@ BOUNDS: tuple[dict[str, int], ...] = (
     {"HGCD": 12},
     {"GCD_DC": 24},
     {"HGCD": 12, "GCD_DC": 24},
+    {"NTT_WRAP": 0},
     {"NTT_MAT2": 8},
     {"RAD_SIEVE_MIN": 1},
     {"RAD_SIEVE_SPREAD": 1},
@@ -156,13 +178,17 @@ BOUNDS: tuple[dict[str, int], ...] = (
     {"EXP_SINH": 2},
     {"LN_TABLE": 4},
     {"ATAN_TABLE": 4},
+    {"SPLIT_EXP": 128, "SPLIT_COS": 128},
+    {"SPLIT_EXP": 128, "SPLIT_COS": 128, "SPLIT_REST": 16},
     {"KARATSUBA_MUL": 127, "TOOM3_MUL": 128},
     {"KARATSUBA_SQR": 159, "TOOM3_SQR": 160},
     {"HGCD": 8192, "GCD_DC": 24},
     {"KARATSUBA_MUL": 512, "KARATSUBA_SQR": 512, "TOOM3_MUL": 1024, "TOOM3_SQR": 1024,
-     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384, "NTT_MAT2": 65536,
+     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384, "NTT_WRAP": 4,
+     "NTT_MAT2": 65536,
      "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096, "EXP_HALVINGS": 32, "COS_HALVINGS": 32,
-     "EXP_SINH": 1024, "LN_TABLE": 64, "ATAN_TABLE": 64},
+     "EXP_SINH": 1024, "LN_TABLE": 64, "ATAN_TABLE": 64, "SPLIT_EXP": 65536, "SPLIT_COS": 65536,
+     "SPLIT_REST": 8192},
 )
 
 # Pairs that the engine keeps strictly ordered: Toom-3 above Karatsuba.
@@ -171,9 +197,11 @@ ORDERED: tuple[tuple[str, str], ...] = (
     ("KARATSUBA_SQR", "TOOM3_SQR"),
 )
 
-# Bands of points of the transforms, as powers of 2, for each table.
-SEQUENTIAL_BANDS = (12, 13, 14, 15, 16)
+# Bands of points of the transforms, as powers of 2, with one thread and with all of them.
+SEQUENTIAL_BANDS = (12, 13, 14, 15)
 THREADED_BANDS = (13, 14)
+FIRST_SUM = 3072  # the least sum that goes by transforms with NTT_MODE 2
+PARALLEL_LEN = 8192  # the points from which the transforms run on threads
 COARSE = 12  # sizes per band in the first pass
 FINE = 8  # sizes between the last two coarse ones in the second pass
 
@@ -271,7 +299,17 @@ def alternate(bins: dict[str, Path], group: str, sizes: list[int], rounds: int,
     return best
 
 
-def score(times: dict[int, float], reference: dict[int, float]) -> float:
+def share_times(best: dict[str, dict[int, float]]) -> None:
+    """Gives each build of a step with ``crossover``, at each size, the best time of the builds
+    whose threshold leaves that size on the same side."""
+    for size in next(iter(best.values())):
+        for side in (True, False):
+            same = [label for label in best if (size >= int(label)) == side]
+            for label in same:
+                best[label][size] = min(best[other][size] for other in same)
+
+
+def score(times: dict[str, float], reference: dict[str, float]) -> float:
     """The geometric mean of ``times / reference`` over their sizes."""
     logs = [math.log(times[s] / reference[s]) for s in reference]
     return math.exp(sum(logs) / len(logs))
@@ -298,7 +336,13 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
         env = {k: str(v) for k, v in chosen.items()}
         env[step.name] = str(value)
         bins[str(value)] = builder.build(f"{step.name}-{value}", env)
-    best = alternate(bins, step.group, list(step.sizes), rounds, None, seed)
+    best: dict[str, dict[str, float]] = {label: {} for label in bins}
+    for threads in step.threads:
+        times = alternate(bins, step.group, list(step.sizes), rounds, threads, seed)
+        if step.crossover:
+            share_times(times)
+        for label, cells in times.items():
+            best[label] |= {str(s) if threads is None else f"{s} on {threads}": t for s, t in cells.items()}
     reference = best[str(current)]
     scores = {int(label): score(times, reference) for label, times in best.items()}
     winner = min(scores, key=lambda v: scores[v])
@@ -313,15 +357,25 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
         "name": step.name, "default": step.current, "previous": current, "chosen": winner,
         "kept": step.kept, "group": step.group, "sizes": list(step.sizes),
         "scores": {str(v): s for v, s in sorted(scores.items())},
-        "seconds": {label: {str(s): t for s, t in sorted(times.items())}
-                    for label, times in best.items()},
+        "seconds": best,
     }
 
 
-def band_sizes(band: int, count: int) -> list[int]:
-    """Operand sizes ``n`` spread through a band of ``2^band`` points: ``2n`` limbs in all,
-    from ``2^(band - 1) + 2`` to ``2^band``."""
-    low, high = 2 ** (band - 2) + 1, 2 ** (band - 1)
+def band_sums(band: int, threaded: bool) -> tuple[int, int]:
+    """The first and the last sum ``an + bn`` that take ``2^band`` points, as ``points`` of
+    ``ntt.rs`` chooses them: up to a quarter of the points wraps, and an eighth where twice as
+    many points run on threads and these do not."""
+    def last(n: int) -> int:
+        return n + n // (8 if threaded and n < PARALLEL_LEN else 4)
+
+    n = 2 ** band
+    return max(FIRST_SUM, last(n // 2) + 1), last(n)
+
+
+def band_sizes(band: int, count: int, threaded: bool) -> list[int]:
+    """Operand sizes spread through a band: twice each is a sum of the band."""
+    first, last = band_sums(band, threaded)
+    low, high = (first + 1) // 2, last // 2
     return sorted({low + (high - low) * i // (count - 1) for i in range(count)})
 
 
@@ -338,7 +392,7 @@ def crossing(sizes: list[int], never: dict[int, float], always: dict[int, float]
 
 
 def calibrate_ntt(chosen: dict[str, int], builder: Builder, rounds: int, seed: int) -> dict[str, object]:
-    print("\n== NTT: never against always from 4,096 points", flush=True)
+    print("\n== NTT: never against always from 4,096 points on", flush=True)
     env = {k: str(v) for k, v in chosen.items()}
     bins = {
         "never": builder.build("ntt-never", {**env, "NTT_MODE": "1"}),
@@ -349,9 +403,10 @@ def calibrate_ntt(chosen: dict[str, int], builder: Builder, rounds: int, seed: i
                                   ("threaded", THREADED_BANDS, None)):
         rows = []
         for band in bands:
-            row: dict[str, object] = {"points": 2 ** band}
+            row: dict[str, object] = {"points": 2 ** band,
+                                      "sums": band_sums(band, threads is None)}
             for group in ("mul", "sqr"):
-                sizes = band_sizes(band, COARSE)
+                sizes = band_sizes(band, COARSE, threads is None)
                 best = alternate(bins, group, sizes, rounds, threads, seed + band)
                 found = crossing(sizes, best["never"], best["always"])
                 if found is not None and found != sizes[0]:
@@ -376,12 +431,15 @@ def calibrate_ntt(chosen: dict[str, int], builder: Builder, rounds: int, seed: i
 
 
 def measured() -> set[str]:
-    """The thresholds with a committed result for this kind of processor."""
+    """The thresholds with a committed result for this kind of processor. The results of the
+    transforms before their limbs wrapped do not name the sums of each band, and do not count."""
     names = set()
     for path in RESULTS.glob("calibration_*.json"):
         result = json.loads(path.read_text(encoding="utf-8"))
         if result["machine"]["machine"] == platform.machine():
-            names |= {step["name"] for step in result["thresholds"]} | ({"NTT"} if "ntt" in result else set())
+            names |= {step["name"] for step in result["thresholds"]}
+            if any("sums" in row for rows in result.get("ntt", {}).values() for row in rows):
+                names.add("NTT")
     return names
 
 
@@ -433,11 +491,14 @@ def render(result: dict[str, object]) -> str:
     ntt = result.get("ntt")
     if isinstance(ntt, dict):
         lines += ["", "Least `an + bn` from which the transforms are faster than Toom-3 at "
-                  "every size measured, per band of points (none: never in the band):", "",
-                  "| Table | Points | Products | Squares |", "| :--- | ---: | ---: | ---: |"]
+                  "every size measured, per band of points (none: never in the band). Where it is "
+                  "the first sum of the band, the transforms are faster throughout:", "",
+                  "| Table | Points | Sums of the band | Products | Squares |",
+                  "| :--- | ---: | ---: | ---: | ---: |"]
         for table, rows in ntt.items():
             for row in rows:
-                lines.append(f"| {table} | {row['points']:,} | {row['mul'] or 'none'} | "
+                lines.append(f"| {table} | {row['points']:,} | {row['sums'][0]:,} to "
+                             f"{row['sums'][1]:,} | {row['mul'] or 'none'} | "
                              f"{row['sqr'] or 'none'} |")
     return "\n".join(lines) + "\n"
 

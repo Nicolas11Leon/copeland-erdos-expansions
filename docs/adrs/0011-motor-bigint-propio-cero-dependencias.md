@@ -1,6 +1,6 @@
 # ADR-0011: An In-House Big-Integer Engine Replaces `dashu-int` Behind `ceexp_core::bigint`
 
-- **Status:** Accepted
+- **Status:** Accepted; amended on 2027-01-01 by #558 for the products whose last limbs wrap ([Amendment](#amendment-2027-01-01-products-whose-last-limbs-wrap))
 - **Date:** 2026-12-15
 - **Issues:** #290 (A0.1), epics #286 and #287; carries out the "future option" of [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) and, once #303 lands, supersedes its first decision (the choice of `dashu-int`). The other decisions of ADR-0005 stand: one module names the arithmetic, MIT/Apache-only bundled code, `gmpy2` may be kept above a size threshold, and a change of library needs an ADR.
 
@@ -50,3 +50,34 @@ ADR-0005 estimated the effort of an engine of our own: weeks for a correct quadr
 - **Keep `dashu-int`.** No new code, but a quadratic `gcd` and 2 to 6 times the time of GMP on large operands, with four external crates under every certified result.
 - **`malachite-nz` or `rug` (GMP).** The fastest options; rejected again by the licence policy of ADR-0005 (LGPL), and `rug` by its C build.
 - **An engine without assembly.** Possible, and it is what the scalar mirror of ADR-0012 provides on WebAssembly; the basecase loops that dominate up to some thousands of digits gain from the carry instructions that compilers do not emit.
+
+## Amendment (2027-01-01, products whose last limbs wrap)
+
+The transforms of Decision 2 have a power of 2 of points. A product of more than `N + 1` limbs, whose convolution no longer fits `N` points, took `2N` and about twice the time. The binary splitting of #558 cuts its numbers to lengths a few limbs past a power of 2, so most of its long products fell there.
+
+The amendment decides:
+
+1. **Up to a quarter of the points may wrap.** A product `P` of `N + e` limbs, with `e` at most `N / 4`, takes `N` points: its coefficient `N + i` adds to coefficient `i`.
+   - With `B = 2^64` and `T` the sum of those last coefficients, each at place `i`, the transforms give `S = P - (B^N - 1) T`. `T` is below `B^e`, and `e` at most `N`, so `T = (S - P) mod B^e`.
+   - One more product, that of the `e` low limbs of the operands, gives `P mod B^e`. Then `P = S - T + B^N T`.
+   - Each coefficient keeps its bound, since neither operand has more than `N` limbs, and so do the three primes.
+2. **Why a quarter.** The product of the low limbs grows with `e`, and past about `0.3 N` it costs more than twice the points save. Up to `N / 4` it also fits in the scratch that the next product, with twice the points, takes: the scratch still grows with the operands, and holds either number of points. Where `2N` points would run on threads and `N` do not, an eighth may wrap.
+3. **One table of crossings with Toom-3.** With three threads or more, the transforms of 8,192 points or more are faster than Toom-3 throughout, so the second table of [ADR-0015](0015-extraccion-crate-ceexp-bigint-y-versionado.md#amendment-2026-12-20-phase-2-threads-thresholds-and-refusals) goes. `CROSSINGS` holds the three bands of sums that one thread needs.
+
+Measured on one thread of an i5-10300H, in µs, before and after (limbs of each operand):
+
+| Limbs | Product | Square |
+| ---: | :--- | :--- |
+| 2,049 | 350 → 335 | 232 → 231 |
+| 2,300 | 421 → 358 | 287 → 265 |
+| 4,097 | 993 → 704 | 675 → 522 |
+| 4,700 | 1,223 → 820 | 804 → 599 |
+| 8,193 | 2,779 → 1,486 | 1,854 → 1,097 |
+| 9,500 | 2,674 → 1,899 | 1,967 → 1,378 |
+| 16,385 | 6,005 → 3,122 | 4,366 → 2,293 |
+| 20,000 | 5,652 → 4,260 | 4,134 → 3,152 |
+
+Alternatives considered:
+
+- **Transforms of `3 * 2^k` points.** The three primes allow them. They need butterflies of three points, one more kernel for each set of instructions, and would fill the rest of the band, from `5N / 4` to `3N / 2`. Left for the next work on the engine.
+- **Truncated transforms.** The time grows evenly with the size, but the blocks at the cut run point by point, outside the kernels in assembly, and the backward transform needs another algorithm.

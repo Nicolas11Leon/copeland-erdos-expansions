@@ -7,11 +7,15 @@
 //! code; it is the only test in this binary, so that no other test allocates while it
 //! measures.
 //!
-//! A series keeps the powers of one block of its terms, whose number grows as the square root of
-//! the precision. For `n` limbs of precision, on arguments that take each path of the reductions,
-//! as a point and as an interval a few units wide, and for the balls, the peak of the bytes in use
-//! during a call stays below `32 + sqrt(n)` values of `n + 4` limbs, and the call leaves nothing in
-//! use. `ln 2` and `pi / 4` stay in use, at lengths each of twice the limbs of the one before.
+//! Below 1,024 limbs a series keeps the powers of one block of its terms, whose number grows as the
+//! square root of the precision. From there on binary splitting takes most of each argument, its
+//! products go by transforms and two threads share them: the peak is then that of the longest
+//! products, which grows as the precision, and depends on how the threads meet. For `n` limbs of
+//! precision, on arguments that take each path of the reductions, as a point and as an interval a
+//! few units wide, and for the balls, the peak of the bytes in use during a call stays below
+//! `32 + sqrt(n)` values of `n + 4` limbs, and below 160 from 1,024 limbs on, or 80 on one thread;
+//! and the call leaves nothing in use. `ln 2` and `pi / 4` stay in use, at lengths each of twice the
+//! limbs of the one before.
 //!
 //! `cargo test -p ceexp_core --release --test elementary_memory -- --nocapture` prints the
 //! peaks.
@@ -117,10 +121,11 @@ fn elementary_functions_peak_below_a_few_dozen_values() {
     println!("| Function | x | Bits | Peak (B) | Values |");
     println!("| :--- | :--- | ---: | ---: | ---: |");
     let (mut above, mut kept) = (Vec::new(), 0);
-    for bits in [64i64, 256, 1_024, 4_096, 16_384, 65_536] {
+    for bits in [64i64, 256, 1_024, 4_096, 16_384, 65_536, 262_144] {
         let n = bits as usize / 64;
-        // Two arguments at the longest one, for the runs under emulation.
-        let count = if n < 1_024 { arguments.len() } else { 2 };
+        // Fewer arguments at the longest ones, for the runs under emulation.
+        let count = [arguments.len(), 2, 1][(n >= 1_024) as usize + (n >= 4_096) as usize];
+        let most = if n < 1_024 { 32 + n.isqrt() } else { 160 };
         for &(num, den) in &arguments[..count] {
             for width in [0, 3] {
                 let at = bits + 32;
@@ -137,7 +142,7 @@ fn elementary_functions_peak_below_a_few_dozen_values() {
                     let (peak, left) = peak_of(|| call(&x, &ball, bits));
                     let values = peak as f64 / (8 * n) as f64;
                     println!("| {name} | {num}/{den} + {width} | {bits} | {peak} | {values:.1} |");
-                    if left != 0 || peak > (32 + n.isqrt()) * 8 * (n + 4) {
+                    if left != 0 || peak > most * 8 * (n + 4) {
                         above.push(format!(
                             "{name}({num}/{den}) at {bits}: {peak}, {left} left"
                         ));
@@ -147,7 +152,7 @@ fn elementary_functions_peak_below_a_few_dozen_values() {
         }
     }
     assert!(above.is_empty(), "{above:?}");
-    // The two constants up to the length that holds 65,536 bits and their guard bits.
+    // The two constants up to the length that holds 262,144 bits and their guard bits.
     println!("kept: {kept} B");
-    assert!(kept <= 2 * 2 * 8 * 1_280, "{kept} B kept");
+    assert!(kept <= 2 * 2 * 8 * 5_120, "{kept} B kept");
 }

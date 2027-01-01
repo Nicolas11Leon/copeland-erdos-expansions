@@ -19,6 +19,7 @@ from collections.abc import Callable
 from math import isqrt
 
 from ceexp import _backend
+from ceexp.compute import _splitting
 
 Ends = tuple[int, int]
 
@@ -26,7 +27,9 @@ CAP = 128
 KEEP = 1 << 22  # bits of ln 2 and of pi that stay between calls, at most: half a megabyte each
 GRID = 64  # ln and atan have tables at the multiples of 1 / GRID, filled in as they are used
 DIRECT = 640  # up to these bits they start from the table; past them they correct a guess with one exponential, or one sine and cosine
-MPZ_BITS = 400  # from these bits on the kernels work with mpz where gmpy2 is in use
+MPZ_BITS = 400  # from these bits on the kernels and the constants work with mpz where gmpy2 is in use
+SPLIT = 2500, 10_000  # from these bits on, with int and with mpz, binary splitting takes the first bits of the argument of e**x and cos x,
+SPLIT_REST = 32  # those before the place w / SPLIT_REST, and the rest goes by a series of few terms
 
 _kept: dict[tuple[str, int], Ends] = {}  # constant -> (w, floor(2**w constant)), the finest so far
 
@@ -89,9 +92,24 @@ def _steps(w: int) -> int:
     return isqrt(w) // 2 + 2
 
 
+def _split(t: int, w: int, turn: bool) -> tuple[_splitting.Wave, int, int] | None:
+    """The value of ``_splitting.wave`` at ``t / 2**s``, the rest of it, and ``s``: no more than ``_steps(w)``, from 600 bits on. None where
+    the series alone is faster."""
+    zeros = w - t.bit_length()
+    end = _splitting.SHORT + w // SPLIT_REST
+    if w < SPLIT[type(t) is not int] or zeros >= end:
+        return None
+    s = max(0, _splitting.SHORT - zeros)
+    return *_splitting.wave(t >> s, w, end, turn), s
+
+
 def _exp(t: int, w: int, s: int) -> Ends:
     """``2**w exp(t / 2**w)`` for ``0 <= t <= 0.7 * 2**w`` and ``s >= 1``: ``(v, m)``, short by less than ``2**s m``."""
-    x = t >> s
+    parts = _split(t, w, False) if w >= SPLIT[0] else None
+    if parts:
+        wave, x, s = parts
+    else:
+        x = t >> s
     u = x * x >> w
     a = even = odd = 1 << w  # a: the terms of cosh, short by less than 2; odd: sinh(x) / x
     j = 0
@@ -101,27 +119,48 @@ def _exp(t: int, w: int, s: int) -> Ends:
         even += a
         odd += a // (j + 1)
     v = even + (x * odd >> w)
+    if parts:
+        v = _splitting.real(wave, v, 0)
     for _ in range(s):
         v = v * v >> w
-    return v, 2 * j + 8
+    return v, 2 * j + 10
 
 
 def _versin(t: int, w: int, s: int) -> Ends:
     """``2**w (1 - cos(t / 2**w))`` for ``0 <= t <= 2**(w + s)`` and ``t <= 2**(w + 1)``: ``(u, m)``, off by less than ``4**s m``."""
-    y = t * t >> (w + 2 * s)
-    a = plus = y >> 1
-    minus = 0
-    j = 2
-    while a:
-        a = (a * y >> w) // ((j + 1) * (j + 2))
-        minus += a
-        a = (a * y >> w) // ((j + 3) * (j + 4))
-        plus += a
-        j += 4
-    u = plus - minus
+    if w < SPLIT[0] or not (parts := _split(t, w, True)):
+        y = t * t >> (w + 2 * s)
+        a = plus = y >> 1
+        minus = 0
+        j = 2
+        while a:
+            a = (a * y >> w) // ((j + 1) * (j + 2))
+            minus += a
+            a = (a * y >> w) // ((j + 3) * (j + 4))
+            plus += a
+            j += 4
+        u = plus - minus
+        m = (j >> 1) + 4
+    else:
+        wave, x, s = parts
+        cos, sin, m = _cos_sin(x, w)
+        u = (1 << w) - _splitting.real(wave, cos, sin)
     for _ in range(s):  # 1 - cos 2x = 4 u - 2 u**2
         u = (u << 2) - (u * u >> (w - 1))
-    return u, (j >> 1) + 4
+    return u, m
+
+
+def _cos_sin(x: int, w: int) -> tuple[int, int, int]:
+    """``2**w`` times the cosine and the sine of ``x / 2**w < 2**-SHORT``: off by less than the third number less 2."""
+    u = -(x * x >> w)
+    a = even = odd = 1 << w  # odd: sin(x) / x
+    j = 0
+    while a:
+        j += 2
+        a = (a * u >> w) // (j * (j - 1))
+        even += a
+        odd += a // (j + 1)
+    return even, x * odd >> w, j + 2
 
 
 def _sine(u: int, w: int, err: int) -> Ends:

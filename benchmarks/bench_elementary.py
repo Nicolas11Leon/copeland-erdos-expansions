@@ -16,6 +16,8 @@ around them, which ``rust/ceexp_core/examples/calibrate.rs`` times at points of 
 both libraries by those of the kernels. Theirs is one rounded value, and ours the optimal enclosure.
 
 ``--crossovers`` times both methods of ``ln`` and ``atan`` around ``DIRECT``, with what one entry of their tables costs the first time,
+both ways to sum the series of ``exp`` and ``cos`` around ``SPLIT``, with the share of the bits that ``SPLIT_REST`` leaves to each, and
+those of ``e`` and ``ln 2`` around ``_splitting.DIVIDE_E`` and ``DIVIDE_ATANH``,
 and with gmpy2 ``int`` against ``mpz`` around ``MPZ_BITS``. Repeat it on another kind of processor before changing either."""
 
 from __future__ import annotations
@@ -194,25 +196,27 @@ def peers(sizes: list[int], backend: str) -> None:
 def crossovers() -> None:
     from ceexp import _backend
     from ceexp.compute import _elementary as elementary
+    from ceexp.compute import _splitting, constants
 
     def compare(
         name: str,
         sizes: Iterable[int],
-        limits: tuple[int, int],
+        limits: tuple[Any, Any],
         head: list[str],
         calls: Callable[[int], list[Callable[[], Any]]],
         extra: Callable[[int], list[str]] = lambda w: [],
+        module: Any = elementary,
     ) -> None:
         """Both sides of the crossover ``name``. A limit of 0 stands for the size less one: only the step at that size is a correction."""
         rows, wins = [], None
         for w in sizes:
             cells = []
             for limit in limits:
-                with mock.patch.object(elementary, name, limit or w - 1):
+                with mock.patch.object(module, name, limit or w - 1):
                     cells.append(sum(best(call, 0.03) for call in calls(w)) / len(calls(w)))
             wins = None if cells[1] >= cells[0] else wins or w
             rows.append([f"{w:,}", *map(show, cells), f"{cells[0] / cells[1]:.2f}", *extra(w)])
-        print(f"`{name}` = {getattr(elementary, name)}. Here the second way wins from {wins or '—'} bits on.\n")
+        print(f"`{name}` = {getattr(module, name)}. Here the second way wins from {wins or '—'} bits on.\n")
         table(["Bits", *head], rows)
 
     def entry(name: str) -> Callable[[int], list[str]]:
@@ -244,16 +248,44 @@ def crossovers() -> None:
         functions = (elementary.exp, elementary.ln, elementary.atan, elementary.sin_cos, elementary.tan)
         return [lambda fn=fn: fn(n, n + 3, e, w) for fn in functions]
 
+    def series(kernel: Callable[..., Any]) -> Callable[[int], list[Callable[[], Any]]]:
+        def calls(w: int) -> list[Callable[[], Any]]:
+            t = constants._number(random.Random(w).getrandbits(w) * 7 // 10, w)
+            return [lambda: kernel(t, w, elementary._steps(w))]
+
+        return calls
+
+    def sums(sizes: tuple[tuple[int, ...], tuple[int, ...]], number: str) -> None:
+        never, always = (10**9, 10**9), (1, 1)
+        for name, kernel in (("exp", elementary._exp), ("cos", elementary._versin)):
+            head = [f"`{name}`, `{number}`, one series", "First bits by splitting", "Times faster"]
+            compare("SPLIT", sizes[0], (never, always), head, series(kernel))
+        for name, limit, constant in (("e", "DIVIDE_E", constants.e_interval), ("ln 2", "DIVIDE_ATANH", constants.ln2_interval)):
+            head = [f"{name}, `{number}`, by divisions", "By splitting", "Times faster"]
+            compare(limit, sizes[1], (never, always), head, lambda w, f=constant: [lambda: f(w)], module=_splitting)
+        shares, rows = (8, 16, 32, 64, 128), []
+        for name, kernel in (("exp", elementary._exp), ("cos", elementary._versin)):
+            for w in (sizes[0][-2], 2 * sizes[0][-1], 8 * sizes[0][-1]):
+                times = []
+                for share in shares:
+                    with mock.patch.object(elementary, "SPLIT_REST", share):
+                        times.append(best(series(kernel)(w)[0], 0.03))
+                rows.append([f"`{name}`, {w:,}", *map(show, times)])
+        print(f"`SPLIT_REST` = {elementary.SPLIT_REST}: the blocks start in the first bits, one in that many.\n")
+        table([f"`{number}`, bits", *(f"1 in {share}" for share in shares)], rows)
+
     sizes = (256, 384, 512, 640, 768, 900, 1100, 1400)
     with _backend.force_stdlib():
         head = ["`{}`, table", "Correction", "Times faster", "One entry of the table"]
         compare("DIRECT", sizes, (10**9, 0), [head[0].format("ln"), *head[1:]], ln_calls, entry("ln"))
         compare("DIRECT", sizes, (10**9, 0), [head[0].format("atan"), *head[1:]], angle_calls, entry("atan"))
+        sums(((1000, 1500, 2000, 2500, 3000, 4000, 8000), (300, 400, 500, 700, 900, 1200, 2000)), "int")
     if _backend.gmpy2 is None:
         print("`MPZ_BITS`: gmpy2 is not installed.")
         return
     with _backend.force_backend("gmpy2"):
         compare("MPZ_BITS", (200, 300, 400, 500, 640, 1000, 4000), (10**9, 1), ["All functions, `int`", "`mpz`", "Times faster"], every)
+        sums(((4000, 6000, 8000, 10_000, 12_000, 16_000, 32_000), (800, 1200, 2000, 4000, 5000, 6000, 8000)), "mpz")
 
 
 def main() -> None:

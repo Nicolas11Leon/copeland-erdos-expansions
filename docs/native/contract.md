@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 15
+# Native Kernels Contract (`ceexp-core`), Version 16
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -169,7 +169,7 @@ The decimal conversions, in Python and in Rust, scale the endpoints by `5^digits
 
 **Cost of the test.** Below the sizes the test is a few type checks and integer comparisons. On 128-bit operands the public functions take the same time with and without `ceexp-core` loaded, within the noise of the measurement (`--part overhead`).
 
-**`gmpy2`.** No module of `ceexp.compute` uses `gmpy2`: they compute with CPython `int` whether it is installed or not. The thresholds therefore compare Rust with CPython `int`, and there is no `gmpy2` path to keep above a size ([ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md) §4).
+**`gmpy2`.** `interval_ops` does not use `gmpy2`: it computes with CPython `int` whether it is installed or not. The thresholds therefore compare Rust with CPython `int`, and there is no `gmpy2` path to keep above a size ([ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md) §4).
 
 ### Decimal Prediction
 
@@ -219,7 +219,7 @@ Version 4 adds Rust twins of the constants of `ceexp.compute.constants` and of t
 | `sin_cos_interval(x, bits)` | `transcendentals.sin_cos_interval` | pair of dyadic intervals `(sin, cos)` |
 | `pow_real_interval(x, y, bits)` | `transcendentals.pow_real_interval` | dyadic interval |
 
-**Since [version 15](#contract-version-15)** the elementary functions return the optimal enclosure, with other algorithms. What follows on `exp`, `ln`, `atan`, `sin_cos` and `pow_real` describes versions 4 to 14.
+**Since [version 15](#contract-version-15)** the elementary functions return the optimal enclosure, with other algorithms. What follows on `exp`, `ln`, `atan`, `sin_cos` and `pow_real` describes versions 4 to 14. Since 4.3.0 (#558) ln 2 is a sum of three other series, and π and e keep theirs; the three enclosures are the same as before ([sections 4.7 and 7](../elementary_functions.md#47-long-sums)).
 
 ### Dispatch
 
@@ -1318,16 +1318,16 @@ It is the only implementation of these functions in the library. It serves the i
 
 ### Dispatch
 
-A public function forwards a call on the terms of version 4, `tan_interval` included; `sin_interval` and `cos_interval` stay Python wrappers over `sin_cos_interval`. There is no size threshold: from 0 to 65,536 bits every function is faster with `ceexp-core`, `atan` at 127 bits by the least, 1.9 times. Pure-Python time / time with `ceexp-core`, at a point, on an i5-10300H (`benchmarks/bench_elementary.py --backend`):
+A public function forwards a call on the terms of version 4, `tan_interval` included; `sin_interval` and `cos_interval` stay Python wrappers over `sin_cos_interval`. There is no size threshold: from 0 to 65,536 bits every function is faster with `ceexp-core`, `atan` at 127 bits by the least, 1.9 times. Pure-Python time / time with `ceexp-core`, at a point, on the eight threads of an i5-10300H (`benchmarks/bench_elementary.py --backend`), since #558 brought [binary splitting](../elementary_functions.md#47-long-sums) to both:
 
 | Function | 16 bits | 64 | 256 | 1,024 | 4,096 | 16,384 | 65,536 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `exp_interval` | 2.7× | 2.8× | 3.7× | 8.3× | 17.4× | 26.0× | 37.3× |
-| `ln_interval` | 2.4× | 2.3× | 2.7× | 7.8× | 16.4× | 21.2× | 37.2× |
-| `sin_cos_interval` | 3.0× | 3.0× | 3.3× | 7.1× | 17.4× | 26.6× | 39.8× |
-| `tan_interval` | 3.2× | 3.2× | 3.6× | 7.6× | 17.1× | 25.8× | 40.3× |
-| `atan_interval` | 1.9× | 2.1× | 2.4× | 7.7× | 16.4× | 20.9× | 29.2× |
-| `pow_real_interval` | 4.2× | 4.0× | 4.2× | 9.6× | 17.7× | 24.0× | 36.9× |
+| `exp_interval` | 2.8× | 2.9× | 3.5× | 8.2× | 11.0× | 8.2× | 13.4× |
+| `ln_interval` | 2.4× | 2.3× | 2.5× | 7.8× | 10.5× | 7.4× | 11.8× |
+| `sin_cos_interval` | 3.0× | 3.0× | 3.2× | 6.8× | 14.2× | 12.6× | 20.4× |
+| `tan_interval` | 3.3× | 3.3× | 3.8× | 7.6× | 14.3× | 12.6× | 19.8× |
+| `atan_interval` | 1.9× | 2.0× | 2.3× | 7.3× | 13.2× | 11.7× | 16.7× |
+| `pow_real_interval` | 4.3× | 4.1× | 4.2× | 9.3× | 11.0× | 8.0× | 12.5× |
 
 ### Refusals
 
@@ -1337,7 +1337,7 @@ A public function forwards a call on the terms of version 4, `tan_interval` incl
 
 ### Memory
 
-A call for `64 n` bits takes at its peak less than `32 + √n` numbers of `n + 4` limbs, which `rust/ceexp_core/tests/elementary_memory.rs` checks from 64 to 65,536 bits: 14 to 18 kB at 4,096 bits, 74 to 90 at 16,384 and 352 to 418 at 65,536. Beside 4.2.1, `exp` takes about a quarter (60 kB there at 4,096 bits), and so does `ln` but for arguments next to 1, where 4.2.1 had a short series and this one takes up to 1.6 times as much; the sine and the cosine take between 0.7 and 1.4 times as much, and the arctangent between 1.2 and 2.3 times (38 to 57 kB there at 16,384 bits), because it keeps the powers of a block of its series. ln 2 and π/4 stay between calls, 1.3 MB each at most.
+A call for `64 n` bits below 65,536 takes at its peak less than `32 + √n` numbers of `n + 4` limbs. From there on the products go by transforms and two threads share them, and it takes less than 160 such numbers, or 80 on one thread. `rust/ceexp_core/tests/elementary_memory.rs` checks it from 64 to 262,144 bits: up to 17 kB at 4,096 bits, 88 at 16,384, about 600 at 65,536 and 3.7 MB at 262,144, where the peak depends on how the threads meet. Beside 4.2.1, `exp` takes about a quarter (60 kB there at 4,096 bits), and so does `ln` but for arguments next to 1, where 4.2.1 had a short series and this one takes up to 1.6 times as much; the sine and the cosine take between 0.7 and 1.4 times as much, and the arctangent between 1.2 and 2.3 times (38 to 57 kB there at 16,384 bits), because it keeps the powers of a block of its series. ln 2 and π/4 stay between calls, 1.3 MB each at most.
 
 ### Tests
 
@@ -1349,7 +1349,7 @@ A call for `64 n` bits takes at its peak less than `32 + √n` numbers of `n + 4
 
 ### Speed
 
-The kernels without Python around them, on the i5-10300H, and in brackets how many times longer MPFR 4.2.2 (through gmpy2) and `mpmath` 1.4.1 (on numbers of gmpy2) take at the same precision (`benchmarks/bench_elementary.py --peers`):
+The kernels without Python around them, on one thread of the i5-10300H, and in brackets how many times longer MPFR 4.2.2 (through gmpy2) and `mpmath` 1.4.1 (on numbers of gmpy2) take at the same precision, each one with its constants already computed (`benchmarks/bench_elementary.py --peers`). The last three rows are those of #558:
 
 | Bits | `exp` | `ln` | `sin_cos` | `tan` | `atan` | `pow_real` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1361,9 +1361,11 @@ The kernels without Python around them, on the i5-10300H, and in brackets how ma
 | 2,048 | 15 µs (2.7 / 3.1) | 18 µs (1.6 / 2.8) | 15 µs (2.3 / 3.4) | 16 µs (2.4 / 3.4) | 22 µs (3.7 / 3.0) | 34 µs (2.1 / 3.0) |
 | 4,096 | 50 µs (2.8 / 2.9) | 59 µs (1.4 / 2.3) | 50 µs (2.5 / 3.1) | 54 µs (2.4 / 3.1) | 70 µs (3.3 / 4.6) | 114 µs (2.0 / 2.7) |
 | 16,384 | 669 µs (2.2 / 2.7) | 765 µs (1.0 / 1.6) | 671 µs (3.0 / 2.7) | 703 µs (2.9 / 2.7) | 841 µs (2.6 / 3.4) | 1.4 ms (1.5 / 2.1) |
-| 65,536 | 8.2 ms (1.6 / 2.7) | 9.4 ms (0.9 / 1.2) | 8.3 ms (2.4 / 2.7) | 8.7 ms (2.3 / 2.6) | 10.0 ms (2.0 / 3.2) | 17.7 ms (1.2 / 1.9) |
+| 65,536 | 6.0 ms (2.1 / 3.7) | 7.2 ms (1.2 / 1.5) | 7.5 ms (2.6 / 3.0) | 7.8 ms (2.6 / 2.9) | 9.1 ms (2.2 / 3.5) | 13.2 ms (1.6 / 2.5) |
+| 262,144 | 48 ms (2.1 / 5.3) | 58 ms (1.3 / 1.5) | 61 ms (2.5 / 4.2) | 64 ms (2.4 / 4.0) | 76 ms (2.2 / 5.0) | 102 ms (1.8 / 3.3) |
+| 1,048,576 | 317 ms (1.9 / 6.7) | 383 ms (1.2 / 1.3) | 407 ms (2.1 / 5.1) | 423 ms (2.2 / 4.9) | 506 ms (2.1 / 6.4) | 683 ms (1.6 / 3.8) |
 
-Only `ln` at 65,536 bits is behind one of them; #558 brings the methods for such sizes. Four times the bits take 9 to 10 times as long from 1,024 to 4,096 bits, and 12 to 13 times from there on.
+No kernel is behind any of them at any of these sizes; `ln` at 16,384 bits takes the time of MPFR. Four times the bits take 9 to 11 times as long from 1,024 to 4,096 bits, 12 to 13 from there to 16,384, 9 to 11 to 65,536, about 8 to 262,144, and 6.5 to 6.9 to 1,048,576. On eight threads `exp` takes 3.9, 21 and 112 ms in the last three rows, and `ln` 5.0, 26 and 137.
 
 Against 4.2.1 with its own `ceexp-core`, a public call is 1.6 to 5.8 times faster at 16 bits, 3.1 to 9.8 at 64, 17 to 25 at 1,024, 34 to 60 at 4,096 and 53 to 207 at 16,384 (`--against`). Without the [crossing](#crossing-between-python-and-rust), the kernels are 6 to 22 times faster than those of 4.2.1 at 64 bits, and 13 to 83 times from 128 to 4,096.
 
@@ -1604,8 +1606,8 @@ squares, Toom-Cook in three parts, number-theoretic transforms, the transforms t
 products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
 division by halves, the half-gcd and the gcd that uses it. A batch of `rad_batch` takes the
 sieve from a length and up to a spread of its values. The elementary functions halve their
-argument more times the longer it is, and the exponential, `ln` and `atan` change method at a
-length of their own ([algorithms](../elementary_functions.md#8-the-native-kernels)). Each of these thresholds can be
+argument more times the longer it is, and all but the tangent, which is a quotient, change method at
+lengths of their own ([algorithms](../elementary_functions.md#8-the-native-kernels)). Each of these thresholds can be
 overridden when its crate (`ceexp-bigint` for the engine, `ceexp_core` for the rest) is
 compiled, by a variable `CEEXP_TUNE_<NAME>` (`rust/ceexp_bigint/src/tune.rs`), within
 bounds that its tests cover; a value outside them stops the build. No build of the
@@ -1628,6 +1630,7 @@ they draw comes out right.
 | `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
 | `CEEXP_TUNE_HGCD` | 192 | 12 to 8,192 limbs | half-gcd by halves |
 | `CEEXP_TUNE_GCD_DC` | 640 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_NTT_WRAP` | 4 | 0 to 4 | not a size: the sixteenths of the points of a transform by which a product may be longer |
 | `CEEXP_TUNE_NTT_MAT2` | 512 | 8 to 65,536 limbs, in the entries and in a vector | shared transforms of a 2x2 matrix and its vectors (continued fractions) |
 | `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
 | `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 32 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread (past 8, for values at least `2^16` times the mean gap) |
@@ -1636,6 +1639,9 @@ they draw comes out right.
 | `CEEXP_TUNE_EXP_SINH` | 24 | 2 to 1,024 limbs | the exponential through `sinh` |
 | `CEEXP_TUNE_LN_TABLE` | 12 | 4 to 64 limbs | the guess of `ln` comes from its table up to that size, and from `ln` itself past it |
 | `CEEXP_TUNE_ATAN_TABLE` | 20 | 4 to 64 limbs | the same for `atan` |
+| `CEEXP_TUNE_SPLIT_EXP` | 320 | 128 to 65,536 limbs | the exponential takes the first bits of its argument by binary splitting |
+| `CEEXP_TUNE_SPLIT_COS` | 576 | 128 to 65,536 limbs | the same for the sine and the cosine |
+| `CEEXP_TUNE_SPLIT_REST` | 512 | 16 to 8,192 | not a size: those first bits are one in this many, past the halvings of the series |
 
 `CEEXP_TUNE_NTT_MAT2` sets where the continued fractions (`certify_rec_cf`) apply each
 matrix of their half-gcd by transforms that its products share (#349): the entries are
@@ -1647,9 +1653,18 @@ peak heap of `certify_rec_cf` grows by 0.3 % to 1.6 % on the i5-10300H (1.19 MiB
 `3·10^6` digits), as the scratch is no longer held when the certifier reaches its peak.
 The calibration is in `benchmarks/results/calibration_ntt_mat2_x86_64.md`.
 
-`CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
-default, chooses by the tables; 1 never multiplies by transforms; 2 always does from 4,096
-points on.
+A product of `N + e` limbs takes transforms of `N` points, a power of 2, when `e` is at
+most a quarter of `N` (#558): its last limbs wrap onto the first ones, and the product of
+the `e` low limbs of the operands tells them apart
+([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md#amendment-2027-01-01-products-whose-last-limbs-wrap)).
+So the products that take `N` points, a *band*, have from `5N/8 + 1` to `5N/4` limbs. In
+each band up to `2^14` points, the transforms are faster than Toom-3 from one crossing on
+(`CROSSINGS` in `rust/ceexp_bigint/src/ntt.rs`). In the longer bands they are faster
+throughout, and with three threads or more so they are from `2^13` points on.
+
+`CEEXP_TUNE_NTT_MODE` serves the calibration of that table: 0, the default, chooses by it;
+1 never multiplies by transforms; 2 always does from a sum of 3,072 limbs on, with 4,096
+points or more.
 
 `benchmarks/calibrate_thresholds.py` builds the example `calibrate` of `ceexp_core` once per
 candidate value of a threshold, with the values already chosen for those before it, and
@@ -1657,8 +1672,10 @@ runs the builds in alternation, in a new random order each round; each cell is t
 the rounds. Every build must give the same fingerprints of the results. A candidate's score
 is the geometric mean, over the sizes the threshold affects, of its time divided by that of
 the current value; the lowest wins unless it is within 1 % of the current value. The
-transforms are timed against Toom-3 in each band of points, with one thread for the
-sequential table and all of them for the threaded one. A threshold marked *kept* keeps its
+thresholds of the splitting are timed on one thread and on all of them, and both count
+alike: the splitting shares its work among threads, and a batch gives each call one. The
+transforms are timed against Toom-3 in each band: with one thread for the table of
+crossings, and with all of them to confirm that no longer band has one. A threshold marked *kept* keeps its
 value whatever its scores, for the reason that the report gives. `RAD_SIEVE_SPREAD` is one
 since #348: its value of 32 was measured against 4.0.0 on every shape of batch of that
 ticket, in every order and from 1 to `2^47`, while the workload of its step holds
@@ -1672,7 +1689,7 @@ Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.
 eight thresholds of the products, divisions and gcds keep the values they had, each within
 1 % of its best candidate; `RAD_SIEVE_MIN` goes from 64 to 4 (batches of 4 to 48 values take
 0.07 to 0.68 of the time); the crossings of the transforms move by 1 to 11 %
-(`SEQUENTIAL_FROM` and `THREADED_FROM` in `rust/ceexp_bigint/src/ntt.rs`). On aarch64 (the CI job
+(two tables then, with one thread and with three or more). On aarch64 (the CI job
 `calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
 `benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
 `RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes
@@ -1688,6 +1705,13 @@ the i5-10300H and on a Neoverse N2
 (`benchmarks/results/calibration_elementary_x86_64.md` and `_aarch64.md`), each within 1 % of
 its best candidate. The curves are flat near them: from 6 to 10 halvings of the exponential,
 or from 16 to 28 limbs in the table of `atan`, the time moves by about 2 % at most on both.
+
+The four of the long arguments (#558) keep theirs too, on the i5-10300H
+(`benchmarks/results/calibration_long_x86_64.md`), and each is the best of its candidates.
+`SPLIT_EXP` may go from 256 to 384 limbs and `SPLIT_COS` from 448 to 704 with the time within
+1 %. With `NTT_WRAP` at 0, the products that may wrap take 1.3 times as long. The bands of
+`CROSSINGS` were measured again as well, since each one now reaches further.
+
 With `--new` the script measures only the thresholds without a result for the kind of
 processor at hand in `benchmarks/results/calibration_*.json`: the CI job `calibrate (aarch64)`
 runs it.

@@ -35,17 +35,27 @@
 //! - **Garner's method.** `c = r1 + p1 (y2 + p2 y3)`, with `y2 = (r2 - r1) / p1 mod p2` and
 //!   `y3 = (r3 - r1 - p1 y2) / (p1 p2) mod p3`, is below `p1 p2 p3`, so it is `c_i`
 //!   itself: three limbs, added into the product with their carries.
+//! - **Limbs that wrap.** `N` is a power of 2, and a product a few limbs longer would take
+//!   twice the points. A product `P` of `N + e` limbs takes `N` points all the same when `e`
+//!   is at most a quarter of them ([`points`]): coefficient `N + i` adds to coefficient `i`.
+//!   With `B = 2^64` and `T = sum of c_(N + i) B^i`, the sum of the `N` coefficients at their
+//!   places is `S = P - (B^N - 1) T`. As `B^N T <= P`, `T` has `e` limbs at most, and as
+//!   `e <= N`, `T = (S - P) mod B^e`, where `P mod B^e` comes from one more product, that of
+//!   the `e` low limbs of the operands. Then `P = S - T + B^N T` ([`unwrap_limbs`]). The
+//!   coefficients keep their bound: neither operand has more than `N` limbs, so that a limb
+//!   of the shorter one meets at most one limb of the longer in each.
 //!
 //! Each prime takes `3N` limbs of the scratch, for its table (the roots and their factors)
-//! and its two transforms, so a product takes `9N` limbs and a square `6N`. From
-//! [`PARALLEL_LEN`] points on, the three primes run on threads of the pool that a host lent
-//! to the engine ([`crate::threads`]); the result does not depend on it.
+//! and its two transforms, so a product takes `9N` limbs and a square `6N`, besides what the
+//! product of the low limbs takes when some wrap. From [`PARALLEL_LEN`] points on, the three
+//! primes run on threads of the pool that a host lent to the engine ([`crate::threads`]), and
+//! the product of the low limbs beside them; the result does not depend on it.
 //!
 //! [`MAX_BITS`]: super::MAX_BITS
 
 // Three-prime Number Theoretic Transform with Shoup butterflies and Garner reconstruction
 // (non-personal workshop alias: "Molino NTT"; classical NTT/Garner, zero external deps).
-use super::raw::increment;
+use super::raw::{decrement, increment};
 use crate::threads;
 use crate::tune::tuned;
 
@@ -54,55 +64,39 @@ use crate::tune::tuned;
 /// which waking the threads of the pool would take too large a share.
 pub(super) const PARALLEL_LEN: usize = 8_192;
 
-/// The points of the transforms of the first band of [`SEQUENTIAL_FROM`].
+/// The points of the transforms of the first band of [`CROSSINGS`].
 const MIN_POINTS: usize = 4_096;
 
-/// In a table of crossings, a band of sizes where the transforms are never faster.
-const NEVER: usize = usize::MAX;
+/// Sixteenths of the points of the transforms of a product that the limbs beyond them may
+/// take, and wrap ([`points`]): a quarter of the points, the most that the scratch allows
+/// ([`mul_scratch_len`]).
+const WRAP: usize = tuned(option_env!("CEEXP_TUNE_NTT_WRAP"), 4, 0, 4);
 
-/// For transforms of `2^12`, `2^13`, `2^14` and `2^15` points, with the three primes one
-/// after the other: the least `an + bn` of a product, then of a square, that is faster by
-/// transforms than by Toom-3. The transforms cost about the same throughout a band of
-/// sizes that takes the same `N`, and Toom-3 grows within it, so each band has one
-/// crossing at most; from `2^16` points on, the transforms are faster throughout.
-/// Calibrated on the i5-10300H with the butterflies of AVX2 (#309,
-/// `benchmarks/calibrate_thresholds.py`), within a few percent of the crossings of #299;
-/// in the first band the squares crossed only at its last size, 4,096, so they stay with
-/// Toom-3 there. On aarch64 (a Neoverse V3 of GitHub's ARM runners, #309) the transforms
-/// cross earlier, and from `2^15` points on they are faster almost throughout.
-const SEQUENTIAL_FROM: [[usize; 2]; 4] = if cfg!(target_arch = "aarch64") {
-    [
-        [3_500, 3_700],
-        [5_800, 6_300],
-        [9_200, 9_900],
-        [16_400, 16_400],
-    ]
+/// For transforms of `2^12`, `2^13` and `2^14` points, with the three primes one after the
+/// other: the least `an + bn` of a product, then of a square, that is faster by transforms
+/// than by Toom-3, where the sums of a band, those that take the same points ([`points`]),
+/// go from `5N / 8 + 1` to `5N / 4`. The transforms cost about the same up to `N` and little
+/// more with the limbs that wrap, and Toom-3 grows within the band, so each band has one
+/// crossing at most; from `2^15` points on, the transforms are faster throughout.
+/// Calibrated on the i5-10300H with the butterflies of AVX2 (`benchmarks/calibrate_thresholds.py`).
+/// On aarch64 (a Neoverse V3 of GitHub's ARM runners, #309) the transforms cross earlier,
+/// and they are faster from the first sum of the third band.
+const CROSSINGS: [[usize; 2]; 3] = if cfg!(target_arch = "aarch64") {
+    [[3_500, 3_700], [5_800, 6_300], [10_241, 10_241]]
 } else {
-    [
-        [3_900, NEVER],
-        [6_200, 7_100],
-        [11_100, 10_900],
-        [16_800, 18_100],
-    ]
+    [[3_800, 4_300], [6_200, 6_800], [10_800, 10_900]]
 };
 
-/// The same from [`PARALLEL_LEN`] points on, with the primes on three threads or more,
-/// for transforms of `2^13` points; from `2^14` points on, the transforms are faster
-/// throughout. The threads make these timings noisier: the runs of #299 put the crossings
-/// between 4,200 and 4,600 limbs for products, and 4,300 and 4,500 for squares, and the
-/// calibration of #309, on a quiet machine, at 4,098 and 4,180; on aarch64 it put both at
-/// 4,098, the first size of the band.
-const THREADED_FROM: [[usize; 2]; 1] = if cfg!(target_arch = "aarch64") {
-    [[4_100, 4_100]]
-} else {
-    [[4_100, 4_200]]
-};
+/// With the primes on this many threads or more, the transforms of [`PARALLEL_LEN`] points
+/// or more are faster than Toom-3 throughout: those of `2^13` points already at 4,100 limbs
+/// in all on both processors of [`CROSSINGS`] (#309).
+const THREADS: usize = 3;
 
 /// From this many limbs on, in the entries of a matrix and in the longer component of a
 /// vector, the four products of the vector share their transforms ([`mat2_vector`]), and
 /// those of the entries are shared by all such vectors. Each block of the vector then takes
 /// four transforms per prime where its four products would take twelve, so the transforms
-/// pay well below the sizes at which one product goes by them ([`SEQUENTIAL_FROM`]). Under
+/// pay well below the sizes at which one product goes by them ([`CROSSINGS`]). Under
 /// Miri, from 8 limbs, so that its short tests take both paths.
 pub(super) const MAT2_FROM: usize = if cfg!(miri) {
     8
@@ -110,36 +104,32 @@ pub(super) const MAT2_FROM: usize = if cfg!(miri) {
     tuned(option_env!("CEEXP_TUNE_NTT_MAT2"), 512, 8, 65_536)
 };
 
-/// How [`faster`] chooses, for the calibration of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`]
-/// (`crate::tune`): 0, by the tables; 1, never by transforms; 2, by transforms whenever they
-/// take [`MIN_POINTS`] points or more, from `an + bn = MIN_POINTS / 2 + 2` on.
+/// How [`points_if_faster`] chooses, for the calibration of [`CROSSINGS`] (`crate::tune`): 0,
+/// by the table; 1, never by transforms; 2, always from `an + bn = 3 MIN_POINTS / 4` on, with
+/// [`MIN_POINTS`] points or more. Below, they are the slower on every processor measured, and
+/// the products of the low limbs of those that wrap should not take them.
 const MODE: usize = if cfg!(miri) {
     0
 } else {
     tuned(option_env!("CEEXP_TUNE_NTT_MODE"), 0, 0, 2)
 };
 
-/// The least `an + bn` of a product, then of a square, that may go by transforms: the
-/// least crossing of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`], or the least that takes
-/// [`MIN_POINTS`] points when [`MODE`] is 2.
+/// The least `an + bn` of a product, then of a square, that may go by transforms: the least
+/// of [`CROSSINGS`], or the first that takes [`PARALLEL_LEN`] points where there are
+/// [`THREADS`]; or that of [`MODE`] 2.
 pub(super) const FIRST_SUM: [usize; 2] = if MODE == 2 {
-    [MIN_POINTS / 2 + 2; 2]
+    [3 * MIN_POINTS / 4; 2]
 } else {
     [least_crossing(0), least_crossing(1)]
 };
 
-/// The least crossing in `column` of the two tables.
+/// The least crossing in `column` of the table, and of the threads.
 const fn least_crossing(column: usize) -> usize {
-    let mut least = NEVER;
+    let mut least = most_limbs(PARALLEL_LEN / 2, true) + 1;
     let mut i = 0;
-    while i < SEQUENTIAL_FROM.len() + THREADED_FROM.len() {
-        let from = if i < SEQUENTIAL_FROM.len() {
-            SEQUENTIAL_FROM[i][column]
-        } else {
-            THREADED_FROM[i - SEQUENTIAL_FROM.len()][column]
-        };
-        if from < least {
-            least = from;
+    while i < CROSSINGS.len() {
+        if CROSSINGS[i][column] < least {
+            least = CROSSINGS[i][column];
         }
         i += 1;
     }
@@ -517,90 +507,179 @@ const BIAS: [u64; 3] = [
 /// `2^155` is `2^27` in the third limb of a coefficient.
 const BIAS_LIMB: u64 = 1 << 27;
 
-/// The number of points of the transforms of a product of `limbs` limbs: a power of 2 at
-/// least `limbs - 1`, the length of the convolution, and at least 2.
+/// The least number of points that holds the convolution of a product of `limbs` limbs: a
+/// power of 2 at least `limbs - 1`, its length, and at least 2.
 fn transform_len(limbs: usize) -> usize {
     (limbs - 1).next_power_of_two().max(2)
 }
 
+/// The most limbs of a product that takes transforms of `n` points, on [`THREADS`] threads or
+/// more when `threaded`: the `n + 1` whose convolution they hold, and from [`MIN_POINTS`] on
+/// those that wrap besides, [`WRAP`] sixteenths of the points. Half as many wrap where the
+/// transforms of `2n` points would run on threads and those of `n` do not: both then take
+/// about the same time, and the shorter ones about half the work.
+const fn most_limbs(n: usize, threaded: bool) -> usize {
+    let wrap = n * WRAP / if threaded && n < PARALLEL_LEN { 32 } else { 16 };
+    if n >= MIN_POINTS && wrap > 1 {
+        n + wrap
+    } else {
+        n + 1
+    }
+}
+
+/// The points of the transforms of a product of `limbs` limbs in all, for as many threads as
+/// [`most_limbs`]: the least power of 2 that takes them.
+fn points(limbs: usize, threaded: bool) -> usize {
+    let n = transform_len(limbs);
+    if limbs <= most_limbs(n / 2, threaded) {
+        n / 2
+    } else {
+        n
+    }
+}
+
+/// How many limbs of a product of `limbs` limbs wrap around `n` points: none when its
+/// convolution, one coefficient shorter, fits them.
+fn wrapped(limbs: usize, n: usize) -> usize {
+    if limbs > n + 1 { limbs - n } else { 0 }
+}
+
 /// Whether a product of `sum` limbs in all, or a square when `square`, may go by
-/// transforms, as [`faster`] decides for it: from [`FIRST_SUM`] on, so that the scratch of
-/// a product, which must hold that of either method, grows with its operands.
+/// transforms, as [`points_if_faster`] decides for it: from [`FIRST_SUM`] on, so that the
+/// scratch of a product, which must hold that of either method, grows with its operands.
 pub(super) fn possible(sum: usize, square: bool) -> bool {
     sum >= FIRST_SUM[usize::from(square)]
 }
 
-/// Whether a product of `an` by `bn` limbs, or the square of `an` limbs when `square`, is
-/// faster by transforms than by Toom-3, from the crossings of [`SEQUENTIAL_FROM`], or of
-/// [`THREADED_FROM`] when the primes will run on three threads or more of the lent pool.
-pub(super) fn faster(an: usize, bn: usize, square: bool) -> bool {
-    faster_with(an, bn, square, threads::width)
+/// The points of the transforms of a product of `an` by `bn` limbs, or of the square of `an`
+/// limbs when `square`, when they are faster than Toom-3: from its crossing in [`CROSSINGS`]
+/// on, or from [`PARALLEL_LEN`] points on where the lent pool has [`THREADS`]. Neither
+/// operand is longer than twice the other.
+pub(super) fn points_if_faster(an: usize, bn: usize, square: bool) -> Option<usize> {
+    points_for(an + bn, square, threads::width)
 }
 
-/// [`faster`] for a pool of `width()` threads, which it reads only for transforms of
-/// [`PARALLEL_LEN`] points or more.
-fn faster_with(an: usize, bn: usize, square: bool, width: impl FnOnce() -> usize) -> bool {
-    let sum = an + bn;
+/// [`points_if_faster`] for `sum` limbs in all and a pool of `width()` threads, which it
+/// reads only for products that may go by transforms.
+fn points_for(sum: usize, square: bool, width: impl FnOnce() -> usize) -> Option<usize> {
     if !possible(sum, square) || MODE == 1 {
-        return false;
+        return None;
     }
-    if MODE == 2 {
-        return true;
-    }
-    let n = transform_len(sum);
-    let (from, first): (&[[usize; 2]], usize) = if n >= PARALLEL_LEN && width() >= 3 {
-        (&THREADED_FROM, PARALLEL_LEN)
-    } else {
-        (&SEQUENTIAL_FROM, MIN_POINTS)
-    };
+    let threaded = width() >= THREADS;
+    let n = points(sum, threaded);
     // From `FIRST_SUM` on, `n` is at least `MIN_POINTS`.
-    let band = (n.trailing_zeros() - first.trailing_zeros()) as usize;
-    from.get(band)
-        .is_none_or(|from| sum >= from[usize::from(square)])
+    let band = (n.trailing_zeros() - MIN_POINTS.trailing_zeros()) as usize;
+    let faster = MODE == 2
+        || (threaded && n >= PARALLEL_LEN)
+        || CROSSINGS
+            .get(band)
+            .is_none_or(|from| sum >= from[usize::from(square)]);
+    faster.then_some(n)
+}
+
+/// The points of the transforms of [`join`] for a numerator of `len` limbs.
+pub(super) fn join_points(len: usize) -> usize {
+    points(len, threads::width() >= THREADS)
 }
 
 /// The scratch, in limbs, of [`mul`] for operands of `an` and `bn` limbs: `9N`, for
-/// transforms of `N` points. It grows with `an + bn`.
+/// transforms of `N` points, and the product of the low limbs, with its scratch, when some
+/// wrap. It grows with `an + bn`, and holds what either number of points takes that
+/// [`points`] may choose. The larger one is `2N` where no limb wraps; there `18N` limbs hold
+/// the `9N`, the `2e <= N / 2` and the scratch of a product of `2e` limbs in all, at most
+/// `9N / 2`, of the other.
 pub(super) fn mul_scratch_len(an: usize, bn: usize) -> usize {
-    9 * transform_len(an + bn)
+    let n = points(an + bn, true);
+    let e = wrapped(an + bn, n);
+    9 * n + low_scratch_len(e, super::mul::mul_scratch_len)
 }
 
-/// The scratch, in limbs, of [`sqr`] for an operand of `n` limbs: `6N`.
+/// The scratch, in limbs, of [`sqr`] for an operand of `n` limbs: as that of [`mul`], with
+/// `6N` for the transforms.
 pub(super) fn sqr_scratch_len(n: usize) -> usize {
-    6 * transform_len(2 * n)
+    let points = points(2 * n, true);
+    let e = wrapped(2 * n, points);
+    6 * points + low_scratch_len(e, |e, _| super::mul::sqr_scratch_len(e))
 }
 
-/// The scratch, in limbs, of [`join`] for a numerator of `len` limbs: `15N`, for transforms
-/// of `N` points.
-pub(super) fn join_scratch_len(len: usize) -> usize {
-    15 * transform_len(len)
+/// The scratch of the product of the `e` low limbs of two operands, with its `2e` limbs:
+/// none when no limb wraps.
+fn low_scratch_len(e: usize, scratch_len: impl Fn(usize, usize) -> usize) -> usize {
+    if e == 0 { 0 } else { 2 * e + scratch_len(e, e) }
 }
 
-/// Runs the work of the three primes: on threads of the lent pool when `parallel` and a
-/// pool is lent, and one after the other otherwise.
+/// The scratch, in limbs, of [`join`] for a numerator of `len` limbs and transforms of `n`
+/// points: `15N`, and the products of the low limbs when some wrap, one after the other,
+/// with the sum of two.
+pub(super) fn join_scratch_len(len: usize, n: usize) -> usize {
+    let e = wrapped(len, n);
+    15 * n + e + low_scratch_len(e, super::mul::mul_scratch_len)
+}
+
+/// Runs `a` and `b`: on threads of the lent pool when `parallel` and a pool is lent, and one
+/// after the other otherwise.
+fn both(parallel: bool, a: impl FnOnce() + Send, b: impl FnOnce() + Send) {
+    if parallel {
+        threads::join(a, b);
+    } else {
+        a();
+        b();
+    }
+}
+
+/// Runs the work of the three primes, as [`both`] does.
 fn for_each_prime<A, B, C>(parallel: bool, a: A, b: B, c: C)
 where
     A: FnOnce() + Send,
     B: FnOnce() + Send,
     C: FnOnce() + Send,
 {
-    if parallel {
-        threads::join(a, || threads::join(b, c));
-    } else {
-        a();
-        b();
-        c();
-    }
+    both(parallel, a, || both(parallel, b, c));
 }
 
-/// `rp = ap bp`, for `ap.len() + bp.len() == rp.len()`, both at least one limb, with at
-/// least [`mul_scratch_len`] limbs of `scratch`.
-pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
+/// `rp = P`, a product of `n + e` limbs, where `rp` holds `S`, the sum of the coefficients of
+/// its cyclic convolution of `n` points at their places, and `low` the `e` low limbs of `P`,
+/// for `0 < e <= n`.
+///
+/// `T = (S - P) mod B^e` is the sum of the coefficients that wrapped, and
+/// `P = S - T + B^n T`. The low limbs of `S - T` are those of `P`, and `S - T`, the sum of the
+/// first `n` coefficients of `P`, is not negative: the borrow of `S - P` out of its low limbs
+/// is that of `S - T`, and stops in the limbs above.
+fn unwrap_limbs(rp: &mut [u64], n: usize, low: &[u64]) {
+    let e = low.len();
+    debug_assert!(0 < e && e <= n && rp.len() == n + e);
+    let (head, tail) = rp.split_at_mut(e);
+    if crate::asm::sub_n_in(head, low) != 0 {
+        let borrow = decrement(tail);
+        debug_assert_eq!(borrow, 0, "unwrap_limbs: the low limbs are not those of P");
+    }
+    let carry = crate::asm::add_n_in(&mut tail[n - e..], head);
+    debug_assert_eq!(carry, 0, "unwrap_limbs: the product outgrew its limbs");
+    head.copy_from_slice(low);
+}
+
+/// `product = a b mod B^e` in its `e` low limbs, for the operands of a product of which `e`
+/// limbs wrap, with `2e` limbs of `product` and the scratch of a product of `e` by `e`.
+fn low_product(product: &mut [u64], a: &[u64], b: &[u64], scratch: &mut [u64]) {
+    let e = product.len() / 2;
+    let (a, b) = (&a[..e.min(a.len())], &b[..e.min(b.len())]);
+    let (a, b) = if a.len() < b.len() { (b, a) } else { (a, b) };
+    let (rp, rest) = product.split_at_mut(a.len() + b.len());
+    super::mul::mul(rp, a, b, scratch);
+    rest.fill(0);
+}
+
+/// `rp = ap bp`, for `ap.len() + bp.len() == rp.len()`, both at least one limb, by
+/// transforms of `n` points, a power of 2 that neither operand outgrows, with at least
+/// [`mul_scratch_len`] limbs of `scratch` for the points that [`points`] chooses.
+pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], n: usize, scratch: &mut [u64]) {
     debug_assert!(!ap.is_empty() && !bp.is_empty() && rp.len() == ap.len() + bp.len());
-    let n = transform_len(rp.len());
+    debug_assert!(ap.len() <= n && bp.len() <= n);
     let (room1, rest) = scratch.split_at_mut(3 * n);
     let (room2, rest) = rest.split_at_mut(3 * n);
-    let room3 = &mut rest[..3 * n];
+    let (room3, rest) = rest.split_at_mut(3 * n);
+    let e = wrapped(rp.len(), n);
+    let (low, rest) = rest.split_at_mut(2 * e);
     // In each room: the table, the transform of `a`, then that of `b`.
     let transform = |prime: &Prime, room: &mut [u64]| {
         let (table, rest) = room.split_at_mut(n);
@@ -612,17 +691,31 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
         prime.pointwise(fa, fb);
         prime.backward(fa, table);
     };
-    for_each_prime(
-        n >= PARALLEL_LEN,
-        || transform(&PRIMES[0], &mut *room1),
-        || transform(&PRIMES[1], &mut *room2),
-        || transform(&PRIMES[2], &mut *room3),
+    let parallel = n >= PARALLEL_LEN;
+    both(
+        parallel && e > 0,
+        || {
+            for_each_prime(
+                parallel,
+                || transform(&PRIMES[0], &mut *room1),
+                || transform(&PRIMES[1], &mut *room2),
+                || transform(&PRIMES[2], &mut *room3),
+            );
+        },
+        || {
+            if e > 0 {
+                low_product(low, ap, bp, rest);
+            }
+        },
     );
     // The tables are spent: the scratch of Garner's method.
     let (middle, residues1) = room1.split_at_mut(n);
     let (high, residues2) = room2.split_at_mut(n);
     let residues = [&residues1[..n], &residues2[..n], &room3[n..2 * n]];
     garner(rp, residues, middle, high);
+    if e > 0 {
+        unwrap_limbs(rp, n, &low[..e]);
+    }
 }
 
 /// `num = n1 d2 + n2 d1` and `den = d1 d2`, the sum of the fractions `n1 / d1` and
@@ -634,21 +727,23 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
 /// The primes run on threads of the pool from [`PARALLEL_LEN`] points on, and below when
 /// `parallel`, as the product trees ask where the three products would run side by side.
 ///
-/// The operands have at least one limb each, `den.len() == d1.len() + d2.len()`, and
+/// The operands have from one limb to `n`, `den.len() == d1.len() + d2.len()`, and
 /// `num.len()` is one more than the longest of the three products, which the numerator
-/// may outgrow by one bit; `scratch` has at least [`join_scratch_len`]`(num.len())` limbs.
-/// The transforms have `N` points for a convolution of `num.len() - 1` coefficients, the
-/// last of them zero, so that Garner's method writes every limb of `num`; a coefficient
-/// of the numerator is below `2 min 2^128`, for the shorter operand of `min` limbs, far
-/// below the product of the primes.
+/// may outgrow by one bit; `scratch` has at least [`join_scratch_len`]`(num.len(), n)` limbs.
+/// The `n` points of the transforms, those of [`join_points`], hold a convolution of
+/// `num.len() - 1` coefficients, the last of them zero, so that Garner's method writes every
+/// limb of `num`, or the limbs of `num` beyond them wrap, at most `n` of them, and then
+/// those of `den` may as well. A coefficient of the numerator is below `2 min 2^128`, for
+/// the shorter operand of `min` limbs, far below the product of the primes.
 pub(super) fn join(
     num: &mut [u64],
     den: &mut [u64],
     [n1, d1, n2, d2]: [&[u64]; 4],
+    n: usize,
     scratch: &mut [u64],
     parallel: bool,
 ) {
-    debug_assert!([n1, d1, n2, d2].iter().all(|x| !x.is_empty()));
+    debug_assert!([n1, d1, n2, d2].iter().all(|x| (1..=n).contains(&x.len())));
     debug_assert!(den.len() == d1.len() + d2.len());
     debug_assert!(
         num.len()
@@ -657,10 +752,12 @@ pub(super) fn join(
                 .max(den.len())
                 + 1
     );
-    let n = transform_len(num.len());
     let (room1, rest) = scratch.split_at_mut(5 * n);
     let (room2, rest) = rest.split_at_mut(5 * n);
-    let room3 = &mut rest[..5 * n];
+    let (room3, rest) = rest.split_at_mut(5 * n);
+    let (e, e_den) = (wrapped(num.len(), n), wrapped(den.len(), n));
+    let (num_low, rest) = rest.split_at_mut(e);
+    let (product, rest) = rest.split_at_mut(2 * e);
     // In each room: the table, then the transforms of n1, d1, n2 and d2. The numerators
     // carry the scale, which the denominator takes in its points.
     let transform = |prime: &Prime, room: &mut [u64]| {
@@ -678,11 +775,29 @@ pub(super) fn join(
         prime.backward(f_n1, table);
         prime.backward(f_d1, table);
     };
-    for_each_prime(
-        parallel || n >= PARALLEL_LEN,
-        || transform(&PRIMES[0], &mut *room1),
-        || transform(&PRIMES[1], &mut *room2),
-        || transform(&PRIMES[2], &mut *room3),
+    let parallel = parallel || n >= PARALLEL_LEN;
+    both(
+        parallel && e > 0,
+        || {
+            for_each_prime(
+                parallel,
+                || transform(&PRIMES[0], &mut *room1),
+                || transform(&PRIMES[1], &mut *room2),
+                || transform(&PRIMES[2], &mut *room3),
+            );
+        },
+        || {
+            if e > 0 {
+                low_product(product, n1, d2, rest);
+                num_low.copy_from_slice(&product[..e]);
+                low_product(product, n2, d1, rest);
+                // The carry out is worth `B^e`.
+                crate::asm::add_n_in(num_low, &product[..e]);
+            }
+            if e_den > 0 {
+                low_product(&mut product[..2 * e_den], d1, d2, rest);
+            }
+        },
     );
     // The table and the transform of n2 of the first room are spent: the scratch of
     // Garner's method, for one result and then the other.
@@ -698,16 +813,24 @@ pub(super) fn join(
     ];
     garner(num, [&*num1, num2, num3], middle, high);
     garner(den, [&*den1, den2, den3], middle, high);
+    if e > 0 {
+        unwrap_limbs(num, n, num_low);
+    }
+    if e_den > 0 {
+        unwrap_limbs(den, n, &product[..e_den]);
+    }
 }
 
-/// `rp = ap^2`, for `rp.len() == 2 ap.len()`, with at least [`sqr_scratch_len`] limbs of
-/// `scratch`.
-pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
-    debug_assert!(!ap.is_empty() && rp.len() == 2 * ap.len());
-    let n = transform_len(rp.len());
+/// `rp = ap^2`, for `rp.len() == 2 ap.len()`, by transforms of `n` points, a power of 2 that
+/// the operand does not outgrow, with at least [`sqr_scratch_len`] limbs of `scratch` for the
+/// points that [`points`] chooses.
+pub(super) fn sqr(rp: &mut [u64], ap: &[u64], n: usize, scratch: &mut [u64]) {
+    debug_assert!(!ap.is_empty() && rp.len() == 2 * ap.len() && ap.len() <= n);
     let (room1, rest) = scratch.split_at_mut(2 * n);
     let (room2, rest) = rest.split_at_mut(2 * n);
-    let room3 = &mut rest[..2 * n];
+    let (room3, rest) = rest.split_at_mut(2 * n);
+    let e = wrapped(rp.len(), n);
+    let (low, rest) = rest.split_at_mut(2 * e);
     let transform = |prime: &Prime, room: &mut [u64]| {
         let (table, fa) = room.split_at_mut(n);
         prime.roots(table);
@@ -716,15 +839,29 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
         prime.pointwise_square(fa, k, ks);
         prime.backward(fa, table);
     };
-    for_each_prime(
-        n >= PARALLEL_LEN,
-        || transform(&PRIMES[0], &mut *room1),
-        || transform(&PRIMES[1], &mut *room2),
-        || transform(&PRIMES[2], &mut *room3),
+    let parallel = n >= PARALLEL_LEN;
+    both(
+        parallel && e > 0,
+        || {
+            for_each_prime(
+                parallel,
+                || transform(&PRIMES[0], &mut *room1),
+                || transform(&PRIMES[1], &mut *room2),
+                || transform(&PRIMES[2], &mut *room3),
+            );
+        },
+        || {
+            if e > 0 {
+                super::mul::sqr(low, &ap[..e], rest);
+            }
+        },
     );
     let (middle, residues1) = room1.split_at_mut(n);
     let (high, residues2) = room2.split_at_mut(n);
     garner(rp, [residues1, residues2, &room3[n..]], middle, high);
+    if e > 0 {
+        unwrap_limbs(rp, n, &low[..e]);
+    }
 }
 
 /// The points of the transforms of [`mat2_prepare`] for entries of at most `a` limbs,
@@ -959,9 +1096,12 @@ fn garner_signed(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high
     );
 }
 
-/// Writes to `rp` the product whose convolution has `rp.len() - 1` coefficients, from the
+/// Writes to `rp` the sum of the coefficients of a product at their places, from the
 /// backward transforms of its three primes, of `N` points each: coefficient `i` is at
-/// `-i mod N`, below `2p`. `middle` and `high`, of `N` limbs each, are scratch.
+/// `-i mod N`, below `2p`. They are the `rp.len() - 1` coefficients of its convolution, and
+/// their sum the product, when they fit the points; otherwise they are the `N` of its
+/// cyclic convolution ([`unwrap_limbs`]). `middle` and `high`, of `N` limbs each, are
+/// scratch.
 ///
 /// Each coefficient, of three limbs, goes to limbs `i`, `i + 1` and `i + 2`: the first
 /// limbs into `rp`, the second and third into `middle` and `high`, which then add into
@@ -970,7 +1110,7 @@ fn garner_signed(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high
 /// coefficients split in three parts for the threads.
 fn garner(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high: &mut [u64]) {
     let n = residues[0].len();
-    let coefficients = rp.len() - 1;
+    let coefficients = n.min(rp.len() - 1);
     let (low, top) = rp.split_at_mut(coefficients);
     let (middle, high) = (&mut middle[..coefficients], &mut high[..coefficients]);
     if n >= PARALLEL_LEN {
@@ -993,12 +1133,19 @@ fn garner(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high: &mut 
     } else {
         coefficients_from::<false>(0, residues, low, middle, high);
     }
-    top[0] = 0;
-    let carry = crate::asm::add_n_in(&mut rp[1..], middle);
-    debug_assert_eq!(carry, 0, "garner: the product outgrew its limbs");
-    // The last coefficient, a product of two limbs, has no third limb.
-    debug_assert_eq!(high[coefficients - 1], 0);
-    let carry = crate::asm::add_n_in(&mut rp[2..], &high[..coefficients - 1]);
+    top.fill(0);
+    // The sum of `N` coefficients of less than three limbs, as the product, ends at limb
+    // `N + 1`; without wrapping, the last coefficient is a product of two limbs, and the
+    // product ends one limb before.
+    let end = rp.len().min(coefficients + 2);
+    let carry = crate::asm::add_n_in(&mut rp[1..=coefficients], middle);
+    if let Some(limb) = rp.get_mut(coefficients + 1) {
+        *limb = carry;
+    } else {
+        debug_assert_eq!(carry, 0, "garner: the product outgrew its limbs");
+        debug_assert_eq!(high[coefficients - 1], 0);
+    }
+    let carry = crate::asm::add_n_in(&mut rp[2..end], &high[..end - 2]);
     debug_assert_eq!(carry, 0, "garner: the product outgrew its limbs");
 }
 
@@ -1115,24 +1262,37 @@ mod tests {
         rp
     }
 
-    /// `ap bp` by transforms, with a guard limb after the scratch.
-    fn by_transforms(ap: &[u64], bp: &[u64]) -> Vec<u64> {
-        let mut rp = vec![0; ap.len() + bp.len()];
-        let len = mul_scratch_len(ap.len(), bp.len());
+    /// `ap bp` by transforms of `n` points, into a result that starts with garbage, with a
+    /// guard limb after the scratch.
+    fn by_points(ap: &[u64], bp: &[u64], n: usize) -> Vec<u64> {
+        let mut rp = vec![0x5a5a; ap.len() + bp.len()];
+        let e = wrapped(rp.len(), n);
+        let len = 9 * n + low_scratch_len(e, crate::mul::mul_scratch_len);
         let mut scratch = vec![0xbeef; len + 1];
-        mul(&mut rp, ap, bp, &mut scratch[..len]);
+        mul(&mut rp, ap, bp, n, &mut scratch[..len]);
         assert_eq!(scratch[len], 0xbeef, "a write past the scratch");
         rp
     }
 
-    /// `ap^2` by transforms, with a guard limb after the scratch.
-    fn square_by_transforms(ap: &[u64]) -> Vec<u64> {
-        let mut rp = vec![0; 2 * ap.len()];
-        let len = sqr_scratch_len(ap.len());
+    /// `ap^2` by transforms of `n` points, as [`by_points`].
+    fn square_by_points(ap: &[u64], n: usize) -> Vec<u64> {
+        let mut rp = vec![0x5a5a; 2 * ap.len()];
+        let e = wrapped(rp.len(), n);
+        let len = 6 * n + low_scratch_len(e, |e, _| crate::mul::sqr_scratch_len(e));
         let mut scratch = vec![0xbeef; len + 1];
-        sqr(&mut rp, ap, &mut scratch[..len]);
+        sqr(&mut rp, ap, n, &mut scratch[..len]);
         assert_eq!(scratch[len], 0xbeef, "a write past the scratch");
         rp
+    }
+
+    /// `ap bp` by transforms that hold its convolution.
+    fn by_transforms(ap: &[u64], bp: &[u64]) -> Vec<u64> {
+        by_points(ap, bp, transform_len(ap.len() + bp.len()))
+    }
+
+    /// `ap^2` by transforms that hold its convolution.
+    fn square_by_transforms(ap: &[u64]) -> Vec<u64> {
+        square_by_points(ap, transform_len(2 * ap.len()))
     }
 
     /// Whether `n` is prime: Miller and Rabin's test with the first twelve primes as
@@ -1169,62 +1329,116 @@ mod tests {
 
     #[test]
     fn the_crossings_lie_in_their_bands() {
-        // A band of `N` points takes the sums from `N / 2 + 2` to `N + 1`.
-        for (table, first) in [
-            (&SEQUENTIAL_FROM[..], MIN_POINTS),
-            (&THREADED_FROM[..], PARALLEL_LEN),
-        ] {
-            for (band, from) in table.iter().enumerate() {
-                let n = first << band;
-                for &sum in from {
-                    assert!(
-                        sum == NEVER || (n / 2 + 2..=n + 1).contains(&sum),
-                        "{sum} at N = {n}"
-                    );
-                }
+        // The sums of a band of `N` points without threads. With fewer limbs that wrap than by
+        // default, a crossing may lie past its band, which then stays with Toom-3.
+        for (band, from) in CROSSINGS.iter().enumerate() {
+            let n = MIN_POINTS << band;
+            let (first, last) = (most_limbs(n / 2, false) + 1, most_limbs(n, false));
+            for sum in from {
+                assert!(
+                    (first..=last).contains(sum) || WRAP < 4 && *sum > last,
+                    "{sum} at N = {n}"
+                );
             }
+            assert_eq!((points(first, false), points(last, false)), (n, n));
         }
         const { assert!(PARALLEL_LEN >= MIN_POINTS) };
-        assert!(transform_len(FIRST_SUM[0].min(FIRST_SUM[1])) >= MIN_POINTS);
         for square in [false, true] {
             let first = FIRST_SUM[usize::from(square)];
-            assert!(!faster(first / 2, (first - 1) / 2, square), "{first}");
-            assert!(faster(1 << 15, 1 << 15, square));
+            assert!(points(first, false) >= MIN_POINTS && points(first, true) >= MIN_POINTS);
+            for width in [1, THREADS] {
+                assert_eq!(points_for(first - 1, square, || width), None, "{first}");
+                assert_eq!(points_for(1 << 16, square, || width), Some(1 << 16));
+            }
         }
     }
 
     #[test]
-    fn faster_follows_its_tables() {
-        // Each crossing of each table, and the sum below it, for products split as evenly as
-        // they go and for squares; a band where the transforms never win, at its largest
-        // square; and the band past each table, at its least sum. The table follows the width
-        // of the pool, as in `faster`: the sequential one for one thread, the threaded one
-        // from `PARALLEL_LEN` points on for three. Both widths are checked on any machine,
-        // whatever pool, if any, is lent to the engine.
-        let mut checked = 0;
-        for (table, first, width) in [
-            (&SEQUENTIAL_FROM[..], MIN_POINTS, 1),
-            (&THREADED_FROM[..], PARALLEL_LEN, 3),
-        ] {
-            let product = |sum: usize| faster_with(sum.div_ceil(2), sum / 2, false, || width);
-            let square = |sum: usize| {
-                let half = sum.div_ceil(2);
-                faster_with(half, half, true, || width)
-            };
-            for (band, &[products, squares]) in table.iter().enumerate() {
-                let n = first << band;
-                assert!(product(products) && !product(products - 1), "{products}");
-                if squares == NEVER {
-                    assert!(!square(n), "squares at N = {n}");
-                } else {
-                    assert!(square(squares) && !square(squares - 2), "{squares}");
+    fn a_quarter_of_the_points_wraps() {
+        // At each power of 2: the convolution fits up to `N + 1` limbs, and up to a quarter of
+        // `N` beyond it wraps; an eighth, where twice the points would run on threads and `N`
+        // do not. Below `MIN_POINTS` nothing wraps.
+        for n in (4..18).map(|k| 1usize << k) {
+            for threaded in [false, true] {
+                // In parts of a thirty-second of the points.
+                let most = match (n < MIN_POINTS, threaded && n < PARALLEL_LEN) {
+                    (true, _) => 0,
+                    (false, true) => WRAP,
+                    (false, false) => 2 * WRAP,
+                };
+                for over in [0, 1, 2, 3, n / 8, n / 8 + 1, n / 4, n / 4 + 1, n / 2] {
+                    let fits = over <= 1 || 32 * over <= n * most;
+                    let expected = if fits { n } else { 2 * n };
+                    assert_eq!(points(n + over, threaded), expected, "{n} + {over}");
                 }
-                checked += 1;
             }
-            let past = (first << table.len()) / 2 + 2;
-            assert!(product(past) && square(past), "{past}");
+            assert_eq!((wrapped(n, n), wrapped(n + 1, n)), (0, 0));
+            assert_eq!((wrapped(n + 2, n), wrapped(2 * n, n)), (2, n));
         }
-        assert_eq!(checked, SEQUENTIAL_FROM.len() + THREADED_FROM.len());
+    }
+
+    #[test]
+    fn the_points_follow_the_table_and_the_threads() {
+        // Each crossing, and the sum below it, for one thread. With three threads the
+        // table serves the transforms that run on one, and the longer ones are always faster.
+        // Both widths are checked on any machine, whatever pool, if any, is lent.
+        for (band, from) in CROSSINGS.iter().enumerate() {
+            let n = MIN_POINTS << band;
+            for (square, &sum) in [false, true].into_iter().zip(from) {
+                let below = points_for(sum - 1, square, || 1);
+                assert!(below.is_none_or(|points| points < n), "{sum}");
+                if sum <= most_limbs(n, false) {
+                    assert_eq!(points_for(sum, square, || 1), Some(n), "{sum}");
+                } else {
+                    assert_eq!(points_for(most_limbs(n, false), square, || 1), None, "{n}");
+                }
+            }
+        }
+        let past = MIN_POINTS << CROSSINGS.len();
+        for square in [false, true] {
+            let first = most_limbs(past / 2, false) + 1;
+            assert_eq!(points_for(first, square, || 1), Some(past));
+            let first = most_limbs(PARALLEL_LEN / 2, true) + 1;
+            assert_eq!(points_for(first, square, || THREADS), Some(PARALLEL_LEN));
+            let first = CROSSINGS[0][usize::from(square)];
+            if first <= most_limbs(MIN_POINTS, true) {
+                assert_eq!(points_for(first, square, || THREADS), Some(MIN_POINTS));
+            }
+        }
+    }
+
+    #[test]
+    fn the_scratch_holds_either_number_of_points() {
+        // The threads may lend themselves between the scratch and the product.
+        let sums = (11..17).flat_map(|k| {
+            let n = 1usize << k;
+            [
+                0,
+                1,
+                2,
+                3,
+                n / 16,
+                n / 8,
+                n / 8 + 1,
+                n / 4,
+                n / 4 + 1,
+                n / 2,
+            ]
+            .map(|over| n + over)
+        });
+        for sum in sums {
+            let (an, bn) = (sum.div_ceil(2), sum / 2);
+            for threaded in [false, true] {
+                let n = points(sum, threaded);
+                let e = wrapped(sum, n);
+                let need = 9 * n + low_scratch_len(e, crate::mul::mul_scratch_len);
+                assert!(need <= mul_scratch_len(an, bn), "{sum} limbs");
+                let n = points(2 * bn, threaded);
+                let e = wrapped(2 * bn, n);
+                let need = 6 * n + low_scratch_len(e, |e, _| crate::mul::sqr_scratch_len(e));
+                assert!(need <= sqr_scratch_len(bn), "{bn} squared");
+            }
+        }
     }
 
     #[test]
@@ -1338,6 +1552,72 @@ mod tests {
         }
     }
 
+    /// Operands of `n` limbs: random, all ones, which give the largest coefficients, a
+    /// single bit at the top, and zeros below random limbs, whose products have low limbs
+    /// at zero.
+    fn operands(rng: &mut SplitMix64, n: usize) -> [Vec<u64>; 4] {
+        let mut top = vec![0; n];
+        top[n - 1] = 1 << 63;
+        let mut high = rng.limbs(n);
+        high[..n / 2].fill(0);
+        [rng.limbs(n), vec![u64::MAX; n], top, high]
+    }
+
+    #[test]
+    fn products_that_wrap_match_the_schoolbook() {
+        // Every shape whose limbs wrap around the points, one limb of the product past its
+        // convolution to all of them, and the operands from a limb more than the points leave
+        // to as many as the points.
+        let mut rng = SplitMix64(0x2994);
+        let lengths: &[usize] = if cfg!(miri) { &[2, 4] } else { &[2, 4, 8, 16] };
+        for &n in lengths {
+            for an in 1..=n {
+                for bn in (n + 2).saturating_sub(an).max(1)..=n {
+                    for a in &operands(&mut rng, an) {
+                        for b in &operands(&mut rng, bn) {
+                            let expected = schoolbook(a, b);
+                            assert_eq!(by_points(a, b, n), expected, "{a:x?} by {b:x?}, {n}");
+                        }
+                    }
+                }
+                if 2 * an > n + 1 {
+                    for a in &operands(&mut rng, an) {
+                        assert_eq!(square_by_points(a, n), schoolbook(a, a), "{a:x?}, {n}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn long_products_that_wrap_match_the_schoolbook() {
+        // With the points that the engine chooses, from one limb that wraps to the most, below
+        // and above the points that run on threads; the product of the low limbs takes each
+        // method in turn.
+        let shapes: &[(usize, usize, usize)] = if cfg!(miri) {
+            &[(40, 30, 64)]
+        } else {
+            &[
+                (2_049, 2_049, 4_096),
+                (2_600, 2_000, 4_096),
+                (2_560, 2_560, 4_096),
+                (4_097, 4_097, 8_192),
+                (5_120, 5_120, 8_192),
+            ]
+        };
+        let mut rng = SplitMix64(0x2995);
+        for &(an, bn, n) in shapes {
+            if !cfg!(miri) && WRAP == 4 {
+                assert_eq!(points(an + bn, false), n);
+            }
+            let (a, b) = (rng.limbs(an), rng.limbs(bn));
+            assert_eq!(by_points(&a, &b, n), schoolbook(&a, &b), "{an} by {bn}");
+            if 2 * an > n + 1 {
+                assert_eq!(square_by_points(&a, n), schoolbook(&a, &a), "{an} squared");
+            }
+        }
+    }
+
     #[test]
     fn all_ones_reach_the_largest_coefficients() {
         // All limbs 2^64 - 1: the middle coefficient is n (2^64 - 1)^2, the largest any
@@ -1362,18 +1642,30 @@ mod tests {
         }
     }
 
-    /// `(n1 d2 + n2 d1, d1 d2)` by [`join`], into results that start with garbage, with a
-    /// guard limb after the scratch.
-    fn joined(ops: [&[u64]; 4]) -> (Vec<u64>, Vec<u64>) {
-        let [n1, d1, n2, d2] = ops;
-        let den_len = d1.len() + d2.len();
-        let num_len = (n1.len() + d2.len()).max(n2.len() + d1.len()).max(den_len) + 1;
-        let (mut num, mut den) = (vec![0x5a5a; num_len], vec![0xa5a5; den_len]);
-        let len = join_scratch_len(num_len);
+    /// The limbs of the numerator of [`join`].
+    fn numerator_len([n1, d1, n2, d2]: [&[u64]; 4]) -> usize {
+        (n1.len() + d2.len())
+            .max(n2.len() + d1.len())
+            .max(d1.len() + d2.len())
+            + 1
+    }
+
+    /// `(n1 d2 + n2 d1, d1 d2)` by [`join`] with transforms of `n` points, into results that
+    /// start with garbage, with a guard limb after the scratch.
+    fn joined_by_points(ops: [&[u64]; 4], n: usize) -> (Vec<u64>, Vec<u64>) {
+        let num_len = numerator_len(ops);
+        let mut num = vec![0x5a5a; num_len];
+        let mut den = vec![0xa5a5; ops[1].len() + ops[3].len()];
+        let len = join_scratch_len(num_len, n);
         let mut scratch = vec![0xbeef; len + 1];
-        join(&mut num, &mut den, ops, &mut scratch[..len], false);
+        join(&mut num, &mut den, ops, n, &mut scratch[..len], false);
         assert_eq!(scratch[len], 0xbeef, "a write past the scratch");
         (num, den)
+    }
+
+    /// The same by transforms that hold both convolutions.
+    fn joined(ops: [&[u64]; 4]) -> (Vec<u64>, Vec<u64>) {
+        joined_by_points(ops, transform_len(numerator_len(ops)))
     }
 
     /// The same by rows: the two products of the numerator summed, and the third.
@@ -1450,6 +1742,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn joins_that_wrap_match_the_products_by_rows() {
+        // The limbs of the numerator alone past the points, and those of both results, from
+        // two to as many as the points, with operands shorter than the limbs that wrap. The
+        // long ones take the points that the engine chooses.
+        let mut rng = SplitMix64(0x2996);
+        let shapes: &[([usize; 4], usize)] = if cfg!(miri) {
+            &[([2, 3, 2, 1], 4), ([5, 5, 3, 5], 8), ([7, 8, 7, 7], 8)]
+        } else {
+            &[
+                ([2, 3, 2, 1], 4),
+                ([4, 2, 1, 3], 4),
+                ([5, 4, 3, 5], 8),
+                ([5, 5, 3, 5], 8),
+                ([8, 2, 7, 7], 8),
+                ([7, 8, 7, 7], 8),
+                ([33, 32, 31, 33], 64),
+                ([2_050, 2_049, 2_048, 2_050], 4_096),
+                ([2_559, 2_560, 2_558, 2_559], 4_096),
+                ([4_100, 4_097, 4_098, 4_099], 8_192),
+                ([5_100, 5_120, 5_119, 5_110], 8_192),
+            ]
+        };
+        for &(lens, n) in shapes {
+            for ones in [false, true] {
+                let ops = lens.map(|len| {
+                    if ones {
+                        vec![u64::MAX; len]
+                    } else {
+                        rng.limbs(len)
+                    }
+                });
+                let ops = [&ops[0][..], &ops[1], &ops[2], &ops[3]];
+                assert!(wrapped(numerator_len(ops), n) > 0);
+                assert_eq!(
+                    joined_by_points(ops, n),
+                    joined_by_rows(ops),
+                    "{lens:?} limbs by {n} points"
+                );
+            }
+        }
+    }
+
     /// The residues that [`garner`] reads for the coefficients `c`, of three limbs each,
     /// in a transform of `n` points.
     fn residues_of(c: &[[u64; 3]], n: usize) -> [Vec<u64>; 3] {
@@ -1467,6 +1802,35 @@ mod tests {
             }
             out
         })
+    }
+
+    /// Checks the sum of the coefficients `c` that [`garner`] writes, from transforms of `n`
+    /// points and into `len` limbs, against the same sum limb by limb.
+    fn check_garner(c: &[[u64; 3]], n: usize, len: usize) {
+        let residues = residues_of(c, n);
+        let residues = [&residues[0][..], &residues[1][..], &residues[2][..]];
+        // `garner` clears the limbs past its coefficients.
+        let mut rp = vec![u64::MAX; len];
+        let (mut middle, mut high) = (vec![0; n], vec![0; n]);
+        garner(&mut rp, residues, &mut middle, &mut high);
+        let mut expected = vec![0u64; c.len().max(len) + 3];
+        for (i, limbs) in c.iter().enumerate() {
+            let mut carry = 0u128;
+            for (k, &limb) in limbs.iter().enumerate() {
+                let s = u128::from(expected[i + k]) + u128::from(limb) + carry;
+                expected[i + k] = s as u64;
+                carry = s >> 64;
+            }
+            let mut k = i + 3;
+            while carry != 0 {
+                let s = u128::from(expected[k]) + carry;
+                expected[k] = s as u64;
+                carry = s >> 64;
+                k += 1;
+            }
+        }
+        assert!(expected[len..].iter().all(|&limb| limb == 0));
+        assert_eq!(rp, expected[..len]);
     }
 
     #[test]
@@ -1488,31 +1852,17 @@ mod tests {
         }
         // Two zero coefficients last, as in a product, for the carries of the others.
         c.extend([[0; 3]; 2]);
-        let n = 64;
-        let residues = residues_of(&c, n);
-        let mut rp = vec![0; c.len() + 1];
-        let (mut middle, mut high) = (vec![0; n], vec![0; n]);
-        let residues = [&residues[0][..], &residues[1][..], &residues[2][..]];
-        garner(&mut rp, residues, &mut middle, &mut high);
-        // The same sum, limb by limb.
-        let mut expected = vec![0u64; c.len() + 3];
-        for (i, limbs) in c.iter().enumerate() {
-            let mut carry = 0u128;
-            for (k, &limb) in limbs.iter().enumerate() {
-                let s = u128::from(expected[i + k]) + u128::from(limb) + carry;
-                expected[i + k] = s as u64;
-                carry = s >> 64;
-            }
-            let mut k = i + 3;
-            while carry != 0 {
-                let s = u128::from(expected[k]) + carry;
-                expected[k] = s as u64;
-                carry = s >> 64;
-                k += 1;
-            }
+        check_garner(&c, 64, c.len() + 1);
+        // As many coefficients as points, as in a product that wraps: the last one reaches two
+        // limbs past them, and when its second limb is full the carry of the others goes to
+        // the third.
+        for last in [[1, 2, 3], [u64::MAX, u64::MAX, 7]] {
+            c.truncate(32);
+            c.resize(63, [u64::MAX, u64::MAX, 5]);
+            c.push(last);
+            check_garner(&c, 64, 66);
+            check_garner(&c, 64, 80);
         }
-        assert!(expected[c.len() + 1..].iter().all(|&limb| limb == 0));
-        assert_eq!(rp, expected[..c.len() + 1]);
     }
 
     /// `v` without its zero top limbs.

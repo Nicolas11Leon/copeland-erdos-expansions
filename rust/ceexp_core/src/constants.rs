@@ -1,10 +1,9 @@
 //! Certified constants and the exponential, bit for bit as `ceexp.compute.constants`.
 //!
-//! π comes from the Chudnovsky series, e from `sum 1/k!` and ln 2 from
-//! `(2/3) sum 1/((2k + 1) 9^k)`. Each partial sum is formed exactly by binary
-//! splitting and closed with an exact bound on its remainder. Each constant follows its
-//! Python twin step by step, so both return the same enclosure; `exp(x)` is the optimal
-//! enclosure (ADR-0017). All reject the same arguments with the same kind of error.
+//! π comes from the Chudnovsky series, e from `sum 1/k!` and ln 2 from three values of `atanh`, each
+//! one summed by binary splitting. Like `exp(x)` (ADR-0017), they return the optimal enclosure, so
+//! the algorithm of each language is its own. All reject the same arguments with the same kind of
+//! error.
 //!
 //! Precisions are `i128` inside the module, as in [`crate::bin_interval`]. A
 //! precision above the native limit is refused before any series is summed, since its
@@ -12,8 +11,11 @@
 
 use crate::KernelError;
 use crate::bigint::{Int, MAX_BITS};
-use crate::bin_interval::{self as bi, BinInterval};
+use crate::bin_interval::BinInterval;
 use crate::elementary;
+use crate::splitting::{self, both};
+
+type Res<T> = Result<T, KernelError>;
 
 pub(crate) const NEGATIVE_BITS: KernelError =
     KernelError::InvalidArgument("bits must be non-negative");
@@ -23,241 +25,141 @@ pub(crate) const NEGATIVE_BITS: KernelError =
 const CHUD_A: u64 = 13_591_409;
 const CHUD_B: u64 = 545_140_134;
 const CHUD_C3_OVER_24: u64 = 10_939_058_860_032_000;
-// Each Chudnovsky term contributes more than 47.11 bits (log2(640320^3 / (12^3 * 24))).
-const CHUD_BITS_PER_TERM: i128 = 47;
-
-fn int(v: u64) -> Int {
-    Int::from(v)
-}
 
 /// Refuses a precision whose result alone would exceed the native limit.
-pub(crate) fn within_limit(bits: i128) -> Result<(), KernelError> {
+pub(crate) fn within_limit(bits: i128) -> Res<()> {
     if bits > i128::from(MAX_BITS) {
         return Err(KernelError::TooLarge);
     }
     Ok(())
 }
 
-/// The number of terms `n` of a series, which `within_limit` keeps far below `2^64`.
-fn term_count(n: i128) -> Result<u64, KernelError> {
-    u64::try_from(n).map_err(|_| KernelError::TooLarge)
+/// The optimal enclosure of an irrational `c` at scale `bits`, from the `lo < 2^w c < hi` of `value(w)`.
+fn optimal(bits: i128, value: impl Fn(u64) -> Res<(Int, Int)>) -> Res<BinInterval> {
+    if bits < 0 {
+        return Err(NEGATIVE_BITS);
+    }
+    let mut extra = 32;
+    loop {
+        within_limit(bits + i128::from(extra))?;
+        let (lo, hi) = value(bits as u64 + extra)?;
+        let floor = lo.shr_floor(extra);
+        if floor == hi.shr_floor(extra) {
+            let ceil = &floor + &Int::ONE;
+            return BinInterval::with_bits(floor, ceil, bits);
+        }
+        extra *= 2;
+    }
 }
 
-/// `(p_k, q_k, t_k)` of the Chudnovsky term `k`, as the leaves of `_chudnovsky_bs`.
-fn chudnovsky_term(k: u64) -> Result<(Int, Int, Int), KernelError> {
-    let (p, q) = if k == 0 {
-        (Int::ONE, Int::ONE)
-    } else {
-        let p = int(6 * k - 5)
-            .checked_mul(&int(2 * k - 1))?
-            .checked_mul(&int(6 * k - 1))?;
-        let q = int(k)
-            .checked_mul(&int(k))?
-            .checked_mul(&int(k))?
-            .checked_mul(&int(CHUD_C3_OVER_24))?;
-        (p, q)
-    };
-    let t = p.checked_mul(&(int(CHUD_A) + int(CHUD_B).checked_mul(&int(k))?))?;
-    Ok((p, q, if k & 1 == 1 { -t } else { t }))
-}
-
-/// Binary splitting of the Chudnovsky series over `[a, b)`, as `_chudnovsky_bs`.
-fn chudnovsky_bs(a: u64, b: u64) -> Result<(Int, Int, Int), KernelError> {
+/// `(P, Q, T)` of the terms `[a, b)` of the Chudnovsky series: their sum is `T / Q` over the term before
+/// `a`. `P` is 0 for the `last` ones, which no others follow.
+fn chudnovsky(a: u64, b: u64, last: bool) -> Res<(Int, Int, Int)> {
     if b - a == 1 {
-        return chudnovsky_term(a);
+        let k = i128::from(a);
+        let (p, q) = if a == 0 {
+            (Int::ONE, Int::ONE)
+        } else {
+            let q = Int::from(k * k * k).checked_mul(&Int::from(CHUD_C3_OVER_24))?;
+            (Int::from((6 * k - 5) * (2 * k - 1) * (6 * k - 1)), q)
+        };
+        let factor = Int::from(i128::from(CHUD_A) + i128::from(CHUD_B) * k);
+        let t = p.checked_mul(&factor)?;
+        return Ok((p, q, if a % 2 == 1 { -t } else { t }));
     }
     let m = (a + b) / 2;
-    let (p1, q1, t1) = chudnovsky_bs(a, m)?;
-    let (p2, q2, t2) = chudnovsky_bs(m, b)?;
-    Ok((
-        p1.checked_mul(&p2)?,
-        q1.checked_mul(&q2)?,
-        t1.checked_mul(&q2)? + p1.checked_mul(&t2)?,
-    ))
+    let ((p1, q1, t1), (p2, q2, t2)) = both(
+        47 * (b - a),
+        || chudnovsky(a, m, false),
+        || chudnovsky(m, b, last),
+    )?;
+    let p = if last {
+        Int::ZERO
+    } else {
+        p1.checked_mul(&p2)?
+    };
+    let t = t1.checked_mul(&q2)? + p1.checked_mul(&t2)?;
+    Ok((p, q1.checked_mul(&q2)?, t))
 }
 
 /// Enclosure of π at precision `bits`.
-pub fn pi_interval(bits: i64) -> Result<BinInterval, KernelError> {
-    if bits < 0 {
-        return Err(NEGATIVE_BITS);
-    }
+pub fn pi_interval(bits: i64) -> Res<BinInterval> {
     pi(bits.into())
 }
 
-/// `pi_interval` for `bits >= 0`.
-pub(crate) fn pi(bits: i128) -> Result<BinInterval, KernelError> {
-    let work_bits = bits + 24;
-    within_limit(work_bits)?;
-    // Truncate at n terms; the alternating series guarantees |R_n| < |term_n|.
-    let n = term_count(core::cmp::max(2, work_bits / CHUD_BITS_PER_TERM + 2))?;
-    let (p_all, q_all, t_all) = chudnovsky_bs(0, n)?;
-    let p_n = int(6 * n - 5)
-        .checked_mul(&int(2 * n - 1))?
-        .checked_mul(&int(6 * n - 1))?;
-    let q_n = int(n)
-        .checked_mul(&int(n))?
-        .checked_mul(&int(n))?
-        .checked_mul(&int(CHUD_C3_OVER_24))?;
-    // 0 < (-1)^n R_n < err_num / sum_den, over the common denominator q_all q_n.
-    let err_num = p_all
-        .checked_mul(&p_n)?
-        .checked_mul(&(int(CHUD_A) + int(CHUD_B).checked_mul(&int(n))?))?;
-    let sum_den = q_all.checked_mul(&q_n)?;
-    let partial = t_all.checked_mul(&q_n)?;
-    let (sum_lo_num, sum_hi_num) = if n & 1 == 1 {
-        // The next term is negative: the true sum lies below the partial sum.
-        (&partial - &err_num, partial)
-    } else {
-        (partial.clone(), partial + err_num)
-    };
-    // pi = 426880 sqrt(10005) / S.
-    let sqrt_10005 = bi::sqrt(&bi::from_int(&int(10_005), work_bits)?, work_bits)?;
-    let num_iv = bi::mul(
-        &bi::from_int(&int(426_880), work_bits)?,
-        &sqrt_10005,
-        work_bits,
-    )?;
-    let s_lo = bi::div_floor(&bi::shl(&sum_lo_num, work_bits)?, &sum_den)?;
-    let s_hi = bi::div_ceil(&bi::shl(&sum_hi_num, work_bits)?, &sum_den)?;
-    let sum_iv = BinInterval::with_bits(s_lo, s_hi, work_bits)?;
-    bi::div(&num_iv, &sum_iv, bits)
+pub(crate) fn pi(bits: i128) -> Res<BinInterval> {
+    optimal(bits, pi_bounds)
 }
 
-/// Binary splitting of `sum_{k=a}^{b-1} 1/k!` as `(P, Q)`, as `_e_bs`.
-fn e_bs(a: u64, b: u64) -> Result<(Int, Int), KernelError> {
-    if b - a == 1 {
-        return Ok((Int::ONE, if a == 0 { Int::ONE } else { int(a) }));
-    }
-    let m = (a + b) / 2;
-    let (p1, q1) = e_bs(a, m)?;
-    let (p2, q2) = e_bs(m, b)?;
-    Ok((p1.checked_mul(&q2)? + p2, q1.checked_mul(&q2)?))
-}
-
-/// `lo (lo + 1) ... hi`, by a product tree (`1` when `hi < lo`).
-fn range_product(lo: u64, hi: u64) -> Result<Int, KernelError> {
-    if hi < lo {
-        return Ok(Int::ONE);
-    }
-    if hi - lo < 16 {
-        let mut acc = Int::ONE;
-        for k in lo..=hi {
-            acc = acc.checked_mul(&int(k))?;
-        }
-        return Ok(acc);
-    }
-    let mid = lo + (hi - lo) / 2;
-    range_product(lo, mid)?
-        .checked_mul(&range_product(mid + 1, hi)?)
-        .map_err(KernelError::from)
-}
-
-/// The `n` at which Python's loop `n, fact = 4, 24; while n * fact <= target: n += 1;
-/// fact *= n` stops: the least `n >= 4` with `n * n! > target`, for `target = 2^t`.
-///
-/// Python multiplies in one factor per step. Here, as long as bit lengths prove that
-/// the loop runs `j` more steps, the `j` factors are multiplied in at once, as a
-/// product tree; the last steps run one at a time, exactly as in Python. When
-/// `bit_length(fact) + j * bit_length(n + j) <= t`, every `m` in `[n, n + j)` has
-/// `m * m! < 2^(bit_length(m) + bit_length(m!)) <= 2^t`, because
-/// `bit_length(m!) <= bit_length(n!) + sum_{i=n+1}^{m} bit_length(i)`, so Python's
-/// test passes at each of those steps.
-fn e_terms(target: &Int) -> Result<u64, KernelError> {
-    let t = target.bit_length() - 1;
-    let mut n: u64 = 4;
-    let mut fact = int(24);
-    loop {
-        let room = t.saturating_sub(fact.bit_length());
-        let width = int(n.saturating_add(room)).bit_length();
-        let j = room / width;
-        if j < 2 {
-            break;
-        }
-        fact = fact.checked_mul(&range_product(n + 1, n + j)?)?;
-        n += j;
-    }
-    while int(n).checked_mul(&fact)? <= *target {
-        n += 1;
-        fact = fact.checked_mul(&int(n))?;
-    }
-    Ok(n)
+/// `lo < 2^w pi < hi`.
+fn pi_bounds(w: u64) -> Res<(Int, Int)> {
+    // The signs alternate and the term `n` is below `(A + B n) 2^(-47.11 n)`: with these terms the sum is
+    // off by less than `2^(-w - 20)` of its value.
+    let (_, q, t) = chudnovsky(0, w / 47 + 2, true)?;
+    let cut = q.bit_length().saturating_sub(w + 8);
+    // `pi = 426880 sqrt(10005) Q / T`. The bits dropped from `Q`, `T` and the root change it by less than
+    // 1/16 of a unit.
+    let root = Int::from(10_005u64)
+        .checked_shl(2 * w)?
+        .isqrt()
+        .ok_or(KernelError::TooLarge)?;
+    let v = root
+        .checked_mul(&Int::from(426_880u64))?
+        .checked_mul(&q.shr_floor(cut))?
+        .div_floor(&t.shr_floor(cut))
+        .ok_or(KernelError::TooLarge)?;
+    Ok((&v - &Int::ONE, &v + &Int::from(2u64)))
 }
 
 /// Enclosure of Euler's number `e` at precision `bits`.
-pub fn e_interval(bits: i64) -> Result<BinInterval, KernelError> {
-    if bits < 0 {
-        return Err(NEGATIVE_BITS);
-    }
+pub fn e_interval(bits: i64) -> Res<BinInterval> {
     e(bits.into())
 }
 
-/// `e_interval` for `bits >= 0`.
-pub(crate) fn e(bits: i128) -> Result<BinInterval, KernelError> {
-    let work_bits = bits + 16;
-    // The least n >= 4 with n * n! > 2^(work_bits + 2).
-    let target = bi::shl(&Int::ONE, work_bits + 2)?;
-    let n = e_terms(&target)?;
-    // sum_{k=0}^{n} 1/k! = num / den with den = n!; the remainder lies in (0, 1/(n n!)).
-    let (num, den) = e_bs(0, n + 1)?;
-    let lo_num = num.checked_mul(&int(n))?;
-    let hi_num = &lo_num + &Int::ONE;
-    let tot_den = den.checked_mul(&int(n))?;
-    BinInterval::with_bits(
-        bi::div_floor(&bi::shl(&lo_num, bits)?, &tot_den)?,
-        bi::div_ceil(&bi::shl(&hi_num, bits)?, &tot_den)?,
-        bits,
-    )
+pub(crate) fn e(bits: i128) -> Res<BinInterval> {
+    optimal(bits, e_bounds)
 }
 
-/// Binary splitting of `sum_{k=a}^{b-1} 1/((2k + 1) 9^k)` as `(P, Q, 9^(b - a))`, with
-/// the partial sum equal to `P / (Q 9^a)`, as `_ln2_bs`.
-fn ln2_bs(a: u64, b: u64) -> Result<(Int, Int, Int), KernelError> {
-    if b - a == 1 {
-        return Ok((Int::ONE, int(2 * a + 1), int(9)));
-    }
-    let m = (a + b) / 2;
-    let (p1, q1, r1) = ln2_bs(a, m)?;
-    let (p2, q2, r2) = ln2_bs(m, b)?;
-    Ok((
-        p1.checked_mul(&q2)?.checked_mul(&r1)? + p2.checked_mul(&q1)?,
-        q1.checked_mul(&q2)?.checked_mul(&r1)?,
-        r1.checked_mul(&r2)?,
-    ))
+/// `lo < 2^w e < hi`.
+fn e_bounds(w: u64) -> Res<(Int, Int)> {
+    let v = splitting::e(w)?;
+    let hi = &v + &Int::from(2u64);
+    Ok((v, hi))
 }
 
-/// Enclosure of `ln 2 = 2 artanh(1/3)` at precision `bits`.
-pub fn ln2_interval(bits: i64) -> Result<BinInterval, KernelError> {
-    if bits < 0 {
-        return Err(NEGATIVE_BITS);
-    }
+/// Enclosure of `ln 2` at precision `bits`.
+pub fn ln2_interval(bits: i64) -> Res<BinInterval> {
     ln2(bits.into())
 }
 
-/// `ln2_interval` for `bits >= 0`.
-pub(crate) fn ln2(bits: i128) -> Result<BinInterval, KernelError> {
-    within_limit(bits)?;
-    let n = term_count(core::cmp::max(4, bits / 3 + 8))?;
-    let (p, q, r_pow) = ln2_bs(0, n)?;
-    // The sum is 2p / 3q, and the tail below 3 / (4 (2n + 1) 9^n); over the common
-    // denominator 3 q c with c = 4 (2n + 1) 9^n.
-    let c = int(4 * (2 * n + 1)).checked_mul(&r_pow)?;
-    let lo_num = int(2).checked_mul(&p)?.checked_mul(&c)?;
-    let hi_num = &lo_num + &int(9).checked_mul(&q)?;
-    let den = int(3).checked_mul(&q)?.checked_mul(&c)?;
-    BinInterval::with_bits(
-        bi::div_floor(&bi::shl(&lo_num, bits)?, &den)?,
-        bi::div_ceil(&bi::shl(&hi_num, bits)?, &den)?,
-        bits,
-    )
+pub(crate) fn ln2(bits: i128) -> Res<BinInterval> {
+    optimal(bits, ln2_bounds)
+}
+
+/// `lo < 2^w ln 2 < hi`.
+fn ln2_bounds(w: u64) -> Res<(Int, Int)> {
+    // `ln 2 = 18 atanh(1/26) - 2 atanh(1/4801) + 8 atanh(1/8749)`, because `(27/25)^9 (2400/2401)
+    // (4375/4374)^4 = 2`.
+    let (a, (b, c)) = both(
+        w,
+        || splitting::atanh_inverse(26, w),
+        || {
+            let b = splitting::atanh_inverse(4801, w)?;
+            Ok((b, splitting::atanh_inverse(8749, w)?))
+        },
+    )?;
+    let v = a.checked_mul(&Int::from(18u64))? - b.checked_shl(1)? + c.checked_shl(3)?;
+    // Each one is short by less than 3/2.
+    Ok((&v - &Int::from(3u64), &v + &Int::from(39u64)))
 }
 
 /// Optimal enclosure of `exp(x)` at precision `bits`.
-pub fn exp_interval(x: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
+pub fn exp_interval(x: &BinInterval, bits: i64) -> Res<BinInterval> {
     exp(x, bits.into())
 }
 
 /// `exp_interval` with an `i128` precision.
-pub(crate) fn exp(x: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
+pub(crate) fn exp(x: &BinInterval, bits: i128) -> Res<BinInterval> {
     if bits < 0 {
         return Err(NEGATIVE_BITS);
     }
@@ -271,48 +173,6 @@ mod tests {
 
     fn iv(lo: i64, hi: i64, bits: i64) -> BinInterval {
         BinInterval::new(Int::from(lo), Int::from(hi), bits).unwrap()
-    }
-
-    /// Python's loop, one factor per step.
-    fn e_terms_stepwise(target: &Int) -> u64 {
-        let mut n: u64 = 4;
-        let mut fact = int(24);
-        while int(n).checked_mul(&fact).unwrap() <= *target {
-            n += 1;
-            fact = fact.checked_mul(&int(n)).unwrap();
-        }
-        n
-    }
-
-    #[test]
-    fn e_terms_matches_the_stepwise_loop() {
-        for t in 0..=6000u64 {
-            let target = Int::ONE.checked_shl(t).unwrap();
-            assert_eq!(
-                e_terms(&target).unwrap(),
-                e_terms_stepwise(&target),
-                "t = {t}"
-            );
-        }
-        for t in [65_536u64, 100_003, 333_333] {
-            let target = Int::ONE.checked_shl(t).unwrap();
-            assert_eq!(
-                e_terms(&target).unwrap(),
-                e_terms_stepwise(&target),
-                "t = {t}"
-            );
-        }
-    }
-
-    #[test]
-    fn range_product_is_the_factorial_quotient() {
-        let mut fact = Int::ONE;
-        for k in 1..=200u64 {
-            fact = fact.checked_mul(&int(k)).unwrap();
-            assert_eq!(range_product(1, k).unwrap(), fact);
-        }
-        assert_eq!(range_product(5, 4).unwrap(), Int::ONE);
-        assert_eq!(range_product(7, 7).unwrap(), int(7));
     }
 
     #[test]
@@ -329,8 +189,34 @@ mod tests {
                 ("ln2", ln2_interval(bits).unwrap(), oracle::ln2(w)),
             ] {
                 assert_eq!(got.bits(), bits as u64, "{name} at {bits}");
-                assert!(oracle::contains(&got, &expected), "{name} at {bits}");
-                assert!(got.width_ulps() <= int(2), "{name} at {bits}");
+                assert!(oracle::optimal(&got, &expected), "{name} at {bits}");
+            }
+        }
+    }
+
+    #[test]
+    fn more_bits_when_the_first_ones_do_not_decide() {
+        let calls = std::cell::RefCell::new(Vec::new());
+        let value = |w: u64| {
+            calls.borrow_mut().push(w);
+            // 5 + 7 / 2^w: an interval around it holds a whole number of units until the error is small.
+            let v = Int::from(5u64).checked_shl(w)? + Int::from(7u64);
+            let low = if w < 200 { 9u64 } else { 0 };
+            Ok((&v - &Int::from(low), &v + &Int::ONE))
+        };
+        assert_eq!(optimal(3, value).unwrap(), iv(40, 41, 3));
+        assert_eq!(calls.into_inner(), [35, 67, 131, 259]);
+    }
+
+    #[test]
+    fn bounds_of_the_sums_of_the_constants() {
+        let exact = [oracle::pi(1_100), oracle::e(1_100), oracle::ln2(1_100)];
+        for w in (1..160).chain([500, 1_000]) {
+            let bounds = [pi_bounds(w), e_bounds(w), ln2_bounds(w)];
+            for (bounds, exact) in bounds.into_iter().zip(&exact) {
+                let (lo, hi) = bounds.unwrap();
+                let bounds = BinInterval::new(lo, hi, w as i64).unwrap();
+                assert!(oracle::contains(&bounds, exact), "{bounds:?}");
             }
         }
     }

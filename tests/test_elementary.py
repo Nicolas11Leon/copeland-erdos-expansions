@@ -143,6 +143,36 @@ class TestKernels(unittest.TestCase):
         for kind, share in worst.items():  # bounds that are met, and not a hundred times too large either
             self.assertGreater(share, Fraction(1, 25), (kind, float(share)))
 
+    def test_long_sums(self) -> None:
+        """The exponential and the cosine with the first bits of their argument by binary splitting, which the lengths of
+        ``test_series_and_reductions`` do not reach."""
+        rng = random.Random(6)
+        worst = {"exp": Fraction(0), "versin": Fraction(0)}
+        taken = 0
+        with mock.patch.object(elementary, "SPLIT", (600, 600)):
+            for _ in range(EXAMPLES):
+                w = rng.randrange(600, 1200)
+                s = elementary._steps(w)
+                t = rng.randrange(7 * (1 << w) // 10) >> rng.choice((0, 0, 0, 5, 20, 40, 300))
+                parts = elementary._split(t, w, False)
+                v, m = elementary._exp(t, w, s)
+                share = self.check("exp", Fraction(t, 1 << w), w, v, m << (parts[2] if parts else s))
+                if parts:
+                    self.assertLessEqual(parts[2], s)
+                    worst["exp"] = max(worst["exp"], share)
+                    taken += 1
+                t = rng.randrange(2 << w) >> rng.choice((0, 0, 0, 5, 20, 40, 300))
+                parts = elementary._split(t, w, True)
+                u, m = elementary._versin(t, w, s)
+                share = self.check("cos", Fraction(t, 1 << w), w, (1 << w) - u, m << 2 * (parts[2] if parts else s))
+                if parts:
+                    self.assertLessEqual(parts[2], s)
+                    worst["versin"] = max(worst["versin"], share)
+                    taken += 1
+        self.assertGreater(worst["exp"], Fraction(1, 5))
+        self.assertGreater(worst["versin"], Fraction(1, 5))
+        self.assertTrue(EXAMPLES < taken < 2 * EXAMPLES)
+
     def test_points(self) -> None:
         rng = random.Random(2)
         for _ in range(20 * EXAMPLES):
@@ -466,6 +496,15 @@ class TestTheAlgorithmDoesNotShow(unittest.TestCase):
                 outs = set()
                 for direct in (32, 10**9):
                     with mock.patch.object(elementary, "DIRECT", direct):
+                        outs.add(_enclosure(name, box, p))
+                self.assertEqual(len(outs), 1, (name, box, p))
+
+    def test_both_ways_to_sum_the_series_agree(self) -> None:
+        for p in (600, 1500, 4000):
+            for name, box in self.arguments(p + 4, p):
+                outs = set()
+                for split in ((600, 600), (10**9, 10**9)):
+                    with mock.patch.object(elementary, "SPLIT", split):
                         outs.add(_enclosure(name, box, p))
                 self.assertEqual(len(outs), 1, (name, box, p))
 

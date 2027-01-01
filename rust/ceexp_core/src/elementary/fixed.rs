@@ -10,6 +10,7 @@
 //! - The exponential takes `x` modulo `ln 2`, halves the rest and undoes it with squarings. The
 //!   sine and the cosine take `x` modulo `pi / 4` and undo the halvings on `1 - cos`, where no
 //!   bit is lost to a cancellation.
+//! - From [`SPLIT_EXP`] and [`SPLIT_COS`] limbs on, [`splitting::wave`] takes the first bits of `z`.
 //! - `ln` and `atan` correct a guess of a quarter of the limbs with one exponential, or one
 //!   sine and cosine, of full length. The correction is measured, so any guess below the value
 //!   will do; the first one comes from a table of 65 limbs.
@@ -24,6 +25,7 @@ use crate::KernelError;
 use crate::ball::{Ball, Mag};
 use crate::bigint::{Int, limb, mul_limbs, sqr_limbs};
 use crate::constants;
+use crate::splitting::{self, both};
 use crate::tune::tuned;
 
 type Res<T> = Result<T, KernelError>;
@@ -44,6 +46,12 @@ const ATAN_TABLE_TO: usize = tuned(option_env!("CEEXP_TUNE_ATAN_TABLE"), 20, 4, 
 /// exponential and for the sine and the cosine.
 const EXP_HALVINGS: usize = tuned(option_env!("CEEXP_TUNE_EXP_HALVINGS"), 8, 4, 32);
 const COS_HALVINGS: usize = tuned(option_env!("CEEXP_TUNE_COS_HALVINGS"), 6, 2, 32);
+/// From this many limbs on, the exponential, and the sine and the cosine, take the first bits of their
+/// argument by binary splitting,
+const SPLIT_EXP: usize = tuned(option_env!("CEEXP_TUNE_SPLIT_EXP"), 320, 128, 65_536);
+const SPLIT_COS: usize = tuned(option_env!("CEEXP_TUNE_SPLIT_COS"), 576, 128, 65_536);
+/// those before the place `64 n / SPLIT_REST`, and the rest goes by a series of few terms.
+const SPLIT_REST: usize = tuned(option_env!("CEEXP_TUNE_SPLIT_REST"), 512, 16, 8192);
 
 fn exp_halvings(n: usize) -> u64 {
     (EXP_HALVINGS + n.isqrt()) as u64
@@ -279,20 +287,13 @@ impl Constant {
     }
 
     fn compute(self, n: usize) -> Res<Vec<u64>> {
-        let mut extra = 64;
-        loop {
-            let bits = 64 * n as i128 + i128::from(extra);
-            let (iv, drop) = match self {
-                Constant::Ln2 => (constants::ln2(bits)?, extra),
-                Constant::QuarterPi => (constants::pi(bits)?, extra + 2),
-                Constant::QuarterE => (constants::e(bits)?, extra + 2),
-            };
-            let floor = iv.lo().shr_floor(drop);
-            if floor == iv.hi().shr_floor(drop) {
-                return Ok(floor.magnitude_limbs().to_vec());
-            }
-            extra *= 2;
-        }
+        let bits = 64 * n as i128;
+        let iv = match self {
+            Constant::Ln2 => constants::ln2(bits)?,
+            Constant::QuarterPi => constants::pi(bits - 2)?,
+            Constant::QuarterE => constants::e(bits - 2)?,
+        };
+        Ok(iv.lo().magnitude_limbs().to_vec())
     }
 
     /// The constant (`ln 2`, `pi` or `e`) by its first limbs, for `prec` bits, with one unit of the
@@ -535,8 +536,56 @@ fn add_powers(
 
 // --- Exponential ---------------------------------------------------------------------------
 
+/// Halves `z` and takes its first bits off, for binary splitting: their blocks, and how many times it was
+/// halved, no more than `halvings`. `None` for a `z` of fewer than `limbs`, or with so many zeros at the top
+/// that the series alone is faster.
+fn split(z: &mut [u64], limbs: usize, halvings: u64) -> Res<Option<(Vec<splitting::Bits>, u64)>> {
+    let (n, zeros) = (z.len(), leading_zeros(z));
+    // The rest needs no halvings.
+    let end = halvings + (64 * n / SPLIT_REST) as u64;
+    if n < limbs || zeros >= end {
+        return Ok(None);
+    }
+    let s = splitting::SHORT.saturating_sub(zeros);
+    shift_right(z, s);
+    let mut x = Int::from_limbs_le(z);
+    let blocks = splitting::blocks(&mut x, 64 * n as u64, end)?;
+    fill(z, &x);
+    Ok(Some((blocks, s)))
+}
+
+/// `z := x` for `0 <= x < B^n`, or the last `n` limbs of a larger one.
+fn fill(z: &mut [u64], x: &Int) {
+    let x = x.magnitude_limbs();
+    let len = x.len().min(z.len());
+    z[..len].copy_from_slice(&x[..len]);
+    z[len..].fill(0);
+}
+
+/// `1 + z`, over `B^n`.
+fn one_plus(z: &[u64]) -> Int {
+    let mut limbs = z.to_vec();
+    limbs.push(1);
+    Int::from_limbs_le(&limbs)
+}
+
 /// `z := e^z - 1` for a fraction `z < ln 2`, short by less than `10.1 2^exp_halvings(n)` units.
 fn exp_m1(z: &mut [u64], work: &mut Work) -> Res<()> {
+    let Some((blocks, s)) = split(z, SPLIT_EXP, exp_halvings(z.len()))? else {
+        return exp_m1_series(z, work);
+    };
+    let bits = 64 * z.len() as u64;
+    let (wave, ()) = both(
+        bits,
+        || splitting::wave(&blocks, bits, false),
+        || exp_m1_series(z, work),
+    )?;
+    fill(z, &wave.real(&one_plus(z), &Int::ZERO)?);
+    square(z, s, work)
+}
+
+/// The same by a series alone.
+fn exp_m1_series(z: &mut [u64], work: &mut Work) -> Res<()> {
     let n = z.len();
     let s = exp_halvings(n).saturating_sub(leading_zeros(z));
     shift_right(z, s);
@@ -555,6 +604,12 @@ fn exp_m1(z: &mut [u64], work: &mut Work) -> Res<()> {
         let cosh = root(&t[..=2 * n])?;
         limb::add_n_in(z, &cosh.magnitude_limbs()[..n]);
     }
+    square(z, s, work)
+}
+
+/// `z := (1 + z)^(2^s) - 1`, a fraction too.
+fn square(z: &mut [u64], s: u64, work: &mut Work) -> Res<()> {
+    let n = z.len();
     let (t, scratch) = work.room(2 * n)?;
     for _ in 0..s {
         // `(1 + f)^2 = 1 + 2 f + f^2`.
@@ -594,34 +649,56 @@ pub(super) fn exp(v: &Int, e: i128, want: i128) -> Res<Approx> {
 /// less than `2^cos_loss(n)` units, even when `z` is off by 2, and `(cos, sin)` points `z` away
 /// from the axis to within half of that.
 fn rotation(z: &mut [u64], work: &mut Work) -> Res<(Int, Int)> {
+    let Some((blocks, s)) = split(z, SPLIT_COS, cos_halvings(z.len()))? else {
+        return rotation_series(z, work);
+    };
+    let bits = 64 * z.len() as u64;
+    let (wave, (sin, cos)) = both(
+        bits,
+        || splitting::wave(&blocks, bits, true),
+        || rotation_series(z, work),
+    )?;
+    let real = wave.real(&cos, &sin)?;
+    if s == 0 {
+        return Ok((wave.imaginary(&cos, &sin)?, real));
+    }
+    fill(z, &real);
+    double(z, s, work)
+}
+
+/// The same by a series alone.
+fn rotation_series(z: &mut [u64], work: &mut Work) -> Res<(Int, Int)> {
     let n = z.len();
     let s = cos_halvings(n).saturating_sub(leading_zeros(z));
-    if s == 0 {
-        // `sin z = z (sin z / z)` and `cos z = sqrt(1 - sin^2 z)`: neither loses a bit.
-        taylor(Series::Sin, z, work)?;
-        let (buf, scratch) = work.room(3 * n + 3)?;
-        let (acc, t) = buf.split_at_mut(n + 1);
-        if acc[n] == 0 {
-            mul_limbs(&mut t[..2 * n], &acc[..n], z, scratch)?;
-            z.copy_from_slice(&t[n..2 * n]);
-        }
-        sqr_limbs(&mut t[..2 * n], z, scratch)?;
-        complement(&mut t[..2 * n]);
-        t[2 * n] = u64::from(significant(z) == 0);
-        return Ok((Int::from_limbs_le(z), root(&t[..=2 * n])?));
+    if s > 0 {
+        shift_right(z, s);
+        taylor(Series::Cos, z, work)?;
+        z.copy_from_slice(&work.buf[..n]);
+        return double(z, s, work);
     }
-    shift_right(z, s);
-    taylor(Series::Cos, z, work)?;
+    // `sin z = z (sin z / z)` and `cos z = sqrt(1 - sin^2 z)`: neither loses a bit.
+    taylor(Series::Sin, z, work)?;
+    let (buf, scratch) = work.room(3 * n + 3)?;
+    let (acc, t) = buf.split_at_mut(n + 1);
+    if acc[n] == 0 {
+        mul_limbs(&mut t[..2 * n], &acc[..n], z, scratch)?;
+        z.copy_from_slice(&t[n..2 * n]);
+    }
+    sqr_limbs(&mut t[..2 * n], z, scratch)?;
+    complement(&mut t[..2 * n]);
+    t[2 * n] = u64::from(significant(z) == 0);
+    Ok((Int::from_limbs_le(z), root(&t[..=2 * n])?))
+}
+
+/// The sine and the cosine of `2^s` times the angle in `(0, pi / 4]` whose cosine is the fraction `z`, for
+/// `s > 0`.
+fn double(z: &mut [u64], s: u64, work: &mut Work) -> Res<(Int, Int)> {
+    let n = z.len();
+    // `u = 1 - cos`, and then `s` times `1 - cos 2 x = 4 u - 2 u^2`.
+    complement(z);
     let (buf, scratch) = work.room(3 * n + 3)?;
     let (acc, t) = buf.split_at_mut(n + 1);
     let t = &mut t[..2 * n];
-    // `u = 1 - cos`, and then `s` times `1 - cos 2 x = 4 u - 2 u^2`.
-    if acc[n] == 0 {
-        z.copy_from_slice(&acc[..n]);
-        complement(z);
-    } else {
-        z.fill(0);
-    }
     for _ in 0..s {
         sqr_limbs(t, z, scratch)?;
         let (double, square) = t.split_at_mut(n);
@@ -933,36 +1010,10 @@ pub(super) fn atan(v: &Int, e: i128, want: i128) -> Res<Approx> {
 mod tests {
     use super::*;
     use crate::bin_interval::BinInterval;
-    use crate::series_oracle::{self as oracle, Fixed};
+    use crate::series_oracle::{self as oracle, Fixed, Random};
     use std::ops::RangeInclusive;
 
-    /// SplitMix64.
-    struct Random(u64);
-
     impl Random {
-        fn limb(&mut self) -> u64 {
-            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            z ^ (z >> 31)
-        }
-
-        fn below(&mut self, n: u64) -> u64 {
-            self.limb() % n
-        }
-
-        /// A fraction of `n` limbs, sometimes with limbs of zeros or of ones.
-        fn fraction(&mut self, n: usize) -> Vec<u64> {
-            let fill = self.below(4);
-            let limb = |_| match (fill, self.limb()) {
-                (0, v) if v % 3 == 0 => 0,
-                (1, v) if v % 3 == 0 => u64::MAX,
-                (_, v) => v,
-            };
-            (0..n).map(limb).collect()
-        }
-
         /// Leading zeros for a fraction of `n` limbs: few, about a whole number of limbs (which
         /// leaves few bits in the top one), or any.
         fn zeros(&mut self, n: usize) -> u64 {
@@ -980,6 +1031,14 @@ mod tests {
 
     /// The limbs that the evaluations that stand for the exact value have besides.
     const MORE: usize = 4;
+
+    /// And lengths where binary splitting takes the first bits, unless its crossovers are out of reach.
+    fn long_lengths() -> impl Iterator<Item = usize> {
+        let first = SPLIT_EXP.max(SPLIT_COS);
+        [first, first + 31, first + 150]
+            .into_iter()
+            .filter(|&n| n < 2_000)
+    }
 
     fn longer(x: &[u64]) -> Vec<u64> {
         [&[0; MORE], x].concat()
@@ -1202,8 +1261,22 @@ mod tests {
                 errors.see(thousandths(&int(&exact), &int(&z), exp_halvings(n)));
             }
         }
+        drop(errors);
+        // The first bits by binary splitting, against the series alone.
+        let mut errors = Errors::new("exp_m1 in two parts", 0.0, 12.1);
+        for _ in 0..12 {
+            for n in long_lengths() {
+                let mut z = rng.fraction(n);
+                shift_right(&mut z, 1 + rng.zeros(n).min(12));
+                let mut exact = longer(&z);
+                let halvings = splitting::SHORT - leading_zeros(&z).min(splitting::SHORT);
+                exp_m1(&mut z, &mut work).unwrap();
+                exp_m1_series(&mut exact, &mut more).unwrap();
+                errors.see(thousandths(&int(&exact), &int(&z), halvings));
+            }
+        }
         // The greatest argument, whose exponential is next to 2.
-        for n in LENGTHS {
+        for n in LENGTHS.into_iter().chain(long_lengths()) {
             let mut z = Constant::Ln2.limbs(n).unwrap().to_vec();
             exp_m1(&mut z, &mut work).unwrap();
             assert_eq!(z[n - 1], u64::MAX);
@@ -1233,6 +1306,25 @@ mod tests {
                 let cross = sin.checked_mul(&c).unwrap() - cos.checked_mul(&s).unwrap();
                 let cross = cross.shr_floor(64 * n as u64);
                 angles.see(thousandths(&cross, &Int::ZERO, loss));
+            }
+        }
+        drop((errors, angles));
+        // The first bits by binary splitting, against the series alone: the bound of the sine is that of
+        // `1 - cos` over the sine.
+        let mut cosines = Errors::new("cosine in two parts", -3.1, 3.1);
+        let mut sines = Errors::new("sine in two parts", -3.5, 3.5);
+        for _ in 0..12 {
+            for n in long_lengths() {
+                let mut z = rng.fraction(n);
+                shift_right(&mut z, 1 + rng.zeros(n).min(70));
+                let zeros = leading_zeros(&z);
+                let mut exact = longer(&z);
+                let halvings = splitting::SHORT.saturating_sub(zeros);
+                let (sin, cos) = rotation(&mut z, &mut work).unwrap();
+                let (s, c) = rotation_series(&mut exact, &mut more).unwrap();
+                cosines.see(thousandths(&c, &cos, 2 * halvings));
+                let over = if halvings > 0 { zeros + 1 } else { 0 };
+                sines.see(thousandths(&s, &sin, 2 * halvings + over));
             }
         }
     }
