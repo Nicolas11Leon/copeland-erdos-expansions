@@ -283,6 +283,26 @@ def _atan_point(n: int, gap: int, e: int, w: int) -> Values:
     return v, u, w, v + step, u + 3 + (_reach(gap, e, w) ** 2 >> (w + 1))
 
 
+def _angle_point(n: int, d: int, dn: int, dd: int, w: int) -> Values:
+    """The angle in ``(0, pi)`` of ``(d, n)`` for ``n > 0``, and with ``dn`` or ``dd`` that of ``(d + dd, n + dn)``, much nearer to it than
+    to 0."""
+    w += 8 if w <= DIRECT - 8 else 2 * _steps(w) + 12  # as in _atan_point
+    size = max(n.bit_length(), d.bit_length())
+    a, b = _scaled(n, size, w), _scaled(abs(d), size, w)
+    v, u = _angle(a, b, w)  # both are short by less than 1, and the angle is off by less than 3
+    u += 3
+    if d < 0:
+        v = _constant("pi", w) - v
+        u += 1
+        b = -b
+    if not dn and not dd:
+        return v, u, w, v, u
+    # The step is (d dn - n dd) / (d^2 + n^2), off by less than the square of |dz| / |z|, and dn / 2**size is off by less than 1.
+    da, db = (_scaled(abs(x), size, w) * (1 if x > 0 else -1) for x in (dn, dd))
+    step = (b * da - a * db << w) // (a * a + b * b)
+    return v, u, w, v + step, u + 8 + (4 * (abs(da) + abs(db) + 2) ** 2 >> w)
+
+
 def _sin_cos_point(n: int, gap: int, e: int, w: int) -> tuple[int, int, Wave, Wave | None]:
     """For ``n > 0``: the quarter turn ``floor(x / (pi/2))``, or -1 if these bits do not decide it, ``w'`` and the values at both
     points, the second one only when it lies in the same quarter."""
@@ -455,6 +475,65 @@ def atan(lo: int, hi: int, e: int, p: int) -> Ends:
         a, b = atan(max(0, -hi), -lo, e, p)
         return -b, -a if hi <= 0 else atan(0, hi, e, p)[1]
     return _increasing("atan", _atan_point, lo, hi, e, p)
+
+
+def atan2(y: Ends, x: Ends, p: int) -> Ends:
+    """The angles of the points ``(x, y)`` of a box, in ``(-pi, pi]``, for ends in any common unit.
+
+    ``ValueError`` if the box holds 0, or points under the negative axis with others on it or above."""
+    if y[1] < 0:
+        a, b = atan2((-y[1], -y[0]), x, p)
+        return -b, -a
+    if y[0] < 0:
+        if x[0] <= 0:
+            raise ValueError("the box reaches the negative real axis from both sides")
+        return -atan2((0, -y[0]), x, p)[1], atan2((0, y[1]), x, p)[1]
+    if y[0] == 0 and x[0] <= 0 <= x[1]:
+        raise ValueError("the angle of a box that holds 0")
+
+    def half_turns(k: int) -> Ends:
+        """The ends of ``k pi / 2``."""
+        if not k:
+            return 0, 0
+        v = int(_constant("pi", p + 1) >> (3 - k))
+        return v, v + 1
+
+    def at(n: int, d: int, dn: int, dd: int) -> tuple[int, int | None]:
+        """The end below the angle of ``(d, n)`` and the one above that of ``(d + dd, n + dn)``, None where it takes an evaluation."""
+        step = bool(dn or dd)
+        if not n or not d:
+            low, high = half_turns(0 if d > 0 else 1 if n else 2)
+            return low, None if step else high
+        size = n.bit_length() - d.bit_length()  # n / |d| < 2**(size + 1)
+        if d > 0 and size + 1 <= -p:
+            return 0, None if step else 1
+        far = max(abs(dn), abs(dd)).bit_length() - max(n.bit_length(), d.bit_length())
+        close = step and 2 * far + 8 < -p
+        g = 16
+        while True:
+            v, u, w, v2, u2 = _angle_point(n, d, dn if close else 0, dd if close else 0, p + g)
+            ends = _ends(v, u, w, p)
+            if ends is None and d > 0 and size < -2 and 3 * (size + 1) <= -p:
+                # The angle lies between t - t**3 / 2 and t - t**3 / 4, for t = n / d.
+                cube = d * d * d
+                low = (n * (2 * d * d - n * n) << p) // (2 * cube)
+                if n * (4 * d * d - n * n) << p <= (low + 1) * 4 * cube:
+                    ends = low, low + 1
+            if ends is not None:
+                if not step:
+                    return ends
+                last = _ends(v2, u2, w, p) if close else None
+                return ends[0], None if last is None else last[1]
+            g *= 4
+
+    # Above the axis the angle falls with x; it grows with y on the right, and falls on the left.
+    first = y[0] if x[1] > 0 else y[1], x[1]
+    last = y[1] if x[0] >= 0 else y[0], x[0]
+    low, high = at(*first, last[0] - first[0], last[1] - first[1])
+    if high is None:
+        high = at(*last, 0, 0)[1]
+        assert high is not None
+    return low, high
 
 
 def _by_one(v: int, other: int, w: int, p: int) -> Ends | None:

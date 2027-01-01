@@ -14,6 +14,7 @@ from ceexp.compute import _elementary
 from ceexp.compute.interval_ops import _I64_MAX, BinInterval, _native_interval, _native_iv
 
 __all__ = [
+    "atan2_interval",
     "atan_interval",
     "cos_interval",
     "ln_interval",
@@ -47,6 +48,23 @@ def atan_interval(x: BinInterval, bits: int) -> BinInterval:
         return native
     _check(bits)
     return BinInterval(*_elementary.atan(x.lo, x.hi, x.bits, bits), bits)
+
+
+def atan2_interval(y: BinInterval, x: BinInterval, bits: int) -> BinInterval:
+    """Return the optimal enclosure at scale ``bits`` of the angle of ``(x, y)`` in ``(-pi, pi]``, over all ``x`` and ``y``.
+
+    On the negative real axis the angle is pi, from above, as in ``math.atan2`` for ``y = +0.0``. ``ValueError`` if the box
+    of ``x`` and ``y`` holds 0, or points below that axis together with points on it or above."""
+    abscissa = _native_iv(x)
+    native = None if abscissa is None else _native_interval("atan2_interval", bits, y, abscissa)
+    if native is not None:
+        return native
+    _check(bits)
+    scale = max(y.bits, x.bits)
+    up, across = scale - y.bits, scale - x.bits
+    return BinInterval(
+        *_elementary.atan2((y.lo << up, y.hi << up), (x.lo << across, x.hi << across), bits), bits
+    )
 
 
 def sin_cos_interval(x: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]:

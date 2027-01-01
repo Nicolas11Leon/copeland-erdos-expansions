@@ -33,6 +33,20 @@ pub fn atan_interval(x: &BinInterval, bits: i64) -> Result<BinInterval, KernelEr
     elementary::atan(x, bits.into())
 }
 
+/// Optimal enclosure at precision `bits` of the angle of `(x, y)` in `(-pi, pi]`, over all `x` and
+/// `y`. On the negative real axis the angle is `pi`, from above; a box that reaches that axis from
+/// both sides, or holds 0, is refused.
+pub fn atan2_interval(
+    y: &BinInterval,
+    x: &BinInterval,
+    bits: i64,
+) -> Result<BinInterval, KernelError> {
+    if bits < 0 {
+        return Err(NEGATIVE_BITS);
+    }
+    elementary::atan2(y, x, bits.into())
+}
+
 /// Optimal enclosures of `(sin x, cos x)` at precision `bits`.
 pub fn sin_cos_interval(
     x: &BinInterval,

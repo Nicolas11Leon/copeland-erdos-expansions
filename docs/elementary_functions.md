@@ -1,6 +1,6 @@
 # The elementary functions: algorithms and error bounds
 
-`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, as `ceexp.compute._elementary` computes them in Python (sections 4, 5 and 7) and `ceexp-core` in Rust (section 8) ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Sections 1 to 3, 4.7 and 6 are common to both. Everything is an integer: no step uses a floating-point number, not even a first guess.
+`exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval, and the angle `atan2(y, x)` of a box, as `ceexp.compute._elementary` computes them in Python (sections 4, 5 and 7) and `ceexp-core` in Rust (section 8) ([ADR-0017](adrs/0017-recintos-optimos-de-las-funciones-elementales.md)). Sections 1 to 3, 4.7 and 6 are common to both. Everything is an integer: no step uses a floating-point number, not even a first guess.
 
 ## 1. What they return
 
@@ -18,6 +18,8 @@ It is the narrowest interval of that scale that holds $f([a, b])$. It depends on
 
 **Where the extremes are.** `exp`, `ln` and `atan` increase, so the ends of $f([a,b])$ are $f(a)$ and $f(b)$. `sin` and `cos` take $\pm 1$ at multiples of $\pi/2$: the ends are those of $f(a)$ and $f(b)$, and $\pm 1$ where such a multiple lies inside. `tan` raises `ZeroDivisionError` when an odd multiple of $\pi/2$ lies inside, and increases otherwise. Since $y \ln x$ is monotone in $x$ and in $y$, the extremes of $x^y$ on a box are at two of its corners, or at the better of two when $y$ changes sign and $x$ crosses 1.
 
+**The angle of a box.** `atan2(y, x)` is the angle in $(-\pi, \pi]$ of the points $(x, y)$ of a box. Above the real axis it falls with $x$, and it grows with $y$ where $x > 0$ and falls where $x < 0$; $\operatorname{atan2}(-y, x) = -\operatorname{atan2}(y, x)$ gives the other side. So the extremes are at two corners. On the negative real axis the angle is $\pi$, and just below it, next to $-\pi$: a box with points on both sides has no small enclosure, and the function raises `ValueError`, as it does for a box that holds 0. The sides may come at two scales, since only the ratios count.
+
 ## 2. How an end is decided
 
 A kernel returns integers $v$, $u$, $w$ with
@@ -26,7 +28,7 @@ $$|2^w f - v| < u .$$
 
 If $\lfloor (v-u)/2^{w-p} \rfloor = \lfloor (v+u)/2^{w-p} \rfloor$, that integer is $\lfloor 2^p f \rfloor$, and $\lceil 2^p f \rceil$ is one more, because $2^p f$ is not an integer. If they differ, the kernel runs again with more bits: 16 beyond $p$ at first, then 64, 256, and so on.
 
-**It ends.** $2^p f$ is an integer at a dyadic point only if $f$ is rational there. By the theorem of Lindemann and Weierstrass, $e^x$, $\sin x$, $\cos x$ and $\tan x$ are transcendental at every algebraic $x \ne 0$; so are $\ln x$ for $x \ne 1$ and $\arctan x$ for $x \ne 0$. The remaining points give 1 or 0 and are answered without a kernel. A power $x^y$ with dyadic $x$ and $y$ is algebraic, and may be dyadic: section 6.
+**It ends.** $2^p f$ is an integer at a dyadic point only if $f$ is rational there. By the theorem of Lindemann and Weierstrass, $e^x$, $\sin x$, $\cos x$ and $\tan x$ are transcendental at every algebraic $x \ne 0$; so are $\ln x$ for $x \ne 1$ and $\arctan x$ for $x \ne 0$, and the angle of a dyadic point off the positive real axis, whose tangent is rational or infinite. The remaining points give 1 or 0 and are answered without a kernel. A power $x^y$ with dyadic $x$ and $y$ is algebraic, and may be dyadic: section 6.
 
 **Next to those points.** Near $x = 0$ the function follows its first terms so closely that $2^p f$ can lie within any distance of an integer: $\cos 2^{-1000}$ differs from 1 by $2^{-2001}$. No fixed number of extra bits decides it, but a comparison does. For $0 < |x| < 1/4$:
 
@@ -52,6 +54,7 @@ The argument is often the result of another operation, a few units wide. Then $f
 - $e^{a+y} - e^a$ lies between $y e^a$ and $(y + y^2) e^a$ for $y \le 1$;
 - $\ln(a+y) - \ln a$ lies between $t - t^2$ and $t$ with $t = y/a$, for $t \ge -1/2$;
 - $\arctan(a+y) - \arctan a$ differs from $y/(1+a^2)$ by at most $y^2/2$, since $|f''| \le 0.65$;
+- the angle of $z + d$ differs from that of $z = (x, y)$ by $\dfrac{x\,d_y - y\,d_x}{|z|^2}$, to within $|d|^2/|z|^2$ for $|d| \le |z|/2$, since it is the imaginary part of $\ln(1 + d/z)$;
 - $\sin(a+y) - \sin a$ and $\cos(a+y) - \cos a$ differ from $y\cos a$ and $-y \sin a$ by at most $y^2/2$;
 - the tangent takes the quotient of the last two again;
 - $x^y$ takes the step of $y \ln x$ to the exponential.
@@ -148,6 +151,7 @@ The real part is then lowered by $2^8$ of its own units, worth between 0.0039 an
 - **`exp`**: $x = k\ln 2 + r$ with $k = \lfloor x/\ln 2 \rfloor$. With `kb` bits such that $|k| \le 2^{kb}$, both numbers are taken with $kb + 1$ bits more, so $r$ is off by less than 2 at scale $q$, which adds less than $2 \cdot 2.02$ to the result. The $g$ guard bits hold $2^s m$: the bound after them is $(m+4)2^{s-g} + 2$.
 - **`ln`**: $x = 2^k y$ with $1 \le y < 2$. The truncation of $y$ adds 1 and $k\ln 2$ less than 2.
 - **`atan`**: the vector $(1, x)$ scaled so that the larger coordinate is below $2^w$. Both truncations move the angle by less than 3. An argument of size $2^{-c}$ takes $c$ bits more.
+- **`atan2`**: the vector $(|x|, y)$ scaled in the same way, and $\pi$ minus its angle on the left, which adds 1. The ends of $\pi/2$ and $\pi$, for a point on an axis, come from $\pi$ itself. Next to the positive real axis the angle lies between $t - t^3/2$ and $t - t^3/4$ for $t = y/x < 1/4$ (section 2), which exact integers compare with a multiple of the unit. For a second point, the step is off by less than 8 more units and the square of its size.
 - **`sin`, `cos`**: $x = q\,\pi/2 + r$. With $x < 2^c$, $q < 2^c$, and $c + 2$ bits more leave $r$ off by less than $5/4$. When $r$ is within $2^{c}$ units of either end of its range, these bits do not decide the quarter turn, and the kernel says so. Below $1/2$ there is no reduction, and the scale grows with the size of the argument, because the sine is that small.
   Where the distance $z$ to a multiple of $\pi/2$, 0 included, is below $2^{2w/3}$ units, no series is needed: $\sin z = z$ and $\cos z = 1 - z^2/2$ are off by less than $z^3/6$ and $z^4/24$, which is $1/6$ of a unit at most. The integer $z$ is off by less than $3/2$, which the cosine takes times $z$, and the rounding of $z^2/2$ adds less than 1. The bound is 3 for both.
 - **`tan`**: $\sin/\cos$. With errors $a$ and $b$, the quotient is off by less than $(a + b|\tan|)/(|\cos| - b)$. A cosine of size $2^{-c}$ costs $2c$ bits, which the kernel asks for once it knows $c$.
@@ -243,6 +247,7 @@ for $1/2 \le y < 1$ on the left, and $y \le x$, $1/2 \le x < 1$ on the right. Th
 - **The guess of the function itself,** at $m = \lfloor n/4 \rfloor + 1$ limbs. Leaving the other limbs out moves the logarithm by less than 2 of its units, and the angle by less than 3. The guess is lowered by the bound of its error, $2^{\ell}$ at $m$ limbs.
 - **`ln`:** $d$ is above its value by less than $10.1 \cdot 2^h + 1$, and the series of $-\ln(1 - d)$ is off by less than $2n + 4$ more: less than $16 \cdot 2^h - 4$ in all. The bits left out of $y$ and the product $k \ln 2$ take less than 2 each.
 - **`atan`:** the vector $(\cos t, \sin t)$ points less than $8 \cdot 4^h$ units away from $t$, and the two combinations are exact. Their quotient is off by less than 2, and the series of the arctangent by less than $2n + 4$: less than $16 \cdot 4^h - 8$ in all. The bits left out of the coordinates take less than 3, and $\pi/2$, for a slope above 1, less than 2.
+- **`atan2`:** the same function of $(|x|, y)$, with $\pi/2 - t$, $\pi/2 + t$ or $\pi - t$ according to the half and to the larger coordinate. $\pi$ takes less than 4, so 7 units in all, within the 8 that the bound keeps apart.
 
 `add_powers` adds the terms of both series after the first one, $x v^k/(1 + jk)$ with $x, v < 2^{-48}$ and $j = 1$ or 2. Each power keeps only the limbs that count, short by less than 3.01, and its quotient loses 1 more. There are fewer than $4n/3$, so all of them lose less than $2n + 4$, with the terms left out.
 

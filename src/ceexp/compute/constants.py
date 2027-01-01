@@ -37,7 +37,7 @@ _CHUD_A = 13591409
 _CHUD_B = 545140134
 _CHUD_C3_OVER_24 = 10939058860032000
 
-# The Rust kernels of ceexp-core (contract version 16) compute the same enclosures of pi, e and
+# The Rust kernels of ceexp-core (contract version 17) compute the same enclosures of pi, e and
 # ln 2 and of the elementary functions. A call goes to them when the Rust backend is active, the
 # precision is an exact int from 0 to 2**63 - 1 and the ends of the interval are exact ints. They
 # are faster at every precision measured, from 0 bits on (docs/native/contract.md), so there is

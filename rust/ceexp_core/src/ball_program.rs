@@ -88,6 +88,13 @@ pub enum Op {
     Atan(usize),
     /// `x^y = exp(y ln x)`, for `x > 0`.
     PowReal(usize, usize),
+    /// The angle in `(-pi, pi]` of the point with the ordinate `x` and the abscissa `y`, as `atan2`
+    /// takes them.
+    Atan2(usize, usize),
+    /// The real part of the principal square root of `x + i y`.
+    SqrtRe(usize, usize),
+    /// Its imaginary part.
+    SqrtIm(usize, usize),
 }
 
 impl Op {
@@ -104,7 +111,8 @@ impl Op {
     /// The operation of the code `code` on the operation `x` and on `y`, another one or an
     /// integer: 4 and 5 `-x` and `|x|`, 6 to 9 the four operations of `x` and `y`, 10 `x^y` for an
     /// integer `y`, 11 and 12 the square root and the `y`-th root of `x`, 13 to 18 `exp`, `ln`,
-    /// `sin`, `cos`, `tan` and `atan` of `x`, and 19 `x^y` for a real `y`. The code 0 is that of a
+    /// `sin`, `cos`, `tan` and `atan` of `x`, 19 `x^y` for a real `y`, 20 `atan2(x, y)`, and 21 and
+    /// 22 the real and the imaginary part of the square root of `x + i y`. The code 0 is that of a
     /// rational. An operation of one operand ignores `y`.
     pub fn from_code(code: u8, x: usize, y: i64) -> Result<Op, KernelError> {
         let other =
@@ -126,6 +134,9 @@ impl Op {
             17 => Op::Tan(x),
             18 => Op::Atan(x),
             19 => Op::PowReal(x, other()?),
+            20 => Op::Atan2(x, other()?),
+            21 => Op::SqrtRe(x, other()?),
+            22 => Op::SqrtIm(x, other()?),
             _ => return Err(UNKNOWN),
         })
     }
@@ -142,6 +153,7 @@ impl Op {
                 | Op::Tan(_)
                 | Op::Atan(_)
                 | Op::PowReal(..)
+                | Op::Atan2(..)
         )
     }
 
@@ -160,9 +172,14 @@ impl Op {
             | Op::Cos(x)
             | Op::Tan(x)
             | Op::Atan(x) => [Some(x), None],
-            Op::Add(x, y) | Op::Sub(x, y) | Op::Mul(x, y) | Op::Div(x, y) | Op::PowReal(x, y) => {
-                [Some(x), Some(y)]
-            }
+            Op::Add(x, y)
+            | Op::Sub(x, y)
+            | Op::Mul(x, y)
+            | Op::Div(x, y)
+            | Op::PowReal(x, y)
+            | Op::Atan2(x, y)
+            | Op::SqrtRe(x, y)
+            | Op::SqrtIm(x, y) => [Some(x), Some(y)],
         }
     }
 }
@@ -254,8 +271,8 @@ pub struct Program {
     known: Vec<Value>,
     /// For each operation, the last operation that reads its value (its own index if none does).
     last_use: Vec<usize>,
-    /// The pairs of a sine and a cosine of the same operand, the earlier one first: one evaluation
-    /// gives both.
+    /// The pairs of a sine and a cosine of the same operand, and of both parts of the same square root,
+    /// the earlier one first: one evaluation gives both.
     waves: Vec<(usize, usize)>,
 }
 
@@ -272,7 +289,7 @@ impl Program {
             return Err(KernelError::InvalidArgument("empty program"));
         }
         let mut last_use: Vec<usize> = (0..ops.len()).collect();
-        let mut trig = Vec::new();
+        let (mut trig, mut roots) = (Vec::new(), Vec::new());
         for (i, op) in ops.iter().enumerate() {
             match *op {
                 Op::Leaf(j) if j >= leaves.len() => {
@@ -285,6 +302,7 @@ impl Program {
                     return Err(KernelError::InvalidArgument("root of degree below 2"));
                 }
                 Op::Sin(x) | Op::Cos(x) => trig.push((x, i)),
+                Op::SqrtRe(x, y) | Op::SqrtIm(x, y) => roots.push(((x, y), i)),
                 _ => {}
             }
             for x in op.operands().into_iter().flatten() {
@@ -296,7 +314,7 @@ impl Program {
                 last_use[x] = i;
             }
         }
-        let waves = waves(&ops, &leaves, trig);
+        let waves = waves(&ops, &leaves, trig, roots);
         Ok(Self {
             ops,
             leaves,
@@ -370,8 +388,8 @@ impl Program {
         Ok(Some(out))
     }
 
-    /// The value of `op` at `prec` bits, and that of the cosine with a sine, or of the sine with a
-    /// cosine.
+    /// The value of `op` at `prec` bits, and that of the cosine with a sine, of the sine with a
+    /// cosine, or of the other part of a square root.
     fn apply(
         &self,
         op: Op,
@@ -411,6 +429,15 @@ impl Program {
                 let work = prec.saturating_add(32);
                 get(y)?.mul(&get(x)?.ln(work)?, work)?.exp(prec)?
             }
+            Op::Atan2(x, y) => get(x)?.atan2(get(y)?, prec)?,
+            Op::SqrtRe(x, y) => {
+                let (re, im) = get(x)?.sqrt_complex(get(y)?, prec)?;
+                return Ok((re, Some(im)));
+            }
+            Op::SqrtIm(x, y) => {
+                let (re, im) = get(x)?.sqrt_complex(get(y)?, prec)?;
+                return Ok((im, Some(re)));
+            }
         };
         Ok((value, None))
     }
@@ -429,32 +456,57 @@ impl Program {
             Op::Tan(x) => {
                 rational(x) || above(value)? <= REACH.saturating_sub_unsigned(past_cap(get(x)?)?)
             }
+            // Either coordinate tells that the point is not on the negative real axis.
+            Op::Atan2(y, x) | Op::SqrtRe(x, y) | Op::SqrtIm(x, y) => {
+                let (a, b) = (get(x)?, get(y)?);
+                let axis = b.mid.is_zero() && b.rad.is_zero();
+                !axis && (rational(y) || below(b)? >= -REACH)
+                    || (axis || a.mid.is_positive()) && (rational(x) || below(a)? >= -REACH)
+            }
             _ => true,
         })
     }
 }
 
-/// The pairs of a sine and a cosine of the same operand, sorted, among `trig`, the operands and the
-/// indices of those operations. Two leaves that hold the same rational are the same operand.
-fn waves(ops: &[Op], leaves: &[Rational], mut trig: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
-    if trig.len() < 2 {
-        return Vec::new();
-    }
+/// The pairs of a sine and a cosine of the same operand, among `trig`, the operands and the indices of
+/// those operations, and of both parts of the same square root, among `roots`, sorted. Two leaves that
+/// hold the same rational are the same operand of a sine and a cosine.
+fn waves(
+    ops: &[Op],
+    leaves: &[Rational],
+    trig: Vec<(usize, usize)>,
+    roots: Vec<((usize, usize), usize)>,
+) -> Vec<(usize, usize)> {
     let key = |x: usize| match ops[x] {
         Op::Leaf(j) => (0, Some((leaves[j].denom(), leaves[j].numer()))),
         _ => (x + 1, None),
     };
-    let sine = |i: usize| matches!(ops[i], Op::Sin(_));
-    trig.sort_by(|a, b| key(a.0).cmp(&key(b.0)).then(a.1.cmp(&b.1)));
     let mut waves = Vec::new();
-    for same in trig.chunk_by(|a, b| key(a.0) == key(b.0)) {
-        let first = same[0].1;
-        if let Some(other) = same.iter().find(|wave| sine(wave.1) != sine(first)) {
-            waves.push((first, other.1));
-        }
+    if trig.len() > 1 {
+        pairs(
+            ops,
+            trig.into_iter().map(|(x, i)| (key(x), i)).collect(),
+            &mut waves,
+        );
+    }
+    if roots.len() > 1 {
+        pairs(ops, roots, &mut waves);
     }
     waves.sort_unstable();
     waves
+}
+
+/// Adds to `waves` the first operation of each key and the first one of the other kind, among the keys
+/// and the indices `same` of operations of two kinds.
+fn pairs<K: Ord>(ops: &[Op], mut same: Vec<(K, usize)>, waves: &mut Vec<(usize, usize)>) {
+    let kind = |i: usize| core::mem::discriminant(&ops[i]);
+    same.sort_unstable();
+    for same in same.chunk_by(|a, b| a.0 == b.0) {
+        let first = same[0].1;
+        if let Some(other) = same.iter().find(|wave| kind(wave.1) != kind(first)) {
+            waves.push((first, other.1));
+        }
+    }
 }
 
 /// The least `k` that this bound gives with `|v| < 2^k` over the ball `v`; the least `i64` for zero.
@@ -544,17 +596,20 @@ mod tests {
         assert!(new(&[Op::Leaf(0), Op::Neg(1)]).is_err());
         assert!(new(&[Op::Leaf(0), Op::Root(0, 1)]).is_err());
         assert!(new(&[Op::Leaf(0), Op::Root(0, 2)]).is_ok());
-        for code in [0, 1, 3, 20, 255] {
+        for code in [0, 1, 3, 23, 255] {
             assert!(Op::from_code(code, 0, 0).is_err(), "{code}");
         }
         for code in [0, 4, 255] {
             assert!(Op::constant(code).is_err(), "{code}");
         }
-        for code in [6, 7, 8, 9, 12, 19] {
+        for code in [6, 7, 8, 9, 12, 19, 20, 21, 22] {
             assert!(Op::from_code(code, 0, -3).is_err(), "{code}");
         }
         assert_eq!(Op::from_code(10, 2, -5).unwrap(), Op::PowInt(2, -5));
         assert_eq!(Op::from_code(19, 3, 1).unwrap(), Op::PowReal(3, 1));
+        assert_eq!(Op::from_code(20, 3, 1).unwrap(), Op::Atan2(3, 1));
+        assert_eq!(Op::from_code(21, 3, 1).unwrap(), Op::SqrtRe(3, 1));
+        assert_eq!(Op::from_code(22, 3, 1).unwrap(), Op::SqrtIm(3, 1));
     }
 
     #[test]
@@ -804,6 +859,111 @@ mod tests {
         let sine = interval(&[Op::Leaf(0), Op::Sin(0)], &[one], 160, 120);
         assert!(overlap(&got, &sine));
         assert!(got.width_ulps().bit_length() <= 3);
+    }
+
+    #[test]
+    fn ball_programs_evaluate_both_parts_of_a_root_once() {
+        let waves = |ops: &[Op]| program(ops, &[rat(-7, 3), rat(5, 11)]).waves;
+        let leaves = [Op::Leaf(0), Op::Leaf(1)];
+        let with = |ops: &[Op]| [&leaves[..], ops].concat();
+        assert_eq!(
+            waves(&with(&[
+                Op::SqrtIm(0, 1),
+                Op::SqrtRe(0, 1),
+                Op::SqrtIm(0, 1)
+            ])),
+            [(2, 3)]
+        );
+        assert_eq!(
+            waves(&with(&[
+                Op::SqrtIm(0, 1),
+                Op::SqrtRe(1, 0),
+                Op::SqrtIm(0, 1)
+            ])),
+            []
+        );
+        // One operand in common is not enough.
+        assert_eq!(waves(&with(&[Op::SqrtIm(0, 1), Op::SqrtRe(0, 0)])), []);
+        // Beside a sine and a cosine, and of two roots: u^2 - v^2 and 2 u v are both parts again.
+        let ops = with(&[
+            Op::SqrtRe(0, 1),
+            Op::Cos(1),
+            Op::SqrtRe(1, 0),
+            Op::Sin(1),
+            Op::SqrtIm(0, 1),
+            Op::SqrtIm(1, 0),
+            Op::Mul(2, 2),
+            Op::Mul(6, 6),
+            Op::Sub(8, 9),
+            Op::Mul(4, 7),
+            Op::Add(11, 11),
+            Op::Sub(10, 12),
+        ]);
+        assert_eq!(waves(&ops), [(2, 6), (3, 5), (4, 7)]);
+        // -7/3 from the first root, less -7/3 from the second one.
+        let got = interval(&ops, &[rat(-7, 3), rat(5, 11)], 160, 120);
+        assert!(got.contains_zero() && got.width_ulps().bit_length() <= 3);
+    }
+
+    #[test]
+    fn ball_programs_leave_to_the_intervals_what_may_be_on_the_cut() {
+        // exp(-2772) = 2^-3999.2 and exp(-2773) = 2^-4000.6, as the coordinate that tells.
+        let answers = |op: Op, x: i64| {
+            let ops = [
+                Op::Leaf(0),
+                Op::Exp(0),
+                Op::Leaf(1),
+                Op::Leaf(2),
+                Op::Neg(1),
+                op,
+            ];
+            value(&ops, &[rat(x, 1), rat(1, 3), rat(-1, 3)], 64).is_some()
+        };
+        let all = |y: usize, x: usize| [Op::Atan2(y, x), Op::SqrtRe(x, y), Op::SqrtIm(x, y)];
+        // Above and below the negative axis, and with both coordinates next to 0.
+        for (y, x) in [(1, 3), (4, 3), (1, 1), (4, 1), (1, 4), (4, 4)] {
+            for op in all(y, x) {
+                assert!(answers(op, -2772), "{op:?}");
+                assert!(!answers(op, -2773), "{op:?}");
+            }
+        }
+        // On the right, or with a rational that tells, there is no limit.
+        for (y, x) in [(1, 2), (4, 2), (2, 1), (3, 1), (2, 4), (3, 4)] {
+            for op in all(y, x) {
+                assert!(answers(op, -2773), "{op:?}");
+            }
+        }
+        // On the axis: 0, then a negative number and a positive one.
+        let axis = |op: Op, x: i64| {
+            let ops = [Op::Leaf(0), Op::Leaf(1), Op::Exp(0), Op::Neg(2), op];
+            value(&ops, &[rat(x, 1), rat(0, 1)], 64)
+                .map(|value| value.ball.to_bin_interval(40).unwrap())
+        };
+        for op in [all(1, 2), all(1, 3)].concat() {
+            assert!(
+                axis(op, -2772).is_some() && axis(op, -2773).is_none(),
+                "{op:?}"
+            );
+        }
+        let near = |iv: Option<BinInterval>, v: u64| {
+            let iv = iv.unwrap();
+            let gap = iv.lo() - &Int::from(v);
+            assert!(
+                gap.abs() <= Int::from(2) && iv.width_ulps() <= Int::from(2),
+                "{iv:?}, {v}"
+            );
+        };
+        near(axis(Op::Atan2(1, 2), 0), 0);
+        near(axis(Op::Atan2(1, 3), 0), 3_454_217_652_358); // floor(2^40 pi)
+        near(axis(Op::SqrtRe(2, 1), 0), 1 << 40);
+        near(axis(Op::SqrtIm(2, 1), 0), 0);
+        near(axis(Op::SqrtRe(3, 1), 0), 0);
+        near(axis(Op::SqrtIm(3, 1), 0), 1 << 40);
+        // And at 0 they are not defined here.
+        for op in all(1, 1) {
+            let p = program(&[Op::Leaf(0), Op::Leaf(1), op], &[rat(1, 1), rat(0, 1)]);
+            assert!(p.eval(64, &[]).is_err(), "{op:?}");
+        }
     }
 
     #[test]

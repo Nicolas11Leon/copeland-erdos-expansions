@@ -3,7 +3,8 @@
 Contract version 4 adds Rust twins of ``ceexp.compute.constants`` (``pi_interval``, ``e_interval``,
 ``ln2_interval``, ``exp_interval``) and of ``ceexp.compute.transcendentals`` (``ln_interval``, ``atan_interval``,
 ``sin_cos_interval``, ``pow_real_interval``), with intervals passed as ``(lo, hi, bits)`` tuples. Contract version 15
-returns the optimal enclosure of each function (ADR-0017), as Python does since ceexp 4.3.0, and adds ``tan_interval``.
+returns the optimal enclosure of each function (ADR-0017), as Python does since ceexp 4.3.0, and adds ``tan_interval``;
+version 17 adds ``atan2_interval``.
 These tests call the native functions directly and compare each with its Python twin run under ``force_stdlib()``: the
 same enclosures, bit for bit, and the same exception type for every rejected argument, on fixed arguments and on random
 ones, whose number ``CEEXP_FUZZ_EXAMPLES`` sets. The two evaluate the functions
@@ -48,6 +49,7 @@ TWINS: dict[str, Callable[..., Any]] = {
     "exp_interval": const.exp_interval,
     "ln_interval": trans.ln_interval,
     "atan_interval": trans.atan_interval,
+    "atan2_interval": trans.atan2_interval,
     "sin_cos_interval": trans.sin_cos_interval,
     "tan_interval": trans.tan_interval,
     "pow_real_interval": trans.pow_real_interval,
@@ -205,6 +207,24 @@ class TestNativeTranscendentals(unittest.TestCase):
                     for x in oracle.boxes(name, rng, p, 1):
                         self.assert_same(f"{name}_interval", BinInterval(*x), p)
 
+    def test_angles_of_boxes(self) -> None:
+        """Two sides of any size, at two scales, the boxes that reach the cut and those that hold 0 among them."""
+        rng = random.Random(560)
+        refused = 0
+        for _ in range(25 * EXAMPLES):
+            sides = []
+            for _ in range(2):
+                bits = rng.randrange(rng.choice((4, 70, 400)))
+                size = rng.randrange(1, bits + 9)
+                low = rng.getrandbits(size) * rng.choice((0, 1, 1, 1, -1, -1, -1))
+                width = rng.choice((0, 0, 1, rng.getrandbits(size), rng.getrandbits(1 + size // 2)))
+                sides.append(BinInterval(low, low + width, bits))
+            p = rng.choice(PRECISIONS)
+            self.assert_same("atan2_interval", *sides, p)
+            with _backend.force_backend("rust"):
+                refused += _outcome(trans.atan2_interval, *sides, p) == ("error", ValueError)
+        self.assertTrue(EXAMPLES < refused < 20 * EXAMPLES, refused)
+
     def test_arguments_about_a_whole_number_of_limbs(self) -> None:
         """Their first limb has few bits, and a series must not take them for smaller ones."""
         rng = random.Random(555)
@@ -214,6 +234,7 @@ class TestNativeTranscendentals(unittest.TestCase):
                 x = _point(rng.choice((n, -n)), bits + 90 - size)
                 for name in ("atan_interval", "sin_cos_interval", "tan_interval"):
                     self.assert_same(name, x, bits)
+                self.assert_same("atan2_interval", x, _point(n, x.bits - rng.randrange(-70, 70)), bits)
                 self.assert_same("ln_interval", _point(n, x.bits), bits)
                 if size < 2:
                     self.assert_same("exp_interval", x, bits)
@@ -225,6 +246,8 @@ class TestNativeTranscendentals(unittest.TestCase):
                 self.assert_same(name, bits)
             for name in ("exp_interval", "ln_interval", "atan_interval", "sin_cos_interval", "tan_interval"):
                 self.assert_same(name, one, bits)
+            self.assert_same("atan2_interval", one, one, bits)
+            self.assert_same("atan2_interval", _point(0, 0), _point(0, 3), bits)
         for x in (BinInterval(0, 1, 0), BinInterval(-5, -1, 3), BinInterval(-1, 1, 10)):
             self.assert_same("ln_interval", x, 64)
             self.assert_same("pow_real_interval", x, one, 64)
@@ -262,6 +285,7 @@ class TestNativeTranscendentals(unittest.TestCase):
             lambda: n.exp_interval((1, 1, 0), 2**40),
             lambda: n.ln_interval((3, 3, 0), 2**40),
             lambda: n.atan_interval((1, 1, 0), 2**40),
+            lambda: n.atan2_interval((1, 1, 0), (1, 1, 0), 2**40),
             lambda: n.sin_cos_interval((1, 1, 0), 2**40),
             lambda: n.tan_interval((1, 1, 0), 2**40),
             lambda: n.pow_real_interval((2, 2, 0), (1, 1, 1), 2**40),

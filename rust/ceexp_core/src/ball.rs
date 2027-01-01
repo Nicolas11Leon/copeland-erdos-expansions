@@ -306,6 +306,15 @@ impl Mag {
         }
     }
 
+    /// The larger one.
+    fn larger(self, other: Mag) -> Self {
+        if self.is_zero() || !other.is_zero() && (other.exp, other.mant) > (self.exp, self.mant) {
+            other
+        } else {
+            self
+        }
+    }
+
     /// Upper bound on `self * other`.
     pub fn mul_ceil(self, other: Mag) -> Result<Self, KernelError> {
         if self.is_zero() || other.is_zero() {
@@ -1132,6 +1141,80 @@ impl Ball {
         res.round(p)
     }
 
+    /// Lower bounds of `|self|` and `|x|` when no point `(x, self)` is on the negative real axis or at
+    /// 0, or when `self` is exactly 0, and an error otherwise: a function with its cut there takes two
+    /// values over the balls.
+    fn off_the_cut(&self, x: &Ball) -> Result<(Mag, Mag), KernelError> {
+        let (up, across) = (self.abs_lower_mag()?, x.abs_lower_mag()?);
+        let axis = self.mid.is_zero() && self.rad.is_zero();
+        if !up.is_zero() || !across.is_zero() && (axis || x.mid.is_positive()) {
+            return Ok((up, across));
+        }
+        Err(KernelError::InvalidArgument(
+            "a point of the balls may be on the negative real axis",
+        ))
+    }
+
+    /// Certified enclosure to `prec` bits of the angle in `(-pi, pi]` of the points `(x, self)`. On the
+    /// negative real axis, which only an exact `self` reaches, it is `pi`.
+    ///
+    /// Evaluates the angle once at the midpoints and propagates the radii in $O(1)$ by the mean value
+    /// theorem along the segment to any other point of the box, which does not meet that axis:
+    /// $|d\theta| = |x\,dy - y\,dx| / (x^2 + y^2)$ is at most $(X r_y + Y r_x) / L^2$, where $X$ and
+    /// $Y$ bound both coordinates and $L$ is the larger of their lower bounds.
+    pub fn atan2(&self, x: &Ball, prec: u64) -> Result<Self, KernelError> {
+        let p = prec.max(2);
+        let (up, across) = self.off_the_cut(x)?;
+        let mut res = elementary::atan2_at((&self.mid, self.exp), (&x.mid, x.exp), p)?;
+        if !self.rad.is_zero() || !x.rad.is_zero() {
+            let most = |v: &Ball| Mag::from_int_abs_ceil(&v.mid, v.exp)?.add_ceil(v.rad);
+            let turn = (most(x)?.mul_ceil(self.rad)?).add_ceil(most(self)?.mul_ceil(x.rad)?)?;
+            let least = up.larger(across);
+            res.rad = (res.rad).add_ceil(turn.div_ceil(least)?.div_ceil(least)?)?;
+        }
+        res.round(p)
+    }
+
+    /// `self 2^k`.
+    fn scaled(mut self, k: i64) -> Result<Self, KernelError> {
+        let by = |e: i64| e.checked_add(k).ok_or(KernelError::TooLarge);
+        self.exp = by(self.exp)?;
+        if !self.rad.is_zero() {
+            self.rad.exp = by(self.rad.exp)?;
+        }
+        Ok(self)
+    }
+
+    /// Certified enclosures to `prec` bits of both parts of the principal square root of
+    /// `self + i y`: the one whose argument is in `(-pi/2, pi/2]`. On the negative real axis, which
+    /// only an exact `y` reaches, the root is on the positive imaginary one.
+    ///
+    /// The part that takes the root of a sum without cancellation, $\sqrt{(|z| + |x|)/2}$, goes
+    /// first, and the other one is $|y|$ over its double.
+    pub fn sqrt_complex(&self, y: &Ball, prec: u64) -> Result<(Self, Self), KernelError> {
+        let p = prec.max(2);
+        y.off_the_cut(self)?;
+        let work = p.saturating_add(8);
+        let square = self.sqr(work)?.add(&y.sqr(work)?, work)?;
+        let left = self.mid.is_negative();
+        let sum = if left { self.neg() } else { self.clone() };
+        let sum = sum.add(&square.sqrt(work)?, work)?;
+        let first = sum.scaled(-1)?.sqrt(work)?;
+        let (first, double) = (first.clone().round(p)?, first.scaled(1)?);
+        if !left {
+            return Ok((first, y.div(&double, p)?));
+        }
+        let other = y.abs()?.div(&double, p)?;
+        Ok((
+            other,
+            if y.mid.is_negative() {
+                first.neg()
+            } else {
+                first
+            },
+        ))
+    }
+
     /// Certified simultaneous enclosure of `(sin(self), cos(self))` to `prec` bits.
     ///
     /// Evaluates `(sin, cos)` once at the midpoint and propagates `self.rad` in $O(1)$
@@ -1261,6 +1344,7 @@ fn shift_int_floor_ceil(x: &Int, shift: i128) -> Result<(Int, Int), KernelError>
 mod tests {
     use super::*;
     use crate::bin_interval::iv_from_rational;
+    use crate::series_oracle::Random;
 
     fn encloses_rational(b: &Ball, r: &Rational) -> bool {
         let iv = b.to_exact_interval().unwrap();
@@ -1565,6 +1649,148 @@ mod tests {
             .unwrap();
         let ew = exp_wide.to_exact_interval().unwrap();
         assert!(ew.lo() <= e1.lo() && ew.hi() >= e3.hi());
+    }
+
+    /// A ball with a midpoint of up to 90 bits, 0 among them, and the radius 0 or one of any size
+    /// beside it. Its ends are multiples of `2^-200`.
+    fn random_ball(rng: &mut Random) -> Ball {
+        let size = 1 + rng.below(90);
+        let v = Int::from_limbs_le(&[rng.limb(), rng.limb()]).shr_floor(128 - size);
+        let mid = match rng.below(9) {
+            0 => Int::ZERO,
+            i if i % 2 == 0 => v,
+            _ => -v,
+        };
+        let exp = 10 - rng.below(90) as i64;
+        let rad = match rng.below(5) {
+            0 => Mag::ZERO,
+            i => Mag {
+                mant: 1 << 29 | rng.below(1 << 29) as u32,
+                exp: exp + size as i64 - [70, 30, 6, 0][i as usize - 1],
+            },
+        };
+        Ball { mid, exp, rad }
+    }
+
+    #[test]
+    fn ball_atan2_holds_the_angles_of_its_box() {
+        let mut rng = Random(560);
+        let (mut narrow, mut refused) = (0, 0);
+        for _ in 0..if cfg!(miri) { 40 } else { 6_000 } {
+            let (y, x) = (random_ball(&mut rng), random_ball(&mut rng));
+            let prec = [2, 16, 64, 130][rng.below(4) as usize];
+            let (b, a) = (
+                y.to_bin_interval(200).unwrap(),
+                x.to_bin_interval(200).unwrap(),
+            );
+            let got = y.atan2(&x, prec);
+            let want = match transcendentals::atan2_interval(&b, &a, 200) {
+                Ok(want) => want,
+                Err(_) => {
+                    assert!(got.is_err(), "{y:?}, {x:?}");
+                    refused += 1;
+                    continue;
+                }
+            };
+            let Ok(got) = got else {
+                // Only a box that touches the axis from above.
+                assert!(b.lo().is_zero() && !a.lo().is_positive(), "{y:?}, {x:?}");
+                continue;
+            };
+            let got = got.to_bin_interval(200).unwrap();
+            assert!(
+                got.lo() <= want.lo() && want.hi() <= got.hi(),
+                "{y:?}, {x:?}"
+            );
+            // With short radii, no wider than four times the range, and the precision.
+            let far = |v: &Ball, w: &Ball| {
+                let (v, w) = (v.abs_lower_mag().unwrap(), w.abs_lower_mag().unwrap());
+                let least = v.larger(w).exp;
+                y.rad.exp.max(x.rad.exp) < least - 4
+            };
+            if far(&y, &x) {
+                let most = want.width_ulps().checked_mul(&Int::from(4)).unwrap();
+                let unit = Int::ONE.checked_shl(204 - prec).unwrap();
+                assert!(got.width_ulps() <= most + unit, "{y:?}, {x:?} at {prec}");
+                narrow += 1;
+            }
+        }
+        assert!(
+            cfg!(miri) || narrow > 1_000 && refused > 500,
+            "{narrow}, {refused}"
+        );
+    }
+
+    #[test]
+    fn ball_sqrt_complex_holds_the_root() {
+        let mut rng = Random(562);
+        let (mut roots, mut refused) = (0, 0);
+        for _ in 0..if cfg!(miri) { 40 } else { 6_000 } {
+            // (u + i v)^2 = u^2 - v^2 + 2 i u v, for u >= 0, and v >= 0 where u = 0.
+            let mut number = || {
+                let size = rng.below(45);
+                Int::from(rng.below(1 << size))
+            };
+            let (u, v) = (number(), number());
+            let v = if u.is_zero() || rng.below(2) == 0 {
+                v
+            } else {
+                -v
+            };
+            let (e, prec) = (
+                -(rng.below(60) as i64),
+                [2, 16, 64, 130][rng.below(4) as usize],
+            );
+            let times = |a: &Int, b: &Int| a.checked_mul(b).unwrap();
+            let (re, im) = (
+                times(&u, &u) - times(&v, &v),
+                times(&u, &v).checked_shl(1).unwrap(),
+            );
+            // Balls around it, at up to their radius.
+            let exact = rng.below(3) == 0;
+            let mut around = |v: Int| {
+                let size = rng.below(1 + v.bit_length());
+                if exact {
+                    return Ball::from_dyadic(v, 2 * e);
+                }
+                let off = Int::from_limbs_le(&[rng.limb(), rng.limb()]).shr_floor(128 - size);
+                let mid = if rng.below(2) == 0 { v + off } else { v - off };
+                let rad = Mag::two_pow(2 * e + size as i64).unwrap();
+                Ball {
+                    mid,
+                    exp: 2 * e,
+                    rad,
+                }
+            };
+            let (x, y) = (around(re), around(im));
+            let Ok((a, b)) = x.sqrt_complex(&y, prec) else {
+                assert!(!exact || u.is_zero() && v.is_zero(), "{u} + {v} i");
+                refused += 1;
+                continue;
+            };
+            let part = |v: &Int| Ball::from_dyadic(v.clone(), e).to_exact_interval().unwrap();
+            assert!(
+                encloses_rational(&a, part(&u).lo()),
+                "{u} + {v} i: {x:?}, {y:?}"
+            );
+            assert!(
+                encloses_rational(&b, part(&v).lo()),
+                "{u} + {v} i: {x:?}, {y:?}"
+            );
+            roots += 1;
+            if exact {
+                let size = u.bit_length().max(v.bit_length()) as i64 + e;
+                let most = Mag::two_pow(size + 2 - prec as i64).unwrap();
+                assert!(
+                    a.rad.larger(most) == most && b.rad.larger(most) == most,
+                    "{u} + {v} i"
+                );
+            }
+        }
+        assert!(
+            cfg!(miri) || roots > 3_000 && refused > 100,
+            "{roots}, {refused}"
+        );
     }
 
     #[test]

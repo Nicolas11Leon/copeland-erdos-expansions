@@ -4352,7 +4352,7 @@ fn ball_program_of(
             let sq = push(Op::Mul(x, x));
             push(Op::Add(sq, 0))
         };
-        match kind % 16 {
+        match kind % 20 {
             0 => {
                 push(Op::Add(a, b));
             }
@@ -4406,6 +4406,16 @@ fn ball_program_of(
                 let h = push(Op::Mul(t, 1));
                 push(Op::Tan(h));
             }
+            // Points above the real axis, below it, and on its right.
+            15 | 16 => {
+                let s = one_plus_square(&mut push, b);
+                let y = if kind % 20 == 15 { s } else { push(Op::Neg(s)) };
+                push([Op::Atan2(y, a), Op::SqrtRe(a, y), Op::SqrtIm(a, y)][b % 3]);
+            }
+            17 | 18 => {
+                let s = one_plus_square(&mut push, b);
+                push([Op::Atan2(a, s), Op::SqrtRe(s, a), Op::SqrtIm(s, a)][a % 3]);
+            }
             _ => {
                 let s = one_plus_square(&mut push, a);
                 let e = push(Op::Sin(b));
@@ -4423,6 +4433,35 @@ fn radius_bits(r: &Ball) -> i64 {
         return 0;
     }
     (-(r.rad.exp + i64::from(u32::BITS - r.rad.mant.leading_zeros()))).max(0)
+}
+
+/// Both parts of the principal square root of `x + i y` on intervals: twice the first one is the root
+/// of `2 (|z| + |x|)`, and the other one is `|y|` over that.
+fn complex_root(
+    x: &BinInterval,
+    y: &BinInterval,
+    bits: i64,
+) -> Result<(BinInterval, BinInterval), ceexp_core::KernelError> {
+    let twice = |v: &BinInterval| bi::iv_add(v, v, bits);
+    let square = bi::iv_add(&bi::iv_mul(x, x, bits)?, &bi::iv_mul(y, y, bits)?, bits)?;
+    let left = x.lo().is_negative();
+    let along = if left { bi::iv_neg(x) } else { x.clone() };
+    let sum = bi::iv_add(&bi::iv_sqrt(&square, bits)?, &along, bits)?;
+    let double = bi::iv_sqrt(&twice(&sum)?, bits)?;
+    let half = BinInterval::new(double.lo().clone(), double.hi().clone(), bits + 1)?;
+    let first = bi::iv_rescale(&half, bits)?;
+    if !left {
+        return Ok((first, bi::iv_div(y, &double, bits)?));
+    }
+    let other = bi::iv_div(&bi::iv_abs(y), &double, bits)?;
+    Ok((
+        other,
+        if y.lo().is_negative() {
+            bi::iv_neg(&first)
+        } else {
+            first
+        },
+    ))
 }
 
 /// The values of `ops` on intervals at `bits`, operation by operation, as `BinInterval` has them.
@@ -4460,6 +4499,9 @@ fn interval_twins(
             }
             Op::Atan(a) => transcendentals::atan_interval(&x(a), bits)?,
             Op::PowReal(a, b) => transcendentals::pow_real_interval(&x(a), &x(b), bits)?,
+            Op::Atan2(a, b) => transcendentals::atan2_interval(&x(a), &x(b), bits)?,
+            Op::SqrtRe(a, b) => complex_root(&x(a), &x(b), bits)?.0,
+            Op::SqrtIm(a, b) => complex_root(&x(a), &x(b), bits)?.1,
         };
         v.push(r);
     }

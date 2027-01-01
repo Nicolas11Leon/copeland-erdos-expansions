@@ -112,8 +112,13 @@ impl Fixed {
         }
     }
 
+    /// The sign of what it encloses, or 0 when it holds 0.
+    pub(crate) fn sign(&self) -> i32 {
+        i32::from(self.lo.is_positive()) - i32::from(self.hi.is_negative())
+    }
+
     /// `k` times the enclosure.
-    fn times(&self, k: i64) -> Fixed {
+    pub(crate) fn times(&self, k: i64) -> Fixed {
         let k_int = Int::from(k);
         let (a, b) = (mul(&self.lo, &k_int), mul(&self.hi, &k_int));
         let (lo, hi) = if k < 0 { (b, a) } else { (a, b) };

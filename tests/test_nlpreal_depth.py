@@ -185,7 +185,7 @@ class TestProduct(unittest.TestCase):
 
 # The log of TestOrder since #556: its length and SHA-256, the same on every backend. Under the
 # sources of 4.1.0 to 4.2.1 it was 501 d0e12e7b484f5cf0eccc136e637cc372e56517fa1a12a1cd9d0dcf9f906d6268.
-ORDER_LOG = "475 7c1136bb99b0bc2d756f80109f8706915ffbe2889ef536bbf915fd178d211a0d"
+ORDER_LOG = "561 f0cab4c105e2d784add0bd7ef989a587c3c0518a6f8df309186f0485193f2dd8"
 
 # Every interval operation of an NLPReal and every request of a leaf, with its precision and result,
 # over DAGs that use every operation, shared leaves, warm and cold caches, the loops of digits,
@@ -197,12 +197,13 @@ from fractions import Fraction
 import ceexp.compute.real as real
 if sys.argv[1:] == ["stack"]:
     real._RECURSIVE_DEPTH = 0  # every operation through the explicit stack of _evaluate
-from ceexp.compute import NLPReal, sqrt, nth_root, exp, ln, sin, cos, tan, atan, pi, e, ln2
+from ceexp.compute import NLPComplex, NLPReal, sqrt, nth_root, exp, ln, sin, cos, tan, atan, atan2, pi, e, ln2
 from ceexp.compute.interval_ops import iv_from_rational
 
 log = []
 for name in ("iv_add", "iv_sub", "iv_mul", "iv_div", "iv_neg", "iv_abs", "iv_sqrt", "iv_nth_root", "iv_pow_int",
-             "pow_real_interval", "exp_interval", "ln_interval", "sin_interval", "cos_interval", "tan_interval", "atan_interval"):
+             "pow_real_interval", "exp_interval", "ln_interval", "sin_interval", "cos_interval", "tan_interval", "atan_interval",
+             "atan2_interval"):
     fn = getattr(real, name)
     def wrap(*args, _fn=fn, _name=name):
         out = _fn(*args)
@@ -234,6 +235,7 @@ cases = {
     "roots": lambda: sqrt(a + 1) + nth_root(a * c + 2, 5) - sqrt(sqrt(a)),
     "trans": lambda: exp(c) + ln(a) - sin(b) * cos(c) + tan(c) / atan(a) + pi * e - ln2,
     "refine": lambda: a / (small + c - c),
+    "angles": lambda: atan2(b, a) * atan2(a, b) - atan2(small, b + small) + abs(sqrt(NLPComplex(b, small))),
 }
 for name, build in cases.items():
     x = build()

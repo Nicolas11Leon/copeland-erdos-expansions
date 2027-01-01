@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 16
+# Native Kernels Contract (`ceexp-core`), Version 17
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -1387,7 +1387,7 @@ Version 16 (4.3, #556) gives the digits of a lazy real in one native call, at ev
 | An operation | `_opcode`; `x`, a node; `y`, a node, an integer or `None` |
 | The `_bound` of a leaf | `_opcode`, and for a rational `num` and `den`, coprime, with `den > 0` |
 
-The codes: 0 a rational; 1 to 3 π, e and ln 2; 4 and 5 `-x` and `|x|`; 6 to 9 `x + y`, `x - y`, `x y` and `x / y`; 10 `x^y` for an integer `y`; 11 and 12 the square root and the `y`-th root of `x`; 13 to 18 `exp`, `ln`, `sin`, `cos`, `tan` and `atan` of `x`; 19 `x^y` for a real `y`. A leaf without a code (`zeta`, a custom bound) leaves the expression to the intervals. Each operation is read once, with no recursion.
+The codes: 0 a rational; 1 to 3 π, e and ln 2; 4 and 5 `-x` and `|x|`; 6 to 9 `x + y`, `x - y`, `x y` and `x / y`; 10 `x^y` for an integer `y`; 11 and 12 the square root and the `y`-th root of `x`; 13 to 18 `exp`, `ln`, `sin`, `cos`, `tan` and `atan` of `x`; 19 `x^y` for a real `y`. [Version 17](#contract-version-17) adds 20 to 22. A leaf without a code (`zeta`, a custom bound) leaves the expression to the intervals. Each operation is read once, with no recursion.
 
 ### Dispatch
 
@@ -1453,6 +1453,49 @@ In pure Python, and in brackets how many times longer 4.2.1 takes:
 | `chain of 16 sums and products` | 223 µs (11.4) | 242 µs (10.6) | 274 µs (9.5) | 1,564 µs (2.8) |
 
 The roots have the kernels of 4.2.1 in pure Python, and take about the same time there. The table of pure Python is that of an installation without `ceexp-core`.
+
+## Contract Version 17
+
+Version 17 (4.3, #560) adds what the complex numbers need of the native module ([ADR-0018](../adrs/0018-complejos-como-parejas-de-reales-perezosos.md)): the angle of a point, and the two parts of a square root. Nothing else changes.
+
+| Native function (positional only) | Python twin | Returns |
+| :--- | :--- | :--- |
+| `atan2_interval(y, x, bits)` | `transcendentals.atan2_interval` | the narrowest dyadic interval at scale `2^bits` that holds the angle in `(-π, π]` of every point `(x, y)` of the box |
+
+- The sides `y` and `x` may come at two scales. `ceexp` calls it at every size, like the other elementary functions.
+- `ValueError`, with the message of Python, when the box holds 0, or points below the negative real axis together with points on it or above. On that axis the angle is π.
+- `elementary::atan2` follows the same sections of [`docs/elementary_functions.md`](../elementary_functions.md) as the arctangent, with the same kernel in fixed point.
+
+### New Operations of `lazy_digits`
+
+| Code | `x` | `y` | Value |
+| :--- | :--- | :--- | :--- |
+| 20 | the ordinate | the abscissa | the angle `atan2(x, y)` |
+| 21 | the real part of `z` | the imaginary part of `z` | the real part of the principal square root of `z` |
+| 22 | the real part of `z` | the imaginary part of `z` | its imaginary part |
+
+- **On balls.** The angle is evaluated once at the midpoints, and its radius is $(X r_y + Y r_x)/L^2$: $X$ and $Y$ bound both coordinates, and $L$ is the greater of their lower bounds. The root takes first the part without cancellation, $r = \sqrt{(|z| + |x|)/2}$, and then the other one, $|y|/2r$.
+- **One evaluation for both parts.** Operations 21 and 22 on the same operands are evaluated together, as a sine and its cosine are since version 16.
+- **Next to the cut.** The program answers when one of the coordinates is known to be away from 0 and on the right side: `y` at $2^{-4000}$ or more, or `x` positive at that distance, or a rational that tells. Otherwise the intervals decide, or raise `PrecisionLimitError`.
+
+### Tests
+
+- `tests/test_native_transcendentals.py` compares `atan2_interval` with its twin on random boxes, with the refused ones. `elementary.rs` turns each point back by its angle with an independent sine and cosine and looks at the side on which it falls, and compares a box with its four corners.
+- `ball.rs` compares both functions on balls with the optimal enclosure and with exact squares; `ball_program.rs`, the limits next to the cut and the pairs; the property of `tests/properties.rs` has the three operations.
+- `tests/test_complex.py` runs on the four backends, and so does the log of operations of `tests/test_nlpreal_depth.py`.
+
+### Speed
+
+`atan2_interval` on an i5-10300H, in µs, for two coordinates and a scale of the same number of bits. The sides of a box are 8 units of the last place. Python is the kernel without gmpy2.
+
+| Bits | Python, a point | Python, a box | Rust, a point | Rust, a box | Rust, `atan` of a point |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 6.5 | 8.8 | 3.5 | 4.0 | 2.8 |
+| 256 | 11.1 | 13.8 | 5.4 | 6.3 | 4.5 |
+| 1,024 | 83 | 90 | 12.4 | 13.9 | 10.9 |
+| 4,096 | 981 | 1,015 | 74 | 79 | 72 |
+| 16,384 | 10,315 | 10,533 | 849 | 884 | 852 |
+| 65,536 | 108,283 | 110,424 | 8,931 | 9,118 | 8,880 |
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

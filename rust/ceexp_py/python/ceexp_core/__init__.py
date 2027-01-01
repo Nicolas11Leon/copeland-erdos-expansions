@@ -43,8 +43,9 @@ a ``.ceexp`` v3 container, which ``ceexp.to_ceexp`` writes and ``ceexp.from_ceex
 program of balls, on which ``NLPReal.digits`` evaluates long or precise expressions.
 Contract version 15 makes the enclosures of the functions of version 4 optimal, the
 narrowest of their precision, and adds the tangent. Contract version 16 gives the digits
-of an ``NLPReal`` in one call, which reads the expression from its Python objects; see
-``docs/native/contract.md``.
+of an ``NLPReal`` in one call, which reads the expression from its Python objects. Contract
+version 17 adds the angle of a box, and to the digits the operations of the complex numbers;
+see ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -61,6 +62,7 @@ from ._native import (
     RecurrenceStream,
     __version__,
     almost_prime_stream,
+    atan2_interval,
     atan_interval,
     certify_greedy_interval,
     certify_rec,
@@ -185,6 +187,7 @@ __all__ = [
     "RecurrenceStream",
     "__version__",
     "almost_prime_stream",
+    "atan2_interval",
     "atan_interval",
     "certify_greedy_interval",
     "certify_rec",

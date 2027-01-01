@@ -1,6 +1,6 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 16 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 17 (see `docs/native/contract.md`). Every function is positional
 //! only. A kernel runs with the GIL released, except the ones on a few short integers,
 //! which end in microseconds (`run`); so do the methods of the stream objects of
 //! version 8, each of which keeps its state behind a lock. The operator functions of
@@ -48,7 +48,7 @@ mod lazy;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 16;
+const CONTRACT_VERSION: u32 = 17;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -993,6 +993,22 @@ fn ln_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInt
 fn atan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
     run(py, x.size(bits), || {
         transcendentals::atan_interval(&x.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
+}
+
+/// Optimal enclosure at precision `bits` of the angle of `(x, y)` in `(-pi, pi]`.
+#[pyfunction]
+#[pyo3(signature = (y, x, bits, /))]
+fn atan2_interval(
+    py: Python<'_>,
+    y: PyBinInterval,
+    x: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    run(py, y.size(bits).max(x.size(bits)), || {
+        transcendentals::atan2_interval(&y.0, &x.0, bits)
     })
     .map(PyBinInterval)
     .map_err(to_py_err)
@@ -2660,6 +2676,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(exp_interval, m)?)?;
     m.add_function(wrap_pyfunction!(ln_interval, m)?)?;
     m.add_function(wrap_pyfunction!(atan_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(atan2_interval, m)?)?;
     m.add_function(wrap_pyfunction!(sin_cos_interval, m)?)?;
     m.add_function(wrap_pyfunction!(tan_interval, m)?)?;
     m.add_function(wrap_pyfunction!(pow_real_interval, m)?)?;

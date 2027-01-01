@@ -211,7 +211,8 @@ class TestGil(unittest.TestCase):
             ("iv_sub", (x, y, 64)), ("iv_mul", (x, y, 64)), ("iv_div", (x, y, 64)), ("iv_div_pos_int", (x, 7)), ("iv_sqrt", (x, 64)), ("iv_nth_root", (x, 3, 64)),
             ("iv_pow_int", (x, 5, 64)), ("iv_to_decimal_bounds", (x, 30)), ("iv_to_decimal_rounded", (x, 30, "nearest")),
             ("pi_interval", (64,)), ("e_interval", (64,)), ("ln2_interval", (64,)), ("exp_interval", (x, 64)), ("ln_interval", (x, 64)),
-            ("sin_cos_interval", (x, 64)), ("tan_interval", (x, 64)), ("atan_interval", (x, 64)), ("pow_real_interval", (x, y, 64)),
+            ("sin_cos_interval", (x, 64)), ("tan_interval", (x, 64)), ("atan_interval", (x, 64)), ("atan2_interval", (x, y, 64)),
+            ("pow_real_interval", (x, y, 64)),
             ("is_probable_prime", (10**18 + 9,)), ("legendre_symbol", (3, 10**9 + 7)), ("rad", (3_000_000_019,)), ("rad_lcm", (60, 3_000_000_019)),
             ("power_residue", (10**15 + 37, 2)), ("format_in_base", (1 << 60, 7)),
         ):  # fmt: skip
@@ -229,7 +230,7 @@ class TestGil(unittest.TestCase):
             ("div_floor", (third * third, third - 2)), ("iroot_floor", (long, 2)), ("iv_mul", (y, y, 2_000_000)), ("iv_div", (x, x, 200_000)),
             ("iv_sqrt", (x, 200_000)), ("iv_nth_root", (x, 3, 200_000)), ("iv_to_decimal_bounds", (x, 60_000)), ("pi_interval", (200_000,)),
             ("exp_interval", (x, 200_000)), ("ln_interval", (x, 200_000)), ("sin_cos_interval", (x, 200_000)), ("tan_interval", (x, 200_000)),
-            ("atan_interval", (x, 200_000)), ("is_probable_prime", ((1 << 1279) - 1,)), ("rad", (4_294_967_291 * 4_294_967_279,)),
+            ("atan_interval", (x, 200_000)), ("atan2_interval", (x, x, 200_000)), ("is_probable_prime", ((1 << 1279) - 1,)), ("rad", (4_294_967_291 * 4_294_967_279,)),
             # Short arguments whose result is long: at a high precision, and at a low one.
             ("iv_from_int", (1, 1 << 26)), ("iv_from_rational", (1, 3, 1 << 26)), ("iv_rescale", (one, 1 << 26)), ("iv_sqrt", (two, 200_000)),
             ("iv_nth_root", (two, 1000, 1000)),

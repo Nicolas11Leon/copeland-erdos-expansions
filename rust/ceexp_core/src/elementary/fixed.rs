@@ -988,22 +988,59 @@ pub(super) fn atan(v: &Int, e: i128, want: i128) -> Res<Approx> {
     let (mut a, mut b) = (zeros(n)?, zeros(n)?);
     place(&mut a, v.magnitude_limbs(), s);
     place(&mut b, &[1], s + e);
+    direction(a, b, false)
+}
+
+/// The angle in `(0, pi)` of the point `(x / 2^f, y / 2^e)`, for `y > 0` and any `x`, with `want`
+/// good bits after the point.
+pub(super) fn atan2((y, e): (&Int, i128), (x, f): (&Int, i128), want: i128) -> Res<Approx> {
+    let n = length(want, cos_loss)?;
+    // Both over the power of 2 past the larger one.
+    let mut size = i128::from(y.bit_length()) - e;
+    if !x.is_zero() {
+        size = size.max(i128::from(x.bit_length()) - f);
+    }
+    let s = 64 * n as i128 - size;
+    let (mut a, mut b) = (zeros(n)?, zeros(n)?);
+    place(&mut a, y.magnitude_limbs(), s - e);
+    place(&mut b, x.magnitude_limbs(), s - f);
+    direction(a, b, x.is_negative())
+}
+
+/// The angle of the point `(b, a)`, or `(-b, a)` if it is on the left, for two fractions of the same
+/// length, the larger one `>= 1/2`.
+fn direction(mut a: Vec<u64>, mut b: Vec<u64>, left: bool) -> Res<Approx> {
+    let n = a.len();
     let steep = a.iter().rev().gt(b.iter().rev());
     if steep {
         std::mem::swap(&mut a, &mut b);
     }
     let mut t = zeros(n)?;
+    // The limbs left out of `a` and `b` turn it by less than 3 units, and `pi` takes less than 4.
     angle(&mut t, &a, &b, &mut Work::default())?;
     let mut value = Int::from_limbs_le(&t);
-    if steep {
+    if steep || left {
+        // `pi/2 - t`, `pi/2 + t` or `pi - t`.
         let quarter = Int::from_limbs_le(&Constant::QuarterPi.limbs(n)?);
-        value = quarter.checked_shl(1)? - value;
+        let base = quarter.checked_shl(if steep { 1 } else { 2 })?;
+        value = if steep && left {
+            base + value
+        } else {
+            base - value
+        };
     }
     Ok(Approx {
         v: value,
         w: 64 * n as i128,
         err: cos_loss(n),
     })
+}
+
+/// `floor(2^p k pi / 2)`, for `k` 1 or 2.
+pub(super) fn half_turns(k: u64, p: i128) -> Res<Int> {
+    let n = length(p + 2, |_| 0)?;
+    let quarter = Int::from_limbs_le(&Constant::QuarterPi.limbs(n)?);
+    super::shift(&quarter, p + i128::from(k) - 64 * n as i128)
 }
 
 #[cfg(test)]

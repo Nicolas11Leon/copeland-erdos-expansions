@@ -165,6 +165,30 @@ fn atan_values(x: &Int, gap: Option<&Int>, e: i128, want: i128) -> Res<Values> {
     Ok((first, Some(second)))
 }
 
+/// The angle of the point `(x, y)`, for `y > 0` and any `x`, and with a gap that of `(x + g, y + h)`.
+fn angle_values((y, x): (&Int, &Int), gap: Option<(&Int, &Int)>, want: i128) -> Res<Values> {
+    let first = fixed::atan2((y, 0), (x, 0), want)?;
+    let Some((h, g)) = gap else {
+        return Ok((first, None));
+    };
+    // The step is (x h - y g) / (x^2 + y^2), off by less than the square of |(g, h)| / |(x, y)|.
+    let size = bits(x).max(bits(y));
+    let c = (size - first.w).max(0);
+    let (a, b) = (shr_floor(x, c)?, shr_floor(y, c)?);
+    let square = a.checked_mul(&a)? + b.checked_mul(&b)?;
+    let turn = a.checked_mul(h)? - b.checked_mul(g)?;
+    let step = shl(&turn, first.w)?
+        .div_floor(&shl(&square, c)?)
+        .ok_or(KernelError::TooLarge)?;
+    let far = bits(h).max(bits(g)) - size;
+    let second = Approx {
+        v: &first.v + step,
+        w: first.w,
+        err: err_of_sum(first.err, first.w + 2 * far + 3),
+    };
+    Ok((first, Some(second)))
+}
+
 // --- Points next to the one where f takes a dyadic value ---------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -384,6 +408,109 @@ pub(crate) fn atan(x: &BinInterval, p: i128) -> Res<BinInterval> {
         increasing(Function::Atan, a, b, e, p)
     })?;
     into_interval(ends, p)
+}
+
+const ACROSS: KernelError =
+    KernelError::InvalidArgument("the box reaches the negative real axis from both sides");
+const HOLDS_0: KernelError = KernelError::InvalidArgument("the angle of a box that holds 0");
+
+/// The angles in `(-pi, pi]` of the points `(a, b)` with `a` in `x` and `b` in `y`, for `p >= 0`.
+pub(crate) fn atan2(y: &BinInterval, x: &BinInterval, p: i128) -> Res<BinInterval> {
+    let (e, f) = (y.own_bits(), x.own_bits());
+    let (up, across) = (e.max(f) - e, e.max(f) - f);
+    let (b0, b1) = (shl(y.lo(), up)?, shl(y.hi(), up)?);
+    let x = (shl(x.lo(), across)?, shl(x.hi(), across)?);
+    let ends = if b1.is_negative() {
+        let (low, high) = angles(&(-b1, -b0), &x, p)?;
+        (-high, -low)
+    } else if b0.is_negative() {
+        if !x.0.is_positive() {
+            return Err(ACROSS);
+        }
+        let low = angles(&(Int::ZERO, -b0), &x, p)?.1;
+        (-low, angles(&(Int::ZERO, b1), &x, p)?.1)
+    } else {
+        angles(&(b0, b1), &x, p)?
+    };
+    into_interval(ends, p)
+}
+
+/// The ends of the angles of a box on the real axis or above it.
+fn angles((b0, b1): &Ends, (a0, a1): &Ends, p: i128) -> Res<Ends> {
+    if b0.is_zero() && !a0.is_positive() && !a1.is_negative() {
+        return Err(HOLDS_0);
+    }
+    // The angle falls with the abscissa; it grows with the ordinate on the right, and falls on the
+    // left.
+    let first = (if a1.is_positive() { b0 } else { b1 }, a1);
+    let last = (if a0.is_negative() { b0 } else { b1 }, a0);
+    let gap = (last.0 - first.0, last.1 - first.1);
+    let (low, high) = angle_at(first, &gap, p)?;
+    let high = match high {
+        Some(high) => high,
+        None => angle_at(last, &(Int::ZERO, Int::ZERO), p)?
+            .1
+            .ok_or(KernelError::TooLarge)?,
+    };
+    Ok((low, high))
+}
+
+/// The end below the angle of the point `(x, y)`, for `y >= 0`, and the one above that of the point a
+/// gap away, or `None` where that one takes an evaluation of its own.
+fn angle_at((y, x): (&Int, &Int), gap: &Ends, p: i128) -> Res<(Int, Option<Int>)> {
+    let point = gap.0.is_zero() && gap.1.is_zero();
+    if y.is_zero() || x.is_zero() {
+        // The ends of 0, pi/2 or pi.
+        let (low, high) = if x.is_positive() {
+            (Int::ZERO, Int::ZERO)
+        } else {
+            let low = fixed::half_turns(if x.is_zero() { 1 } else { 2 }, p)?;
+            let high = &low + Int::ONE;
+            (low, high)
+        };
+        return Ok((low, point.then_some(high)));
+    }
+    let size = bits(y) - bits(x) + 1; // y / |x| < 2^size
+    let short = !x.is_negative() && size < -1 && 3 * size <= -p;
+    if short && size <= -p {
+        return Ok((Int::ZERO, point.then_some(Int::ONE)));
+    }
+    let far = bits(&gap.0).max(bits(&gap.1)) - bits(x).max(bits(y));
+    let second = (!point && 2 * far + 8 < -p).then_some((&gap.0, &gap.1));
+    let mut guard = GUARD;
+    loop {
+        let (first, other) = angle_values((y, x), second, p + guard)?;
+        let ends = match first.ends(p)? {
+            None if short => tiny_angle(y, x, p)?,
+            ends => ends,
+        };
+        if let Some((low, high)) = ends {
+            if point {
+                return Ok((low, Some(high)));
+            }
+            let high = match other {
+                Some(other) => other.ends(p)?.map(|ends| ends.1),
+                None => None,
+            };
+            return Ok((low, high));
+        }
+        guard *= 4;
+    }
+}
+
+/// The ends of the angle of the point `(x, y)` for `0 < y / x = t < 1/4`, if its first terms decide
+/// them: it lies between `t - t^3/2` and `t - t^3/4`.
+fn tiny_angle(y: &Int, x: &Int, p: i128) -> Res<Option<Ends>> {
+    let (y2, x2) = (y.checked_mul(y)?, x.checked_mul(x)?);
+    let cube = x2.checked_mul(x)?;
+    let low = shl(&y.checked_mul(&(x2.checked_shl(1)? - &y2))?, p)?;
+    let low = low
+        .div_floor(&cube.checked_shl(1)?)
+        .ok_or(KernelError::TooLarge)?;
+    let high = &low + Int::ONE;
+    let most = shl(&y.checked_mul(&(x2.checked_shl(2)? - y2))?, p)?;
+    let within = most <= high.checked_mul(&cube.checked_shl(2)?)?;
+    Ok(within.then_some((low, high)))
 }
 
 /// The ends of an odd function that increases, from those on intervals of numbers `>= 0`.
@@ -934,6 +1061,21 @@ pub(crate) fn atan_at(mid: &Int, exp: i64, prec: u64) -> Res<Ball> {
     Ok(if mid.is_negative() { at.neg() } else { at })
 }
 
+/// The angle in `(-pi, pi]` of the point `(x 2^f, y 2^e)`, other than 0, with `prec` good bits after
+/// the point, as a ball.
+pub(crate) fn atan2_at((y, e): (&Int, i64), (x, f): (&Int, i64), prec: u64) -> Res<Ball> {
+    if y.is_zero() {
+        return if x.is_negative() {
+            pi_at(prec)
+        } else {
+            Ok(Ball::from_int(Int::ZERO))
+        };
+    }
+    let want = i128::from(prec) + SPARE;
+    let at = fixed::atan2((&y.abs(), -i128::from(e)), (x, -i128::from(f)), want)?.into_ball()?;
+    Ok(if y.is_negative() { at.neg() } else { at })
+}
+
 /// The sine and the cosine of `mid 2^exp` with `prec` good bits after the point, as balls.
 pub(crate) fn sin_cos_at(mid: &Int, exp: i64, prec: u64) -> Res<(Ball, Ball)> {
     if mid.is_zero() {
@@ -953,7 +1095,7 @@ pub(crate) fn sin_cos_at(mid: &Int, exp: i64, prec: u64) -> Res<(Ball, Ball)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::series_oracle::{self as oracle, Fixed, optimal};
+    use crate::series_oracle::{self as oracle, Fixed, Random, optimal};
 
     fn iv(lo: i64, hi: i64, e: u64) -> BinInterval {
         BinInterval::with_bits(Int::from(lo), Int::from(hi), e.into()).unwrap()
@@ -1073,6 +1215,100 @@ mod tests {
             (root.lo(), root.hi()),
             (&Int::from(1u64 << 60), &Int::from(1u64 << 60))
         );
+    }
+
+    /// A number of up to `size` bits with any sign, 0 and the powers of 2 among them.
+    fn coordinate(rng: &mut Random, size: u64) -> i64 {
+        let v = match rng.below(5) {
+            0 => 0,
+            1 => 1 << rng.below(size),
+            _ => rng.below(1 << size) as i64,
+        };
+        if rng.below(2) == 0 { v } else { -v }
+    }
+
+    #[test]
+    fn the_angle_of_a_point_turns_it_onto_the_axis() {
+        let mut rng = Random(560);
+        for round in 0..2_000 {
+            let size = [2, 5, 20, 40][round % 4];
+            let (y, x) = (coordinate(&mut rng, size), coordinate(&mut rng, size));
+            let p = [0, 1, 7, 30, 50][rng.below(5) as usize];
+            let at = format!("({x}, {y}) at {p}");
+            // The coordinates may come at two scales.
+            let up = rng.below(4);
+            let got = atan2(&iv(y, y, 9), &iv(x << up, x << up, 9 + up), p.into());
+            if y == 0 && x == 0 {
+                assert_eq!(got.unwrap_err(), HOLDS_0);
+                continue;
+            }
+            let got = got.unwrap();
+            let (low, high) = (got.lo().to_i64().unwrap(), got.hi().to_i64().unwrap());
+            if y == 0 && x > 0 {
+                assert_eq!((low, high), (0, 0), "{at}");
+                continue;
+            }
+            // Turned back by its angle, the point falls on the axis: by the lower end it is left
+            // above, and by the upper one below.
+            assert_eq!(high - low, 1, "{at}");
+            for (end, side) in [(low, 1), (high, -1)] {
+                let (sin, cos) = oracle::sin_cos(end, p, 160);
+                let ordinate = cos.times(y).add(&sin.times(x).neg());
+                assert_eq!(ordinate.sign(), side, "{at}");
+                assert!(cos.times(x).add(&sin.times(y)).sign() > 0, "{at}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_angles_of_a_box_are_those_of_its_corners() {
+        let mut rng = Random(561);
+        let (mut across, mut holds_0) = (0, 0);
+        for round in 0..4_000 {
+            let size = [3, 12, 40][round % 3];
+            let mut side = || {
+                let low = coordinate(&mut rng, size);
+                let most = [1, 2, 4, 1 << (size / 2), 1 << size][rng.below(5) as usize];
+                (low, low + rng.below(most) as i64)
+            };
+            let ((b0, b1), (a0, a1)) = (side(), side());
+            let p = [0, 3, 30, 64, 90, 200][rng.below(6) as usize];
+            let got = atan2(&iv(b0, b1, 7), &iv(a0, a1, 7), p);
+            let at = format!("[{a0}, {a1}] x [{b0}, {b1}] at {p}");
+            if b0 < 0 && b1 >= 0 && a0 <= 0 {
+                assert_eq!(got.unwrap_err(), ACROSS, "{at}");
+                across += 1;
+            } else if b0 == 0 && a0 <= 0 && a1 >= 0 {
+                assert_eq!(got.unwrap_err(), HOLDS_0, "{at}");
+                holds_0 += 1;
+            } else {
+                let corners: Vec<Ends> = [(b0, a0), (b0, a1), (b1, a0), (b1, a1)]
+                    .map(|(b, a)| atan2(&iv(b, b, 7), &iv(a, a, 7), p).unwrap())
+                    .map(|corner| (corner.lo().clone(), corner.hi().clone()))
+                    .to_vec();
+                let low = corners.iter().map(|ends| &ends.0).min().unwrap();
+                let high = corners.iter().map(|ends| &ends.1).max().unwrap();
+                let got = got.unwrap();
+                assert_eq!((got.lo(), got.hi()), (low, high), "{at}");
+            }
+        }
+        assert!(across > 100 && holds_0 > 10, "{across}, {holds_0}");
+    }
+
+    #[test]
+    fn small_angles_are_decided_by_their_first_terms() {
+        for k in [1, 3, 4, 20, 60] {
+            for (n, d) in [(1, 1), (1, 3), (3, 1), (5, 7)] {
+                for p in [0, 1, 9, 64, 100, 300] {
+                    // The angle of (d, n / 2^k), just below the quotient, against more bits of it.
+                    let (y, x) = (iv(n, n, k), iv(d, d, 0));
+                    let (got, fine) = (atan2(&y, &x, p).unwrap(), atan2(&y, &x, p + 400).unwrap());
+                    let at = format!("{n}/{d}/2^{k} at {p}");
+                    assert_eq!(got.width_ulps(), Int::ONE, "{at}");
+                    assert!(*got.lo() == fine.lo().shr_floor(400), "{at}");
+                }
+            }
+        }
     }
 
     #[test]

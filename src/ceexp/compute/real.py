@@ -14,11 +14,12 @@ from fractions import Fraction
 from math import isqrt
 import re
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any, overload
 
 from ceexp import _backend
 from ceexp.certificate import _check_rational_bounds, _rational_interval_terms, _rational_point_terms
 from ceexp.constant import int_from_digits
+from ceexp.compute.complex_ops import ComplexInterval, civ_abs, civ_sqrt
 from ceexp.compute.constants import (
     e_interval,
     exp_interval,
@@ -53,6 +54,7 @@ from ceexp.compute.interval_ops import (
     iv_to_decimal_rounded,
 )
 from ceexp.compute.transcendentals import (
+    atan2_interval,
     atan_interval,
     cos_interval,
     ln_interval,
@@ -62,10 +64,14 @@ from ceexp.compute.transcendentals import (
     tan_interval,
 )
 
+if TYPE_CHECKING:
+    from ceexp.compute.complex import NLPComplex
+
 __all__ = [
     "NLPReal",
     "PrecisionLimitError",
     "atan",
+    "atan2",
     "cos",
     "e",
     "exp",
@@ -676,6 +682,83 @@ class _SinCos(_Operation):
         return iv_rescale(pair[self.part], bits)
 
 
+_ON_THE_CUT = "cannot tell on which side of the negative real axis the point lies, or whether it is 0"
+
+
+def _off_the_cut(x: NLPReal, y: NLPReal, guard: int, bits: int) -> int:
+    """The next guard when the enclosures of ``x`` and ``y`` at ``guard`` reach a cut that a complex function has on
+    the negative real axis, or ``PrecisionLimitError`` past the limit of both."""
+    limit = max(_sign_guard_limit(x, bits), _sign_guard_limit(y, bits))
+    if guard >= limit:
+        raise PrecisionLimitError(_ON_THE_CUT) from None
+    return min(2 * guard, limit)
+
+
+class _Angle(_Function2):
+    """``atan2(x, y)``: the angle of the point of abscissa ``y`` and ordinate ``x``."""
+
+    __slots__ = ()
+    y: NLPReal
+
+    def _farther(self, a: BinInterval, guard: int, bits: int) -> int:
+        return _off_the_cut(self.x, self.y, guard, bits)
+
+
+class _Root:
+    """Both parts of the square root of one complex number, which a single evaluation gives: ``pair``, at the highest
+    scale asked, and the ``guard`` that it found."""
+
+    __slots__ = ("guard", "pair")
+
+    def __init__(self) -> None:
+        self.guard = 48
+        self.pair: ComplexInterval | None = None
+
+
+class _RootPart(_Operation):
+    """A part of the principal square root of ``x + i y``: the real one, or the imaginary one when ``part`` is 1."""
+
+    __slots__ = ("_opcode", "part", "root", "x", "y")
+    y: NLPReal
+
+    def __init__(self, x: NLPReal, y: NLPReal, part: int, root: _Root) -> None:
+        self.x, self.y, self.part, self.root, self._opcode = x, y, part, root, 21 + part
+
+    def steps(self, bits: int) -> _Step:
+        root, last = self.root, 0
+        pair = root.pair
+        if pair is not None and pair.bits >= bits:
+            return iv_rescale(pair.im if self.part else pair.re, bits)
+        guard = root.guard
+        while True:
+            a = yield self.x, bits + guard
+            b = yield self.y, bits + guard
+            z = ComplexInterval(a, b)
+            zero = z.contains_zero()
+            try:
+                pair = civ_sqrt(z, bits)
+            except ValueError:
+                if not zero:
+                    guard = _off_the_cut(self.x, self.y, guard, bits)
+                    continue
+                # At 0 the root does not jump: it is no longer than that of the greatest modulus.
+                most = iv_sqrt(BinInterval(0, civ_abs(z, z.bits).hi, z.bits), bits).hi
+                pair = ComplexInterval(BinInterval(0, most, bits), BinInterval(-most, most, bits))
+            lost = max(_short_bits(pair.re), _short_bits(pair.im))
+            if lost and zero:
+                # Next to 0 the root loses a part of any bits.
+                if 2 * max(_short_bits(a), _short_bits(b)) <= guard < bits + 4096:
+                    guard *= 2
+                    continue
+            elif lost and not (0 < last <= lost or _spent(a, guard) or _spent(b, guard)):
+                last, guard = lost, guard + lost + 32
+                continue
+            else:
+                root.guard = guard
+            root.pair = pair
+            return pair.im if self.part else pair.re
+
+
 def _op_real(op: _Operation) -> NLPReal:
     """The ``NLPReal`` of the operation ``op``, which is also its ``_bound``."""
     node: NLPReal = object.__new__(NLPReal)
@@ -716,10 +799,43 @@ def _parse_decimal_to_fraction(text: str) -> Fraction:
     return Fraction(num, 10 ** (-exp10))
 
 
+class _Wider:
+    """A number that is not a real one, as ``NLPComplex``: the operators of ``NLPReal`` leave it to its own ones, and the
+    functions of this module call those of this class."""
+
+    __slots__ = ()
+
+    def _exp(self) -> Any:
+        raise NotImplementedError
+
+    def _ln(self) -> Any:
+        raise NotImplementedError
+
+    def _sqrt(self) -> Any:
+        raise NotImplementedError
+
+    def _sin(self) -> Any:
+        raise NotImplementedError
+
+    def _cos(self) -> Any:
+        raise NotImplementedError
+
+    def _tan(self) -> Any:
+        raise NotImplementedError
+
+    def _atan(self) -> Any:
+        raise NotImplementedError
+
+
 def _coerce(value: NLPReal | int | Fraction | str) -> NLPReal:
     if isinstance(value, NLPReal):
         return value
     return NLPReal(value)
+
+
+def _operand(value: int | Fraction | str) -> NLPReal | None:
+    """The second operand of an operator that is not an ``NLPReal``, or None for a number that answers for itself."""
+    return None if isinstance(value, _Wider) else NLPReal(value)
 
 
 class _Rational:
@@ -886,7 +1002,8 @@ class NLPReal:
         never limits it: ``NLPReal(Fraction(1, 10)).digits(1, rounding="ceil")``
         is ``"0.1"``. Any other real that lies exactly on a decimal boundary of
         ``rounding`` (or on a tie, for ``"nearest"``) raises
-        ``PrecisionLimitError``.
+        ``PrecisionLimitError``. Zero is not one for ``"truncate"``, which takes to it
+        every number closer than ``10**-n``.
 
         ``max_digits`` bounds the refinement, never the digits asked: below ``n``
         it is raised to ``n + 64``. The inner nodes of the expression take the
@@ -937,6 +1054,8 @@ class NLPReal:
             lo_s, _hi_s, ok = iv_to_decimal_rounded(iv, d, rounding=rnd)
             if ok:
                 return lo_s
+            if rnd == "truncate" and iv.lo < 0 < iv.hi and max(-iv.lo, iv.hi) * 10**d < 1 << bits:
+                return _format_scaled_decimal(0, d)  # every number this close to 0 truncates to it
             if bits >= max_bits:
                 raise PrecisionLimitError(
                     f"could not certify {d} decimal digits (rounding={rnd!r}) "
@@ -1062,7 +1181,9 @@ class NLPReal:
         return _op_real(_Abs(self))
 
     def __add__(self, other: NLPReal | int | Fraction | str) -> NLPReal:
-        rhs = _coerce(other)
+        rhs = other if isinstance(other, NLPReal) else _operand(other)
+        if rhs is None:
+            return NotImplemented
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational + rhs._exact_rational)
         return _op_real(_Sum(self, rhs, iv_add, 6))
@@ -1071,7 +1192,9 @@ class NLPReal:
         return _coerce(other) + self
 
     def __sub__(self, other: NLPReal | int | Fraction | str) -> NLPReal:
-        rhs = _coerce(other)
+        rhs = other if isinstance(other, NLPReal) else _operand(other)
+        if rhs is None:
+            return NotImplemented
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational - rhs._exact_rational)
         return _op_real(_Sum(self, rhs, iv_sub, 7))
@@ -1080,7 +1203,9 @@ class NLPReal:
         return _coerce(other) - self
 
     def __mul__(self, other: NLPReal | int | Fraction | str) -> NLPReal:
-        rhs = _coerce(other)
+        rhs = other if isinstance(other, NLPReal) else _operand(other)
+        if rhs is None:
+            return NotImplemented
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational * rhs._exact_rational)
 
@@ -1090,7 +1215,9 @@ class NLPReal:
         return _coerce(other) * self
 
     def __truediv__(self, other: NLPReal | int | Fraction | str) -> NLPReal:
-        rhs = _coerce(other)
+        rhs = other if isinstance(other, NLPReal) else _operand(other)
+        if rhs is None:
+            return NotImplemented
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational / rhs._exact_rational)
 
@@ -1112,7 +1239,10 @@ class NLPReal:
             if exponent < 0:
                 return 1 / self**-exponent
             return _op_real(_Function2(_power, 10, _power_guard(exponent), self, exponent))
-        return _op_real(_Function2(pow_real_interval, 19, 32, self, _coerce(exponent)))
+        power = exponent if isinstance(exponent, NLPReal) else _operand(exponent)
+        if power is None:
+            return NotImplemented
+        return _op_real(_Function2(pow_real_interval, 19, 32, self, power))
 
     # --- Certified ordering & trichotomic equality ---
 
@@ -1231,18 +1361,30 @@ ln2: NLPReal = NLPReal(ln2_interval, label="ln2")
 
 # Quadratic residues: most integers that are not squares fail one of these before an isqrt.
 _SQUARE_RESIDUES = tuple((m, frozenset(i * i % m for i in range(m))) for m in (64, 63, 65, 11))
+_SQUARES = 64 * 63 * 65 * 11
+
+
+def _may_be_square(n: int) -> bool:
+    """False when ``n >= 0``, or any number with its remainder by ``_SQUARES``, cannot be a perfect square."""
+    for modulus, residues in _SQUARE_RESIDUES:
+        if n % modulus not in residues:
+            return False
+    return True
 
 
 def _exact_isqrt(n: int) -> int | None:
     """The square root of ``n >= 0`` when ``n`` is a perfect square, else None."""
-    for modulus, residues in _SQUARE_RESIDUES:
-        if n % modulus not in residues:
-            return None
+    if not _may_be_square(n):
+        return None
     root = isqrt(n)
     return root if root * root == n else None
 
 
-def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def sqrt(value: NLPComplex) -> NLPComplex: ...
+@overload
+def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def sqrt(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable square root as an ``NLPReal``.
 
     The square root of a real known to be an exact rational ``p/q`` (in lowest terms, not
@@ -1251,7 +1393,12 @@ def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal:
     as ``sqrt(Fraction(1, 100))``, where refining an enclosure never decides. Any other value
     takes the computable square root by intervals, as before.
     """
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._sqrt()
+    else:
+        x = NLPReal(value)
     q = x._bound
     if type(q) is _Rational and q.num >= 0:
         num = _exact_isqrt(q.num)
@@ -1270,50 +1417,123 @@ def nth_root(value: NLPReal | int | Fraction | str, n: int) -> NLPReal:
     return _op_real(_Function2(iv_nth_root, 12, _root_guard(x), x, n))
 
 
-def exp(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def exp(value: NLPComplex) -> NLPComplex: ...
+@overload
+def exp(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def exp(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable exponential ``exp(value)`` as an ``NLPReal``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._exp()
+    else:
+        x = NLPReal(value)
     return _op_real(_Function(exp_interval, 13, _exp_guard(x), x))
 
 
-def ln(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def ln(value: NLPComplex) -> NLPComplex: ...
+@overload
+def ln(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def ln(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable natural logarithm ``ln(value)`` for ``value > 0``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._ln()
+    else:
+        x = NLPReal(value)
     return _op_real(_Function(ln_interval, 14, 32, x))
 
 
+@overload
+def log(value: NLPComplex, base: NLPComplex | NLPReal | int | Fraction | str | None = None) -> NLPComplex: ...
+@overload
+def log(value: NLPReal | int | Fraction | str, base: NLPComplex) -> NLPComplex: ...
+@overload
+def log(value: NLPReal | int | Fraction | str, base: NLPReal | int | Fraction | str | None = None) -> NLPReal: ...
 def log(
-    value: NLPReal | int | Fraction | str,
-    base: NLPReal | int | Fraction | str | None = None,
-) -> NLPReal:
+    value: NLPComplex | NLPReal | int | Fraction | str,
+    base: NLPComplex | NLPReal | int | Fraction | str | None = None,
+) -> NLPComplex | NLPReal:
     """Return ``ln(value)`` (or ``ln(value) / ln(base)`` when ``base`` is given)."""
     if base is None:
         return ln(value)
     return ln(value) / ln(base)
 
 
-def sin(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def sin(value: NLPComplex) -> NLPComplex: ...
+@overload
+def sin(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def sin(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable sine ``sin(value)`` as an ``NLPReal``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._sin()
+    else:
+        x = NLPReal(value)
     return _op_real(_SinCos(x, 0))
 
 
-def cos(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def cos(value: NLPComplex) -> NLPComplex: ...
+@overload
+def cos(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def cos(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable cosine ``cos(value)`` as an ``NLPReal``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._cos()
+    else:
+        x = NLPReal(value)
     return _op_real(_SinCos(x, 1))
 
 
-def tan(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def tan(value: NLPComplex) -> NLPComplex: ...
+@overload
+def tan(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def tan(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable tangent ``tan(value)`` as an ``NLPReal``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._tan()
+    else:
+        x = NLPReal(value)
     return _op_real(_Function(tan_interval, 17, 32, x))
 
 
-def atan(value: NLPReal | int | Fraction | str) -> NLPReal:
+@overload
+def atan(value: NLPComplex) -> NLPComplex: ...
+@overload
+def atan(value: NLPReal | int | Fraction | str) -> NLPReal: ...
+def atan(value: NLPComplex | NLPReal | int | Fraction | str) -> NLPComplex | NLPReal:
     """Return the exact computable arctangent ``atan(value)`` as an ``NLPReal``."""
-    x = _coerce(value)
+    if isinstance(value, NLPReal):
+        x = value
+    elif isinstance(value, _Wider):
+        return value._atan()
+    else:
+        x = NLPReal(value)
     return _op_real(_Function(atan_interval, 18, 32, x))
+
+
+def atan2(y: NLPReal | int | Fraction | str, x: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the angle of the point ``(x, y)``, in ``(-pi, pi]``, with the values of ``math.atan2``.
+
+    A ``y`` known to be zero counts as ``+0.0``: the angle is then pi for ``x < 0``, and 0 for ``x`` known to be zero too.
+    When neither ``x`` nor ``y`` tells on which side of the negative axis the point lies, or whether it is ``(0, 0)``, the
+    digits raise ``PrecisionLimitError``."""
+    ordinate, abscissa = _coerce(y), _coerce(x)
+    p, q = ordinate._exact_rational, abscissa._exact_rational
+    if p == 0 and q is not None:
+        return NLPReal(0) if q >= 0 else pi
+    return _op_real(_Angle(atan2_interval, 20, 32, ordinate, abscissa))
 
 
 def zeta(s: int | Fraction, *, max_digits: int = 2000) -> NLPReal:

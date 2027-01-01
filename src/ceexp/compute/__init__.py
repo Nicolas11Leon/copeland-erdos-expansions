@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ceexp.compute.complex import NLPComplex
+from ceexp.compute.complex_ops import ComplexInterval, GaussianRational
 from ceexp.compute.context import (
     PrecisionContext,
     RoundingMode,
@@ -25,6 +27,7 @@ from ceexp.compute.real import (
     NLPReal,
     PrecisionLimitError,
     atan,
+    atan2,
     cos,
     e,
     exp,
@@ -41,12 +44,16 @@ from ceexp.compute.real import (
 
 __all__ = [
     "BinInterval",
+    "ComplexInterval",
     "DecimalPrediction",
+    "GaussianRational",
+    "NLPComplex",
     "NLPReal",
     "PrecisionContext",
     "PrecisionLimitError",
     "RoundingMode",
     "atan",
+    "atan2",
     "cos",
     "cylinder_from_cf",
     "cylinder_from_engel",
