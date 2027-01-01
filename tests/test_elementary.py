@@ -19,13 +19,14 @@ import unittest
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from fractions import Fraction
+from math import isqrt
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from ceexp import _backend
 from ceexp.compute import _elementary as elementary
-from ceexp.compute.constants import exp_interval
+from ceexp.compute.constants import exp_interval, pi_interval
 from ceexp.compute.interval_ops import BinInterval
 from ceexp.compute.transcendentals import (
     atan_interval,
@@ -89,36 +90,16 @@ def _power(x: Dyadic, y: Dyadic, p: int) -> Ends:
     return out.lo, out.hi
 
 
-def _boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
-    for _ in range(count):
-        e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
-        kind = rng.randrange(8)
-        if kind < 4:
-            lo = rng.getrandbits(max(1, e + rng.choice((-40, -20, -9, -3, -1, 0, 1, 2, 5, 9))))
-        elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
-            lo = 1 << rng.randrange(e + 4)
-        elif kind == 5:  # next to 1
-            lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
-        else:  # few significant bits
-            lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
-        width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))
-        if name == "ln" or name == "pow":
-            lo = max(1, lo)
-        elif rng.random() < 0.45:
-            lo = rng.choice((-lo, -lo, -width, -width // 2, 0))
-        if name != "exp" or max(abs(lo), abs(lo + width)) >> e < 400:
-            yield lo, lo + width, e
-
-
 class TestKernels(unittest.TestCase):
     """The bounds of docs/elementary_functions.md, where roundings are large beside the values."""
 
     def check(self, name: str, q: Fraction, w: int, v: int, u: int) -> Fraction:
-        """The share of the bound ``u`` that the error of ``v`` takes."""
+        """The share of the bound ``u`` that the error of ``v`` takes, with the error known to a thousandth of a unit: next to
+        an axis the second order of a step takes all of its bound but the units of the roundings."""
         guard = 24
         while True:
             lo, hi = oracle.enclosure(name, (q,), max(0, w + guard))
-            if w + guard >= 0 and (hi - lo) << 10 < u << guard:
+            if w + guard >= 0 and (hi - lo) << 10 < 1 << guard:
                 break
             guard = 2 * guard + 8
         share = Fraction(max(abs(lo - (v << guard)), abs(hi - (v << guard))), u << guard)
@@ -193,24 +174,76 @@ class TestKernels(unittest.TestCase):
                     self.check("cos", q2, w2, *other[2:])
 
 
+    def test_points_next_to_a_multiple_of_a_quarter_turn(self) -> None:
+        """Where the distance ``z`` is below ``2**(-w/3)``, the two values are ``z`` and ``1 - z**2/2``, without a series. The
+        error passes one unit below a large multiple, where that of pi and the one of the last shift add up."""
+        rng = random.Random(3)
+        pi = oracle.enclosure("pi", (), 700)[0]
+        series = mock.Mock(side_effect=elementary._versin)
+        worst = [Fraction(0), Fraction(0)]
+        count = 0
+        with mock.patch.object(elementary, "_versin", series):
+            for _ in range(20 * EXAMPLES):
+                w = rng.randrange(8, rng.choice((60, 300)))
+                e = rng.randrange(w // 4, 2 * w)
+                k = rng.choice((rng.randrange(13), 2 * 7 ** rng.randrange(40) // 11))
+                n = (k * pi >> (701 - e)) + rng.choice((1, -1)) * rng.getrandbits(rng.randrange(1, max(2, e - w // 4)))
+                gap = elementary._narrow(rng.randrange(4), e, 8)
+                if n <= 0:
+                    continue
+                series.reset_mock()
+                turn, w2, at, other = elementary._sin_cos_point(n, gap, e, w)
+                if turn < 0 or series.called:
+                    continue
+                count += 1
+                q, q2 = Fraction(n, 1 << e), Fraction(n + gap, 1 << e)
+                self.assertEqual(turn, oracle._quarter_turns(q))
+                shares = self.check("sin", q, w2, *at[:2]), self.check("cos", q, w2, *at[2:])
+                worst = [max(pair) for pair in zip(worst, shares)]
+                if other is not None:
+                    self.assertEqual(turn, oracle._quarter_turns(q2))
+                    self.check("sin", q2, w2, *other[:2])
+                    self.check("cos", q2, w2, *other[2:])
+        self.assertGreater(count, 2 * EXAMPLES)
+        self.assertGreater(min(worst), Fraction(1, 3), worst)  # bounds of 3 units for errors that pass 1
+
+    def test_ends_that_the_other_function_decides(self) -> None:
+        """A value within its error of 1 or of -1 takes its ends from the other one, and only where that is small enough. Every
+        cosine within ``b`` units of a short one, with the sine that goes with it, at few bits and both ways round."""
+        decided = 0
+        for w in range(3, 10):
+            for c, b in ((c, b) for c in range(-9, 10) for b in (1, 2, 5, 11) if abs(c) < 1 << w - 1):
+                s, a = isqrt((1 << 2 * w) - c * c), 2
+                pairs = []  # the cosines x / 2**(w + 2) that these errors allow, and the squares of their sines over 4**(w + 2)
+                for x in range(4 * (c - b) + 1, 4 * (c + b)):
+                    y = (1 << 2 * w + 4) - x * x
+                    if x and max(0, s - a) ** 2 < y / 16 < (s + a) ** 2:
+                        pairs.append((x, y))
+                for p in range(w + 3):
+                    for v in (s, -s):
+                        out = elementary._wave_ends((v, a, c, b), w, p)
+                        self.assertEqual(elementary._wave_ends((c, b, v, a), w, p), out and out[::-1])
+                        for x, y in pairs if out is not None else ():
+                            root = isqrt((y << 2 * p) >> 2 * w + 4)
+                            sine = (root, root + 1) if v > 0 else (-root - 1, -root)
+                            self.assertEqual(out, (sine, ((x << p) >> w + 2, -(-(x << p) >> w + 2))), (w, p, v, c, b, x))
+                            decided += 1
+        self.assertGreater(decided, 1000)
+
+
 class TestOptimalEnclosures(unittest.TestCase):
     def test_unary_functions_against_the_oracle(self) -> None:
         for name in UNARY:
             rng = random.Random(f"elementary {name}")
             for p in SCALES:
-                for box in _boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
+                for box in oracle.boxes(name, rng, p + rng.randrange(3), EXAMPLES // 2):
                     self.assertEqual(_enclosure(name, box, p), _optimal(name, (box,), p), (name, box, p))
 
     def test_real_powers_against_the_oracle(self) -> None:
         rng = random.Random("elementary pow")
         for p in SCALES:
-            for x in _boxes("pow", rng, p, EXAMPLES):
-                f = rng.choice((0, 1, 2, 5, p + 32))
-                y_lo = rng.getrandbits(max(1, f + rng.choice((-p, -9, 0, 1, 3)))) * rng.choice((1, -1))
-                y = (y_lo, y_lo + rng.choice((0, 0, 1, 3, 1 << f)), f)
-                size = max(abs(end.bit_length() - x[2]) for end in x[:2]) + 1
-                if max(map(abs, y[:2])) * size >> f < 400:
-                    self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
+            for x, y in oracle.powers(rng, p, EXAMPLES):
+                self.assertEqual(_power(x, y, p), _optimal("pow", (x, y), p), (x, y, p))
 
     def test_exact_powers(self) -> None:
         rng = random.Random("exact powers")
@@ -257,6 +290,65 @@ class TestOptimalEnclosures(unittest.TestCase):
         self.assertEqual(_power(((4 << 700) + 1,) * 2 + (700,), (1, 1, 1), 64), (2 << 64, (2 << 64) + 1))
         self.assertEqual(_power(((4 << 700) - 1,) * 2 + (700,), (1, 1, 1), 64), ((2 << 64) - 1, 2 << 64))
 
+    def test_short_numbers_at_huge_scales(self) -> None:
+        """They take the time of their own bits: a power of two as long as these scales would not fit in memory."""
+        for e in (10**6, 1 << 40, (1 << 63) - 1, 1 << 70):
+            for p in (0, 1, 64, 1000):
+                one = 1 << p
+                w = p + e.bit_length() + 40
+                ln2 = oracle.enclosure("ln2", (), w)
+                for n in (1, 3, (1 << 200) + 1):
+                    for name in UNARY:
+                        if name == "ln":  # ln n - e ln 2
+                            ln = oracle.enclosure("ln", (Fraction(n),), w)
+                            low = ln[0] - e * ln2[1] >> w - p
+                            self.assertEqual(low, ln[1] - e * ln2[0] >> w - p)
+                            self.assertEqual(_enclosure(name, (n, n, e), p), (low, low + 1), (n, e, p))
+                            continue
+                        base = one if name in ("exp", "cos") else 0
+                        below = name == "cos"
+                        self.assertEqual(_enclosure(name, (n, n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                        below = name != "cos" or below
+                        self.assertEqual(_enclosure(name, (-n - 1, -n, e), p), (base - below, base + (not below)), (name, n, e, p))
+                    for name in ("exp", "sin", "tan", "atan"):
+                        base = one if name == "exp" else 0
+                        self.assertEqual(_enclosure(name, (-1, n, e), p), (base - 1, base + 1), (name, n, e, p))
+                    # x**y = 1 + y ln x + ..., for any x that is not next to 1
+                    for x, grows in (((3, 3, 10), False), ((3, 3, 2), False), ((5, 5, 2), True), ((3, 3, 0), True), ((n + 2, n + 2, e), False)):
+                        size = 0 if x[2] != e else 200
+                        y = (n, n, e + size)
+                        self.assertEqual(_power(x, y, p), (one - (not grows), one + grows), (x, y, p))
+                        self.assertEqual(_power(x, (-n, -n, e + size), p), (one - grows, one + (not grows)), (x, y, p))
+        for e in (1 << 40, 1 << 62):
+            f = e.bit_length() - 3
+            for p in (4, 64, 300):
+                self.assertEqual(_power((1, 1, e), (1, 1, f), p), (1 << p - 4,) * 2)
+                self.assertEqual(_power((3, 3, e), (1, 1, f), p), _optimal("pow", ((3, 3, 0), (1, 1, f)), p - 4))
+                self.assertEqual(_power((3, 5, e), (1, 1, 0), p), (0, 1))
+        self.assertEqual(_power((1, 1, 1), (3, 3, 1 << 40), 64), ((1 << 64) - 1, 1 << 64))
+
+    def test_a_narrow_interval_with_a_unit_inside(self) -> None:
+        """One evaluation gives both ends of an interval of a few units of ``2**-e``. Here ``f`` passes a multiple of ``2**-p``
+        between two neighbours, so the two ends are not those of one point."""
+        rng = random.Random(4)
+        for name, least, most in (("exp", -3, 3), ("ln", 1, 9), ("sin", 0, 1), ("cos", 0, 3), ("tan", 0, 1), ("atan", 0, 20)):
+            rises = name != "cos"
+            for p in (3, 9, 20, 45, 100):
+                e = 2 * p + 40
+                first, last = (oracle.value(name, (Fraction(x),), p)[0] for x in (least, most))
+                k = rng.randint(min(first, last) + 1, max(first, last))
+                lo, hi = least << e, most << e
+                while hi - lo > 1:  # floor(2**p f) is below k on one side and k or more on the other
+                    mid = lo + hi >> 1
+                    if (oracle.value(name, (Fraction(mid, 1 << e),), p)[0] >= k) == rises:
+                        hi = mid
+                    else:
+                        lo = mid
+                for box in ((lo, hi, e), (lo - 2, hi, e), (lo, hi + 3, e)):
+                    self.assertEqual(_enclosure(name, box, p), (k - 1, k + 1), (name, box, p))
+                for n in (lo, hi):
+                    self.assertEqual(_enclosure(name, (n, n, e), p), (k - 1, k) if (n == lo) == rises else (k, k + 1), (name, n, e, p))
+
     def test_around_the_multiples_of_a_quarter_turn(self) -> None:
         for e in (10, 64, 300):
             pi = oracle.enclosure("pi", (), e + 40)[0]
@@ -294,6 +386,20 @@ class TestOptimalEnclosures(unittest.TestCase):
                 exact = x**y << p
                 self.assertEqual(_power((x, x, 0), (y, y, 0), p), _capped((exact, exact), p))
 
+    def test_large_ends_next_to_a_power_of_two(self) -> None:
+        """Tangents of ``2**200 (1 - 2**-k)``, with either sign: the end above has one bit more than the value."""
+        w = 900
+        half_pi = oracle.enclosure("pi", (), w)[0] >> 1
+        for k in (3, 100, 140, 150):
+            t = (1 << 200) - (1 << 200 - k)
+            for sign in (1, -1):
+                x = half_pi - sign * ((1 << w) // t - (1 << w) // (3 * t**3))
+                for p in (0, 8, 13, 23, 64):
+                    want = _optimal("tan", ((x, x, w),), p)
+                    self.assertEqual(_enclosure("tan", (x, x, w), p), want, (k, sign, p))
+                    if k >= p + CAP:
+                        self.assertIn(sign << 200 + p, want or ())
+
     def test_errors(self) -> None:
         one = BinInterval(1, 1, 0)
         for fn in (*UNARY.values(), sin_cos_interval, lambda x, bits: pow_real_interval(x, x, bits)):
@@ -317,6 +423,10 @@ class TestTheAlgorithmDoesNotShow(unittest.TestCase):
         for name in UNARY:
             for width in (0, 3, 1 << p // 3):
                 yield name, (n := rng.getrandbits(p + 34), n + width, p + 32)
+            if name in ("sin", "cos", "tan"):  # next to a multiple of pi/2, and around one
+                pi = pi_interval(p + 40).lo
+                for width in (0, 1, 1 << p // 3):
+                    yield name, (n := (rng.randrange(1, 50) * pi >> 9) - width // 2, n + width, p + 32)
 
     def test_a_coarser_scale_rounds_a_finer_one(self) -> None:
         for p in (100, 1000, 3000, 9000):
@@ -326,10 +436,29 @@ class TestTheAlgorithmDoesNotShow(unittest.TestCase):
                 if fine is None:
                     self.assertIsNone(coarse)
                 else:
-                    self.assertEqual(coarse, (fine[0] >> 77, -(-fine[1] >> 77)), (name, box, p))
+                    self.assertEqual(coarse, _capped((fine[0] >> 77, -(-fine[1] >> 77)), p), (name, box, p))
             x, y = ((n := random.Random(p).getrandbits(p + 33) | 1, n + 3, p + 32) for _ in range(2))
             low, high = _power(x, y, p + 77)
             self.assertEqual(_power(x, y, p), (low >> 77, -(-high >> 77)))
+
+    def test_no_series_next_to_a_multiple_of_a_quarter_turn(self) -> None:
+        """An interval of ``pi`` has such ends, and there one of the two values is so near 1 that no fixed number of guard bits
+        tells it from 1: the other one does, and it takes a reduction alone."""
+        refuse = mock.Mock(side_effect=AssertionError("a series"))
+        points = mock.Mock(side_effect=elementary._sin_cos_point)
+        with _backend.force_stdlib(), mock.patch.multiple(elementary, _versin=refuse, _sin_cos_point=points):
+            for p in (64, 1000, 5000):
+                pi = pi_interval(p + 40).lo
+                for k in range(1, 9):
+                    n = k * pi >> 9  # over 2**(p + 32)
+                    for lo, hi in ((n, n), (n, n + 1), (n + 1, n + 3), (-n - 1, -n)):
+                        points.reset_mock()
+                        sin, cos = elementary.sin_cos(lo, hi, p + 32, p)
+                        self.assertLessEqual(points.call_count, 4)
+                        for low, high in (sin, cos):
+                            self.assertLessEqual(high - low, 2)
+                        near_one = sin if k % 2 else cos
+                        self.assertIn(1 << p, (near_one[1], -near_one[0]))
 
     def test_both_methods_of_ln_and_atan_agree(self) -> None:
         for p in (40, 300, 700):

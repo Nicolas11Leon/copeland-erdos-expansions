@@ -116,6 +116,12 @@ pub(crate) fn contains(iv: &BinInterval, f: &Fixed) -> bool {
     il <= fl && fh <= ih
 }
 
+/// Whether `iv` encloses all of `f` and is one unit wide at most. Of the intervals of its scale,
+/// only the optimal enclosure is, for a value that is not a multiple of the unit.
+pub(crate) fn optimal(iv: &BinInterval, f: &Fixed) -> bool {
+    contains(iv, f) && iv.width_ulps() <= Int::ONE
+}
+
 /// `coeff * atan(1/m)` for an integer `m >= 2`, by Gregory's series.
 fn arctan_inverse(coeff: i64, m: u64, w: u64) -> Fixed {
     let c = Int::from(coeff);

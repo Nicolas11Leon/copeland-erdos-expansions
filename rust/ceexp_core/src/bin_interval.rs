@@ -77,11 +77,6 @@ impl BinInterval {
     pub(crate) fn own_bits(&self) -> i128 {
         i128::from(self.bits)
     }
-
-    /// `max(|lo|, |hi|)`.
-    pub(crate) fn max_abs(&self) -> Int {
-        core::cmp::max(self.lo.abs(), self.hi.abs())
-    }
 }
 
 /// `x << s`, as Python's `<<`: a negative count is an error, and `0 << s` is `0`.
@@ -186,16 +181,6 @@ pub fn div_floor(num: &Int, den: &Int) -> Result<Int, KernelError> {
 /// `ceil(num / den)` for `den != 0`.
 pub fn div_ceil(num: &Int, den: &Int) -> Result<Int, KernelError> {
     num.div_ceil(den).ok_or(DIVISION_BY_ZERO)
-}
-
-/// `(div_floor(num, den), div_ceil(num, den))`, from one division.
-pub(crate) fn div_floor_ceil(num: &Int, den: &Int) -> Result<(Int, Int), KernelError> {
-    num.div_floor_ceil(den).ok_or(DIVISION_BY_ZERO)
-}
-
-/// `num / den` when `den` divides `num`.
-pub(crate) fn div_exact(num: &Int, den: &Int) -> Result<Int, KernelError> {
-    num.div_exact(den).ok_or(DIVISION_BY_ZERO)
 }
 
 fn check_root_arguments(n: &Int, k: i64) -> Result<u64, KernelError> {
@@ -496,16 +481,17 @@ fn pow_int(a: &BinInterval, exp: i128, bits: i128) -> Result<BinInterval, Kernel
     } else {
         a.clone()
     };
-    let mut acc = from_int(&Int::ONE, work_bits)?;
     let mut cur = rescale(&base, work_bits)?;
-    let mut e = exp;
-    while e > 0 {
+    for _ in 0..exp.trailing_zeros() {
+        cur = mul(&cur, &cur, work_bits)?;
+    }
+    let mut e = exp >> exp.trailing_zeros();
+    let mut acc = cur.clone();
+    while e > 1 {
+        e >>= 1;
+        cur = mul(&cur, &cur, work_bits)?;
         if e & 1 == 1 {
             acc = mul(&acc, &cur, work_bits)?;
-        }
-        e >>= 1;
-        if e > 0 {
-            cur = mul(&cur, &cur, work_bits)?;
         }
     }
     rescale(&acc, bits)
@@ -518,17 +504,19 @@ pub fn iv_pow_int(a: &BinInterval, exp: i64, bits: i64) -> Result<BinInterval, K
 
 /// `scaled * 10^-digits` as a decimal string, as `_format_scaled_decimal`.
 fn format_scaled_decimal(scaled: &Int, digits: usize) -> String {
-    let neg = scaled.is_negative();
-    let mut s = scaled.abs().to_decimal();
-    let sign = if neg { "-" } else { "" };
+    let text = scaled.to_decimal();
     if digits == 0 {
-        return format!("{sign}{s}");
+        return text;
     }
-    if s.len() <= digits {
-        s.insert_str(0, &"0".repeat(digits - s.len() + 1));
-    }
-    let (int_part, frac_part) = s.split_at(s.len() - digits);
-    format!("{sign}{int_part}.{frac_part}")
+    let (sign, s) = text.split_at(usize::from(scaled.is_negative()));
+    let mut out = String::with_capacity(sign.len() + s.len().max(digits + 1) + 1);
+    out.push_str(sign);
+    let (whole, places) = s.split_at(s.len().saturating_sub(digits));
+    out.push_str(if whole.is_empty() { "0" } else { whole });
+    out.push('.');
+    out.extend(std::iter::repeat_n('0', digits - places.len()));
+    out.push_str(places);
+    out
 }
 
 /// The endpoints of an interval times `10^digits`, as `lo / 2^shift` and
@@ -574,9 +562,27 @@ impl Scaled {
         })
     }
 
+    /// Both endpoints rounded under `rounding`, which agree when every real between them rounds to
+    /// the same decimal.
+    fn rounded(&self, rounding: Rounding) -> Result<(Int, Int), KernelError> {
+        Ok(match rounding {
+            Rounding::Truncate => self.truncated(),
+            Rounding::Floor => (self.lo.shr_floor(self.shift), self.hi.shr_floor(self.shift)),
+            Rounding::Ceil => (self.lo.shr_ceil(self.shift), self.hi.shr_ceil(self.shift)),
+            // The scaled endpoints are integers when `shift` is 0.
+            Rounding::Nearest if self.shift == 0 => (self.lo.clone(), self.hi.clone()),
+            // Half-up: floor(m / 2^shift + 1/2) = floor((m + 2^(shift - 1)) / 2^shift).
+            Rounding::Nearest => {
+                let half = Int::ONE.checked_shl(self.shift - 1)?;
+                let up = |v: &Int| (v + &half).shr_floor(self.shift);
+                (up(&self.lo), up(&self.hi))
+            }
+        })
+    }
+
     /// Both endpoints truncated toward zero, as [`iv_to_decimal_bounds`] returns them.
-    fn truncated(&self) -> (String, String, bool) {
-        let (lo, hi) = if !self.lo.is_negative() {
+    fn truncated(&self) -> (Int, Int) {
+        if !self.lo.is_negative() {
             (self.lo.shr_floor(self.shift), self.hi.shr_floor(self.shift))
         } else if !self.hi.is_positive() {
             // Negative values truncate toward zero: ceil(x * 10^digits).
@@ -585,8 +591,7 @@ impl Scaled {
             // Across zero: the floor of the negative `lo` and the ceiling of the
             // positive `hi`, which never agree.
             (self.lo.shr_floor(self.shift), self.hi.shr_ceil(self.shift))
-        };
-        self.texts(&lo, &hi)
+        }
     }
 
     /// The texts of two scaled endpoints and whether they agree, formatted once
@@ -613,7 +618,7 @@ pub fn iv_to_decimal_bounds(
     iv: &BinInterval,
     digits: i64,
 ) -> Result<(String, String, bool), KernelError> {
-    Ok(Scaled::new(iv, digits)?.truncated())
+    iv_to_decimal_rounded(iv, digits, Rounding::Truncate)
 }
 
 /// The smallest interval of decimals with `digits` places that holds `iv`, as
@@ -665,20 +670,19 @@ pub fn iv_to_decimal_rounded(
     rounding: Rounding,
 ) -> Result<(String, String, bool), KernelError> {
     let s = Scaled::new(iv, digits)?;
-    let (lo, hi) = match rounding {
-        Rounding::Truncate => return Ok(s.truncated()),
-        Rounding::Floor => (s.lo.shr_floor(s.shift), s.hi.shr_floor(s.shift)),
-        Rounding::Ceil => (s.lo.shr_ceil(s.shift), s.hi.shr_ceil(s.shift)),
-        // The scaled endpoints are integers when `shift` is 0.
-        Rounding::Nearest if s.shift == 0 => (s.lo.clone(), s.hi.clone()),
-        // Half-up: floor(m / 2^shift + 1/2) = floor((m + 2^(shift - 1)) / 2^shift).
-        Rounding::Nearest => {
-            let half = Int::ONE.checked_shl(s.shift - 1)?;
-            let up = |v: &Int| (v + &half).shr_floor(s.shift);
-            (up(&s.lo), up(&s.hi))
-        }
-    };
+    let (lo, hi) = s.rounded(rounding)?;
     Ok(s.texts(&lo, &hi))
+}
+
+/// The text of [`iv_to_decimal_rounded`] when both endpoints round to it, else `None`.
+pub fn iv_to_certified_decimal(
+    iv: &BinInterval,
+    digits: i64,
+    rounding: Rounding,
+) -> Result<Option<String>, KernelError> {
+    let s = Scaled::new(iv, digits)?;
+    let (lo, hi) = s.rounded(rounding)?;
+    Ok((lo == hi).then(|| format_scaled_decimal(&lo, s.places)))
 }
 
 #[cfg(test)]
@@ -1115,6 +1119,8 @@ mod tests {
                         for mode in modes {
                             let want = decimal_texts_4_1_0(&interval, places as usize, mode);
                             let got = iv_to_decimal_rounded(&interval, digits, mode).unwrap();
+                            let certified = iv_to_certified_decimal(&interval, digits, mode);
+                            assert_eq!(certified.unwrap(), got.2.then(|| got.0.clone()));
                             assert_eq!(got, want, "{label}, {mode:?}");
                             checked += 1;
                         }

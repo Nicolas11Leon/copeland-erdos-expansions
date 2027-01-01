@@ -2,10 +2,9 @@
 //!
 //! π comes from the Chudnovsky series, e from `sum 1/k!` and ln 2 from
 //! `(2/3) sum 1/((2k + 1) 9^k)`. Each partial sum is formed exactly by binary
-//! splitting and closed with an exact bound on its remainder. `exp(x)` reduces `x`
-//! modulo ln 2, halves the remainder and sums its Taylor series. Each function
-//! follows its Python twin step by step, so both return the same enclosure, and
-//! rejects the same arguments with the same kind of error.
+//! splitting and closed with an exact bound on its remainder. Each constant follows its
+//! Python twin step by step, so both return the same enclosure; `exp(x)` is the optimal
+//! enclosure (ADR-0017). All reject the same arguments with the same kind of error.
 //!
 //! Precisions are `i128` inside the module, as in [`crate::bin_interval`]. A
 //! precision above the native limit is refused before any series is summed, since its
@@ -14,6 +13,7 @@
 use crate::KernelError;
 use crate::bigint::{Int, MAX_BITS};
 use crate::bin_interval::{self as bi, BinInterval};
+use crate::elementary;
 
 pub(crate) const NEGATIVE_BITS: KernelError =
     KernelError::InvalidArgument("bits must be non-negative");
@@ -188,7 +188,11 @@ pub fn e_interval(bits: i64) -> Result<BinInterval, KernelError> {
     if bits < 0 {
         return Err(NEGATIVE_BITS);
     }
-    let bits = i128::from(bits);
+    e(bits.into())
+}
+
+/// `e_interval` for `bits >= 0`.
+pub(crate) fn e(bits: i128) -> Result<BinInterval, KernelError> {
     let work_bits = bits + 16;
     // The least n >= 4 with n * n! > 2^(work_bits + 2).
     let target = bi::shl(&Int::ONE, work_bits + 2)?;
@@ -247,109 +251,17 @@ pub(crate) fn ln2(bits: i128) -> Result<BinInterval, KernelError> {
     )
 }
 
-/// `exp(r)` for `|r| <= 2^-shift_bound` (and `|r| <= 1`) by its Taylor series, as
-/// `_exp_small_interval`.
-fn exp_small(r: &BinInterval, bits: i128, shift_bound: i128) -> Result<BinInterval, KernelError> {
-    let work_bits = bits + 20;
-    let r_w = bi::rescale(r, work_bits)?;
-    // |R_N| <= 2 * 2^(-s (N + 1)) / (N + 1)!.
-    let target = bi::shl(&Int::ONE, work_bits + 2)?;
-    let mut n: u64 = 4;
-    let mut fact = int(24);
-    while bi::shl(&fact, shift_bound * (i128::from(n) + 1))? <= target {
-        n += 1;
-        fact = fact.checked_mul(&int(n))?;
-    }
-    // Horner: 1 + r (1/1 + r (1/2 + ...)).
-    let one_w = bi::shl(&Int::ONE, work_bits)?;
-    let mut acc = BinInterval::with_bits(one_w.clone(), one_w.clone(), work_bits)?;
-    for k in (1..=n).rev() {
-        let term = bi::iv_div_pos_int(&acc, &int(k))?;
-        let prod = bi::mul(&r_w, &term, work_bits)?;
-        acc = BinInterval::with_bits(prod.lo() + &one_w, prod.hi() + &one_w, work_bits)?;
-    }
-    // Tail: 2 / ((n + 1)! 2^(s (n + 1))).
-    let tail_den = bi::shl(
-        &int(n + 1).checked_mul(&fact)?,
-        shift_bound * (i128::from(n) + 1),
-    )?;
-    let err_ulp = bi::div_ceil(&bi::shl(&int(2), work_bits)?, &tail_den)?;
-    let encl = BinInterval::with_bits(acc.lo() - &err_ulp, acc.hi() + &err_ulp, work_bits)?;
-    bi::rescale(&encl, bits)
-}
-
-/// `rescale(res * 2^k, bits)`, as the end of Python's `exp_interval`.
-///
-/// Python gives `res` the scale `res.bits - k` (or shifts it left by `k - res.bits`
-/// when `k > res.bits`) and then rescales it to `bits`. Two left shifts make one, so
-/// both cases are a single shift by `bits - (res.bits - k)`, outward when it is a right
-/// shift. A `k` beyond 64 bits is refused (Python handles it).
-fn scale_by_power_of_two(
-    res: &BinInterval,
-    k: &Int,
-    bits: i128,
-) -> Result<BinInterval, KernelError> {
-    let k = i128::from(k.to_i64().ok_or(KernelError::TooLarge)?);
-    let d = bits - (res.own_bits() - k);
-    if d >= 0 {
-        BinInterval::with_bits(bi::shl(res.lo(), d)?, bi::shl(res.hi(), d)?, bits)
-    } else {
-        BinInterval::with_bits(
-            bi::shr_floor(res.lo(), -d)?,
-            bi::shr_ceil(res.hi(), -d)?,
-            bits,
-        )
-    }
-}
-
-/// Enclosure of `exp(x)` at precision `bits`.
+/// Optimal enclosure of `exp(x)` at precision `bits`.
 pub fn exp_interval(x: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
     exp(x, bits.into())
 }
 
-/// `exp_interval` with an `i128` precision, checked as in Python.
+/// `exp_interval` with an `i128` precision.
 pub(crate) fn exp(x: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
     if bits < 0 {
         return Err(NEGATIVE_BITS);
     }
-    // Range reduction: x = k ln 2 + r.
-    let work_bits = bits + 32;
-    let ln2 = ln2(work_bits)?;
-    // k near midpoint(x) / ln 2, from the integer midpoint of ln 2.
-    let mid_num = x.lo() + x.hi();
-    let mid_bits = x.own_bits() + 1;
-    let ln2_mid = (ln2.lo() + ln2.hi()).shr_floor(1);
-    let shift = work_bits - mid_bits;
-    let k = if shift >= 0 {
-        bi::div_floor(&bi::shl(&mid_num, shift)?, &ln2_mid)?
-    } else {
-        bi::div_floor(&mid_num, &bi::shl(&ln2_mid, -shift)?)?
-    };
-    let k_ln2 = bi::mul(&bi::from_int(&k, work_bits)?, &ln2, work_bits)?;
-    let mut r = bi::sub(x, &k_ln2, work_bits)?;
-    // Halve until |r| <= 1, then s more times so that |r| <= 2^-s.
-    let one_w = bi::shl(&Int::ONE, work_bits)?;
-    let mut halvings: i128 = 0;
-    while r.max_abs() > one_w {
-        r = BinInterval::with_bits(r.lo().shr_floor(1), r.hi().shr_ceil(1), work_bits)?;
-        halvings += 1;
-    }
-    let work_bits_length = i128::from(128 - work_bits.leading_zeros());
-    let extra_s = (work_bits_length - 6).clamp(0, 10);
-    if extra_s > 0 {
-        r = BinInterval::with_bits(
-            bi::shr_floor(r.lo(), extra_s)?,
-            bi::shr_ceil(r.hi(), extra_s)?,
-            work_bits,
-        )?;
-        halvings += extra_s;
-    }
-    let inner_bits = work_bits + halvings + 12;
-    let mut res = exp_small(&r, inner_bits, extra_s)?;
-    for _ in 0..halvings {
-        res = bi::mul(&res, &res, inner_bits)?;
-    }
-    scale_by_power_of_two(&res, &k, bits)
+    elementary::exp(x, bits)
 }
 
 #[cfg(test)]
@@ -446,7 +358,7 @@ mod tests {
                 let got = exp_interval(&x, bits).unwrap();
                 let expected: Fixed = oracle::exp(num, den_bits as u64, bits as u64 + 64);
                 assert!(
-                    oracle::contains(&got, &expected),
+                    oracle::optimal(&got, &expected),
                     "exp({num}/2^{den_bits}) at {bits}"
                 );
             }
@@ -464,8 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn exp_scales_by_any_power_of_two() {
-        // Large and very negative arguments exercise both branches of the scaling.
+    fn exp_of_large_arguments() {
         let big = exp_interval(&iv(200, 200, 0), 30).unwrap();
         assert!(oracle::contains(&big, &oracle::exp(200, 0, 94)));
         let tiny = exp_interval(&iv(-200, -200, 0), 30).unwrap();

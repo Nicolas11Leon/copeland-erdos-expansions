@@ -530,6 +530,66 @@ pub fn add_mul_limbs(x: &mut Vec<u64>, y: &[u64], c: u64) -> Result<(), Error> {
     Ok(())
 }
 
+/// `rp = ap bp` on natural numbers held as little-endian 64-bit limbs, of any two lengths, where
+/// `rp` has `ap.len() + bp.len()` limbs. `scratch` grows to what the method for these lengths
+/// takes, which is nothing for short operands, and serves the next product. For the kernels
+/// that keep their numbers in buffers of their own, as the elementary functions of
+/// `ceexp-core` do.
+///
+/// # Panics
+///
+/// If `rp` does not have `ap.len() + bp.len()` limbs.
+#[doc(hidden)]
+#[inline]
+pub fn mul_limbs(
+    rp: &mut [u64],
+    ap: &[u64],
+    bp: &[u64],
+    scratch: &mut Vec<u64>,
+) -> Result<(), Error> {
+    assert!(rp.len() == ap.len() + bp.len());
+    let (ap, bp) = if ap.len() >= bp.len() {
+        (ap, bp)
+    } else {
+        (bp, ap)
+    };
+    if bp.is_empty() {
+        rp.fill(0);
+        return Ok(());
+    }
+    let len = mul::mul_scratch_len(ap.len(), bp.len());
+    mul::mul(rp, ap, bp, room(scratch, len)?);
+    Ok(())
+}
+
+/// `rp = ap^2`, where `rp` has `2 ap.len()` limbs, as [`mul_limbs`] multiplies.
+///
+/// # Panics
+///
+/// If `rp` does not have `2 ap.len()` limbs.
+#[doc(hidden)]
+#[inline]
+pub fn sqr_limbs(rp: &mut [u64], ap: &[u64], scratch: &mut Vec<u64>) -> Result<(), Error> {
+    assert!(rp.len() == 2 * ap.len());
+    if !ap.is_empty() {
+        let len = mul::sqr_scratch_len(ap.len());
+        mul::sqr(rp, ap, room(scratch, len)?);
+    }
+    Ok(())
+}
+
+/// The first `len` limbs of `scratch`, which grows to that length.
+#[inline]
+fn room(scratch: &mut Vec<u64>, len: usize) -> Result<&mut [u64], Error> {
+    if scratch.len() < len {
+        scratch
+            .try_reserve(len - scratch.len())
+            .map_err(|_| Error::Alloc)?;
+        scratch.resize(len, 0);
+    }
+    Ok(&mut scratch[..len])
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Int, MAX_BITS};
@@ -581,6 +641,43 @@ mod tests {
                     den = mul(&den, &Int::from(n));
                 }
                 assert_eq!(super::fraction_sum_words(&pairs), (num, den), "{pairs:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn mul_limbs_and_sqr_limbs_match_int() {
+        // Every method, by lengths on both sides of its thresholds, in both orders, with one
+        // scratch that grows; operands of all ones, whose carries go the farthest, and empty ones.
+        let mut state = 0x51ce_u64;
+        let mut limb = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            state ^ (state >> 29)
+        };
+        let lengths: &[usize] = if cfg!(miri) {
+            &[0, 1, 2, 5, 33]
+        } else {
+            &[0, 1, 2, 3, 5, 24, 33, 49, 130, 170, 400, 1500]
+        };
+        let mut scratch = Vec::new();
+        for &nx in lengths {
+            let x: Vec<u64> = (0..nx).map(|_| limb()).collect();
+            for (x, ones) in [(x, false), (vec![u64::MAX; nx], true)] {
+                let mut square = vec![7; 2 * nx];
+                super::sqr_limbs(&mut square, &x, &mut scratch).unwrap();
+                let v = Int::from_limbs_le(&x);
+                assert_eq!(Int::from_limbs_le(&square), mul(&v, &v), "{nx}^2, {ones}");
+                for &ny in lengths {
+                    let y: Vec<u64> = (0..ny)
+                        .map(|_| if ones { u64::MAX } else { limb() })
+                        .collect();
+                    let mut got = vec![7; nx + ny];
+                    super::mul_limbs(&mut got, &x, &y, &mut scratch).unwrap();
+                    let expected = mul(&v, &Int::from_limbs_le(&y));
+                    assert_eq!(Int::from_limbs_le(&got), expected, "{nx} by {ny}, {ones}");
+                }
             }
         }
     }

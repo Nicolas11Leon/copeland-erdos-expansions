@@ -4,7 +4,7 @@ Every routine returns a rigorous ``BinInterval(lo, hi, bits)`` containing the
 true mathematical value with zero reliance on IEEE-754 float64.
 
 When the optional Rust kernels of ``ceexp-core`` are active, ``pi_interval``,
-``e_interval`` and ``ln2_interval`` run natively and return the same enclosures.
+``e_interval``, ``ln2_interval`` and ``exp_interval`` run natively and return the same enclosures.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from ceexp import _backend
 from ceexp.compute import _elementary
 from ceexp.compute.interval_ops import (
     BinInterval,
-    _native_bits,
+    _I64_MAX,
+    _native_interval,
     div_ceil,
     div_floor,
     iv_div,
@@ -42,16 +43,19 @@ _CHUD_C3_OVER_24 = 10939058860032000
 # Each Chudnovsky term contributes > 47.11 bits (log2(640320^3 / (12^3 * 24))).
 _CHUD_BITS_PER_TERM = 47
 
-# The Rust kernels of ceexp-core (contract version 14) compute the same enclosures of pi, e
-# and ln 2. A call goes to them when the Rust backend is active and the precision is an exact
-# int from 0 to 2**63 - 1. They are faster at every precision measured, from 0 bits on
-# (docs/native/contract.md), so there is no size threshold. If a kernel raises, the Python
-# code runs instead, so exceptions and their messages stay those of Python.
+# The Rust kernels of ceexp-core (contract version 16) compute the same enclosures of pi, e and
+# ln 2 and of the elementary functions. A call goes to them when the Rust backend is active, the
+# precision is an exact int from 0 to 2**63 - 1 and the ends of the interval are exact ints. They
+# are faster at every precision measured, from 0 bits on (docs/native/contract.md), so there is
+# no size threshold. If a kernel raises, the Python code runs instead, so exceptions and their
+# messages stay those of Python.
 
 
-def _native_interval(name: str, *args: object) -> BinInterval | None:
-    """The native kernel ``name`` on ``args`` as a ``BinInterval``, or None."""
-    out = _backend.call_native(name, *args)
+def _native_constant(name: str, bits: int) -> BinInterval | None:
+    """The enclosure of the native kernel ``name`` at scale ``bits``, or None to run Python."""
+    if type(bits) is not int or not 0 <= bits <= _I64_MAX:
+        return None
+    out = _backend.call_native(name, bits)
     return None if out is None else BinInterval(*out)
 
 
@@ -76,10 +80,9 @@ def _chudnovsky_bs(a: int, b: int) -> tuple[int, int, int]:
 
 def pi_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing pi at precision ``bits``."""
-    if _native_bits(bits):
-        native = _native_interval("pi_interval", bits)
-        if native is not None:
-            return native
+    native = _native_constant("pi_interval", bits)
+    if native is not None:
+        return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     work_bits = bits + 24
@@ -123,10 +126,9 @@ def _e_bs(a: int, b: int) -> tuple[int, int]:
 
 def e_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing Euler's number e."""
-    if _native_bits(bits):
-        native = _native_interval("e_interval", bits)
-        if native is not None:
-            return native
+    native = _native_constant("e_interval", bits)
+    if native is not None:
+        return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     work_bits = bits + 16
@@ -167,10 +169,9 @@ def _ln2_bs(a: int, b: int) -> tuple[int, int, int]:
 
 def ln2_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing ln(2) = 2 * artanh(1/3)."""
-    if _native_bits(bits):
-        native = _native_interval("ln2_interval", bits)
-        if native is not None:
-            return native
+    native = _native_constant("ln2_interval", bits)
+    if native is not None:
+        return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     # Each term decays by 9 = 2**3.1699...; choose N with 3*N > bits + 16.
@@ -194,6 +195,9 @@ def ln2_interval(bits: int) -> BinInterval:
 
 def exp_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``exp(x)`` at scale ``bits`` (``ceexp.compute._elementary``)."""
+    native = _native_interval("exp_interval", bits, x)
+    if native is not None:
+        return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     return BinInterval(*_elementary.exp(x.lo, x.hi, x.bits, bits), bits)
