@@ -17,7 +17,7 @@ Marcar y reportar la salida exacta de los comandos ejecutados (incluyendo varian
 - [ ] `verify-research` (`gmpy2`): mismos verificadores con `gmpy2` instalado
 - [ ] `rust-native`: en `rust/`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` y `cargo test -p ceexp_core --release --locked`; luego la suite completa y los verificadores con `CEEXP_BACKEND=rust`
 - [ ] `rigor`: en `rust/`, `PROPTEST_CASES=4096 cargo test -p ceexp_core --release --locked --test properties`; `CEEXP_FUZZ_EXAMPLES=400 PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py`; y `PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust`
-- [ ] `platforms` (Linux, macOS y Windows con Python 3.11 y 3.14, y Linux con 3.15): dos construcciones limpias de la rueda de `ceexp-core` idénticas (`python scripts/check_reproducible.py`), y la suite completa en Python puro y luego con `CEEXP_BACKEND=rust` sobre la rueda instalada
+- [ ] `platforms` (Linux, macOS y Windows con Python 3.11 y 3.14, y Windows con 3.15): dos construcciones limpias de la rueda de `ceexp-core` idénticas (`python scripts/check_reproducible.py`), y la suite completa en Python puro y luego con `CEEXP_BACKEND=rust` sobre la rueda instalada
 - [ ] `wasm`: en `rust/`, `cargo test -p ceexp_core --release --locked --no-default-features`, y `cargo build`/`cargo clippy -p ceexp_core --no-default-features --target wasm32-unknown-unknown` sin advertencias
 - [ ] `python3 scripts/bibcheck.py --offline` y `python3 scripts/bibcheck.py --online`
 

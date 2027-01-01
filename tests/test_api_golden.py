@@ -30,6 +30,7 @@ import argparse
 import dataclasses
 import functools
 import hashlib
+import importlib.util
 import inspect
 import io
 import json
@@ -1404,6 +1405,12 @@ def _fixture_text(cases: dict[str, dict[str, Any]]) -> str:
     return '{\n "schema_version": %d,\n "cases": {\n%s\n }\n}\n' % (SCHEMA_VERSION, ",\n".join(lines))
 
 
+# A Python built without libmpdec has no C module for ``decimal``, and the one in Python stops at 4,300
+# digits: GitHub's Linux builds of 3.15 are such. These two cases have longer numbers.
+LONG_DECIMALS = importlib.util.find_spec("_decimal") is not None
+NEED_LONG_DECIMALS = {"zeta/DecimalInterval/from_int", "zeta/DecimalInterval/root_int"}
+
+
 @unittest.skipUnless(FIXTURE.is_file(), "API golden fixture missing")
 class TestApiGolden(unittest.TestCase):
     golden: dict[str, dict[str, Any]]
@@ -1419,6 +1426,10 @@ class TestApiGolden(unittest.TestCase):
         self.assertEqual(sorted(set(cases) ^ set(self.golden)), [], "corpus and fixture list different cases")
         for name, (_, fn) in cases.items():
             with self.subTest(case=name):
+                if name in NEED_LONG_DECIMALS and not LONG_DECIMALS:
+                    with self.assertRaisesRegex(ValueError, "4300 digits"):
+                        run_case(name, fn)
+                    continue
                 self.assertEqual(record(run_case(name, fn)), self.golden[name])
 
     def test_default_backend_matches_golden(self) -> None:

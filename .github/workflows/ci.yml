@@ -126,7 +126,8 @@ jobs:
     # (scripts/run_tests.py, 4.3.0). test-stdlib and test-optional-backends keep running the
     # suite in one process, with the command of the documentation.
     # Python 3.11 is the floor of the abi3 wheel; it and 3.14 each run on Linux, macOS and
-    # Windows. 3.15, the newest release, runs on Linux x86_64.
+    # Windows. 3.15, the newest release, runs on Windows: GitHub's Linux builds of 3.15 come
+    # without the C module _decimal (actions/setup-python#1376), and test-stdlib covers them.
     name: platforms (${{ matrix.platform }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -135,12 +136,12 @@ jobs:
       matrix:
         include:
           - { platform: linux-x86_64, os: ubuntu-latest, python-version: "3.11" }
-          - { platform: linux-x86_64, os: ubuntu-latest, python-version: "3.15" }
           - { platform: linux-aarch64, os: ubuntu-24.04-arm, python-version: "3.14" }
           - { platform: macos-arm64, os: macos-latest, python-version: "3.11" }
           - { platform: macos-x86_64, os: macos-15-intel, python-version: "3.14" }
           - { platform: windows-x86_64, os: windows-latest, python-version: "3.11" }
           - { platform: windows-x86_64, os: windows-latest, python-version: "3.14" }
+          - { platform: windows-x86_64, os: windows-latest, python-version: "3.15" }
     defaults:
       run:
         shell: bash

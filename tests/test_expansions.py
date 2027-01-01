@@ -1,4 +1,5 @@
 """Expansions of the Copeland-Erdos constant and the block-wise series variants."""
+import importlib.util
 import unittest
 
 from ceexp import (blockwise_series, blocks, certified, certified_interval, copeland_erdos_digits, engel,
@@ -9,6 +10,9 @@ from ceexp.expansions import _digits_to_mpz_or_int
 from ceexp.verify import engel_decimal, matching_digits, pierce_decimal, reconstruct
 
 DIGITS = copeland_erdos_digits(6000)
+# A Python built without libmpdec has no C module for ``decimal``, and the one in Python stops at 4,300
+# digits: GitHub's Linux builds of 3.15 are such. The second engine, which uses it, gets fewer there.
+SECOND_ENGINE = DIGITS if importlib.util.find_spec("_decimal") else DIGITS[:4000]
 
 
 class TestExpansions(unittest.TestCase):
@@ -16,14 +20,18 @@ class TestExpansions(unittest.TestCase):
         terms = certified_interval(engel, DIGITS)
         self.assertGreater(len(terms), 100)
         self.assertEqual(terms[:6], [5, 6, 15, 15, 20, 360])
-        self.assertEqual(engel_decimal(DIGITS, len(terms)), terms)
+        again = certified_interval(engel, SECOND_ENGINE)
+        self.assertEqual(engel_decimal(SECOND_ENGINE, len(again)), again)
+        self.assertEqual(again, terms[: len(again)])
         self.assertGreater(matching_digits(reconstruct(terms, False, 6000), DIGITS), 2900)
 
     def test_pierce_two_engines_and_reconstruction(self):
         terms = certified_interval(pierce, DIGITS)
         self.assertGreater(len(terms), 100)
         self.assertEqual(terms[:6], [4, 17, 35, 133, 611, 725])
-        self.assertEqual(pierce_decimal(DIGITS, len(terms)), terms)
+        again = certified_interval(pierce, SECOND_ENGINE)
+        self.assertEqual(pierce_decimal(SECOND_ENGINE, len(again)), again)
+        self.assertEqual(again, terms[: len(again)])
         self.assertGreater(matching_digits(reconstruct(terms, True, 6000), DIGITS), 2900)
 
     def test_interval_certificate_agrees_with_precision_doubling(self):
