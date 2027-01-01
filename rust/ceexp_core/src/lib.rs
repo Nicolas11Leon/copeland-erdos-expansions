@@ -22,13 +22,13 @@ pub mod constants;
 pub mod decimal;
 pub mod decimal_predict;
 pub mod digits;
+mod elementary;
 pub mod exact_interval;
 pub mod expansions;
 pub mod generators;
 pub mod laurent;
 pub mod operators;
 pub mod oppenheim;
-mod point;
 pub mod residue;
 pub mod rootchains;
 #[cfg(test)]

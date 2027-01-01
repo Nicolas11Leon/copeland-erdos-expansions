@@ -294,10 +294,9 @@ jobs:
         # exited. On one thread the harness writes a test's name before starting its
         # thread and its result after joining it. The native runs of asm-levels keep their
         # threads.
-        # The two tests that measure the memory of the balls take 59 % of the time under
-        # emulation (736 of 1,244 s on qemu64), so they run beside the others (4.3.0): `rest`
-        # leaves out those two by name, and `memory` runs the two files that hold them, whole.
-        # With the five CPUs at the same time on one runner the job took 21 to 23 minutes.
+        # The test that measures the memory of sequences of balls takes 45 to 108 s under
+        # emulation (run 52822961326), so it runs beside the others (4.3.0): `rest` leaves it
+        # out by name, and `memory` runs the file that holds it, whole.
         env:
           RUST_TEST_THREADS: "1"
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER: qemu-x86_64 -cpu ${{ matrix.cpu }}
@@ -306,9 +305,8 @@ jobs:
           cargo test -q --no-run -p ceexp-bigint -p ceexp_core $flags
           cargo run -q -p ceexp-bigint $flags --example cpu_report -- --expect ${{ matrix.level }}
           ../scripts/run_together.sh \
-            memory "cargo test -p ceexp_core $flags --test ball_elementary_memory --test ball_memory" \
+            memory "cargo test -p ceexp_core $flags --test ball_memory" \
             rest "cargo test -p ceexp-bigint -p ceexp_core $flags -- \
-              --skip ball_elementary_functions_peak_at_most_as_their_twins \
               --skip ball_sequences_take_half_the_memory_of_interval_sequences"
 
   sde:
@@ -560,39 +558,42 @@ jobs:
           ../scripts/run_together.sh "${parts[@]}"
 
   calibrate:
-    # The calibration of the engine's thresholds on aarch64 (#309): the script times the
-    # builds of each candidate value in alternation and keeps the best of its rounds, which
-    # a shared runner needs. It runs in full only while
-    # benchmarks/results/calibration_aarch64.json is missing, and then prints its results
-    # into the log and uploads them; once they are committed, the job only finds the file
-    # there.
+    # The calibration of the thresholds on aarch64 (#309): the script times the builds of each
+    # candidate value in alternation and keeps the best of its rounds, which a shared runner
+    # needs. It measures only the thresholds without a result for this kind of processor in
+    # benchmarks/results/calibration_*.json, and in the same way the sizes from which Python
+    # forwards an operation to Rust (#557, dispatch_aarch64.md there). It prints the new results
+    # into the log and uploads them; once they are committed, it has nothing left to measure.
     name: calibrate (aarch64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Install the pinned Rust toolchain
         run: |
           rustup toolchain install 1.100.0 --profile minimal
           rustup default 1.100.0
-      - name: Results already committed
-        id: committed
-        run: |
-          if [ -f benchmarks/results/calibration_aarch64.json ]; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Calibrate every threshold, then run the unit tests with the chosen values
-        if: steps.committed.outputs.found != 'true'
-        run: python3 benchmarks/calibrate_thresholds.py --out calibration/calibration_aarch64
+      - name: Calibrate the thresholds without a committed result, then run the unit tests with the chosen values
+        run: python3 benchmarks/calibrate_thresholds.py --new --out calibration/calibration_new_aarch64
       - name: Print the results into the log
         # Written before the final unit tests, so a failure there still leaves them.
-        if: ${{ !cancelled() && steps.committed.outputs.found != 'true' }}
+        if: ${{ !cancelled() && hashFiles('calibration/*.json') != '' }}
         run: |
-          cat calibration/calibration_aarch64.md
-          echo "----- calibration_aarch64.json -----"
-          cat calibration/calibration_aarch64.json
+          cat calibration/calibration_new_aarch64.md
+          echo "----- calibration_new_aarch64.json -----"
+          cat calibration/calibration_new_aarch64.json
+      - name: Measure the sizes of dispatch, without a committed result
+        if: ${{ !cancelled() && hashFiles('benchmarks/results/dispatch_aarch64.md') == '' }}
+        run: |
+          pip install ./rust/ceexp_py
+          mkdir -p calibration
+          PYTHONPATH=src python benchmarks/bench_native_dispatch.py \
+            --part crossovers --rounds 8 --out calibration/dispatch_aarch64.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.committed.outputs.found != 'true' }}
+        if: ${{ !cancelled() && hashFiles('calibration/*') != '' }}
         with:
           name: calibration-aarch64
           path: calibration/

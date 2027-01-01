@@ -45,6 +45,16 @@ impl Rational {
         }
     }
 
+    /// `num / den` for `num` and `den > 0` without common factors, as `fractions.Fraction` keeps
+    /// them: no gcd. Fails when `den <= 0`.
+    pub fn from_coprime(num: Int, den: Int) -> Result<Self, KernelError> {
+        if !den.is_positive() {
+            return Err(ZERO_DENOMINATOR);
+        }
+        debug_assert!(num.gcd(&den) == Int::ONE);
+        Ok(Self { num, den })
+    }
+
     fn normalized(num: Int, den: Int) -> Result<Self, KernelError> {
         let (num, den) = if den.is_negative() {
             (-num, -den)
