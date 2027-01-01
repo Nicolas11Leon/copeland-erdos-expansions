@@ -35,7 +35,7 @@ const RELEASE_OPS: usize = 1000;
 
 /// The value of a node at `prec` bits. Python only keeps it, and never in a pickle.
 #[pyclass(frozen, name = "LazyValue", module = "ceexp_core._native")]
-struct LazyValue {
+pub(crate) struct LazyValue {
     value: Value,
     prec: u64,
 }

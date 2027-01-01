@@ -19,6 +19,7 @@ import unittest
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from fractions import Fraction
+from math import isqrt
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -93,11 +94,12 @@ class TestKernels(unittest.TestCase):
     """The bounds of docs/elementary_functions.md, where roundings are large beside the values."""
 
     def check(self, name: str, q: Fraction, w: int, v: int, u: int) -> Fraction:
-        """The share of the bound ``u`` that the error of ``v`` takes."""
+        """The share of the bound ``u`` that the error of ``v`` takes, with the error known to a thousandth of a unit: next to
+        an axis the second order of a step takes all of its bound but the units of the roundings."""
         guard = 24
         while True:
             lo, hi = oracle.enclosure(name, (q,), max(0, w + guard))
-            if w + guard >= 0 and (hi - lo) << 10 < u << guard:
+            if w + guard >= 0 and (hi - lo) << 10 < 1 << guard:
                 break
             guard = 2 * guard + 8
         share = Fraction(max(abs(lo - (v << guard)), abs(hi - (v << guard))), u << guard)
@@ -173,7 +175,8 @@ class TestKernels(unittest.TestCase):
 
 
     def test_points_next_to_a_multiple_of_a_quarter_turn(self) -> None:
-        """Where the distance ``z`` is below ``2**(-w/3)``, the two values are ``z`` and ``1 - z**2/2``, without a series."""
+        """Where the distance ``z`` is below ``2**(-w/3)``, the two values are ``z`` and ``1 - z**2/2``, without a series. The
+        error passes one unit below a large multiple, where that of pi and the one of the last shift add up."""
         rng = random.Random(3)
         pi = oracle.enclosure("pi", (), 700)[0]
         series = mock.Mock(side_effect=elementary._versin)
@@ -183,7 +186,8 @@ class TestKernels(unittest.TestCase):
             for _ in range(20 * EXAMPLES):
                 w = rng.randrange(8, rng.choice((60, 300)))
                 e = rng.randrange(w // 4, 2 * w)
-                n = (rng.randrange(13) * pi >> (701 - e)) + rng.choice((1, -1)) * rng.getrandbits(rng.randrange(1, max(2, e - w // 4)))
+                k = rng.choice((rng.randrange(13), 2 * 7 ** rng.randrange(40) // 11))
+                n = (k * pi >> (701 - e)) + rng.choice((1, -1)) * rng.getrandbits(rng.randrange(1, max(2, e - w // 4)))
                 gap = elementary._narrow(rng.randrange(4), e, 8)
                 if n <= 0:
                     continue
@@ -201,7 +205,30 @@ class TestKernels(unittest.TestCase):
                     self.check("sin", q2, w2, *other[:2])
                     self.check("cos", q2, w2, *other[2:])
         self.assertGreater(count, 2 * EXAMPLES)
-        self.assertGreater(min(worst), Fraction(1, 5), worst)  # bounds of 3 units for errors that reach 1
+        self.assertGreater(min(worst), Fraction(1, 3), worst)  # bounds of 3 units for errors that pass 1
+
+    def test_ends_that_the_other_function_decides(self) -> None:
+        """A value within its error of 1 or of -1 takes its ends from the other one, and only where that is small enough. Every
+        cosine within ``b`` units of a short one, with the sine that goes with it, at few bits and both ways round."""
+        decided = 0
+        for w in range(3, 10):
+            for c, b in ((c, b) for c in range(-9, 10) for b in (1, 2, 5, 11) if abs(c) < 1 << w - 1):
+                s, a = isqrt((1 << 2 * w) - c * c), 2
+                pairs = []  # the cosines x / 2**(w + 2) that these errors allow, and the squares of their sines over 4**(w + 2)
+                for x in range(4 * (c - b) + 1, 4 * (c + b)):
+                    y = (1 << 2 * w + 4) - x * x
+                    if x and max(0, s - a) ** 2 < y / 16 < (s + a) ** 2:
+                        pairs.append((x, y))
+                for p in range(w + 3):
+                    for v in (s, -s):
+                        out = elementary._wave_ends((v, a, c, b), w, p)
+                        self.assertEqual(elementary._wave_ends((c, b, v, a), w, p), out and out[::-1])
+                        for x, y in pairs if out is not None else ():
+                            root = isqrt((y << 2 * p) >> 2 * w + 4)
+                            sine = (root, root + 1) if v > 0 else (-root - 1, -root)
+                            self.assertEqual(out, (sine, ((x << p) >> w + 2, -(-(x << p) >> w + 2))), (w, p, v, c, b, x))
+                            decided += 1
+        self.assertGreater(decided, 1000)
 
 
 class TestOptimalEnclosures(unittest.TestCase):
@@ -299,6 +326,28 @@ class TestOptimalEnclosures(unittest.TestCase):
                 self.assertEqual(_power((3, 3, e), (1, 1, f), p), _optimal("pow", ((3, 3, 0), (1, 1, f)), p - 4))
                 self.assertEqual(_power((3, 5, e), (1, 1, 0), p), (0, 1))
         self.assertEqual(_power((1, 1, 1), (3, 3, 1 << 40), 64), ((1 << 64) - 1, 1 << 64))
+
+    def test_a_narrow_interval_with_a_unit_inside(self) -> None:
+        """One evaluation gives both ends of an interval of a few units of ``2**-e``. Here ``f`` passes a multiple of ``2**-p``
+        between two neighbours, so the two ends are not those of one point."""
+        rng = random.Random(4)
+        for name, least, most in (("exp", -3, 3), ("ln", 1, 9), ("sin", 0, 1), ("cos", 0, 3), ("tan", 0, 1), ("atan", 0, 20)):
+            rises = name != "cos"
+            for p in (3, 9, 20, 45, 100):
+                e = 2 * p + 40
+                first, last = (oracle.value(name, (Fraction(x),), p)[0] for x in (least, most))
+                k = rng.randint(min(first, last) + 1, max(first, last))
+                lo, hi = least << e, most << e
+                while hi - lo > 1:  # floor(2**p f) is below k on one side and k or more on the other
+                    mid = lo + hi >> 1
+                    if (oracle.value(name, (Fraction(mid, 1 << e),), p)[0] >= k) == rises:
+                        hi = mid
+                    else:
+                        lo = mid
+                for box in ((lo, hi, e), (lo - 2, hi, e), (lo, hi + 3, e)):
+                    self.assertEqual(_enclosure(name, box, p), (k - 1, k + 1), (name, box, p))
+                for n in (lo, hi):
+                    self.assertEqual(_enclosure(name, (n, n, e), p), (k - 1, k) if (n == lo) == rises else (k, k + 1), (name, n, e, p))
 
     def test_around_the_multiples_of_a_quarter_turn(self) -> None:
         for e in (10, 64, 300):

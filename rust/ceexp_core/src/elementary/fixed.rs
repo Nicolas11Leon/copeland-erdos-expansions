@@ -1258,6 +1258,48 @@ mod tests {
     }
 
     #[test]
+    fn turns_next_to_an_axis() {
+        // No series is summed there, and the bound is a fixed one. Short of a large multiple of
+        // `pi / 2`, the errors of the constant and of the reduction add up to more than one unit
+        // at 8 limbs, where `pi / 4` leaves out 0.89 units.
+        let mut rng = Random(12);
+        let pi = constants::pi(1_300).unwrap();
+        let mut worst = 0;
+        for round in 0..4_000 {
+            let n = [2, 3, 5, 8][round % 4];
+            let bits = 64 * n as i128;
+            let k = (rng.limb() >> [3, 3 + rng.below(61)][rng.below(2) as usize]) | 1;
+            let e = bits / 2 + rng.below(3 * bits as u64 / 2) as i128;
+            let from_axis = Int::from(rng.limb() >> rng.below(64));
+            let v = pi.lo().checked_mul(&Int::from(k)).unwrap();
+            let v = v.shr_floor((1_301 - e) as u64);
+            // On either side of it.
+            let v = if rng.below(2) == 0 {
+                v + from_axis
+            } else {
+                v - from_axis
+            };
+            let want = bits - i128::from(cos_loss(n));
+            let Some(turn) = sin_cos(&v, e, want).unwrap() else {
+                continue; // closer than the errors
+            };
+            if turn.sin.err >= cos_loss(n) {
+                continue; // far enough for a series
+            }
+            let exact = sin_cos(&v, e, want + 512).unwrap().unwrap();
+            for (value, exact) in [(turn.sin, exact.sin), (turn.cos, exact.cos)] {
+                let more = exact.w - value.w;
+                let error = exact.v - super::super::shift(&value.v, more).unwrap();
+                let error = error.checked_mul(&Int::from(1_000)).unwrap();
+                let error = error.shr_floor(more as u64).to_i64().unwrap().abs();
+                assert!(error < 1_000 << value.err, "{k}, {e}: {error}");
+                worst = worst.max(error);
+            }
+        }
+        assert!(worst > 1_000, "{worst}");
+    }
+
+    #[test]
     fn tables_and_their_guesses() {
         // `floor(x)` and the next integer hold the value of the oracle.
         let holds = |lo: Int, f: &Fixed| {

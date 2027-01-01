@@ -2697,6 +2697,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyAlmostPrimeStream>()?;
     m.add_class::<PyRecordStream>()?;
     m.add_class::<PyRecurrenceStream>()?;
+    m.add_class::<lazy::LazyValue>()?;
     m.add_function(wrap_pyfunction!(prime_stream, m)?)?;
     m.add_function(wrap_pyfunction!(almost_prime_stream, m)?)?;
     m.add_function(wrap_pyfunction!(record_stream, m)?)?;

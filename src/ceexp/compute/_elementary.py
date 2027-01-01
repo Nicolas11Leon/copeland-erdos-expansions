@@ -420,7 +420,8 @@ def atan(lo: int, hi: int, e: int, p: int) -> Ends:
 
 def _by_one(v: int, other: int, w: int, p: int) -> Ends | None:
     """The ends of the sine or the cosine that is ``v``, when the other one is below ``2**-t`` with ``2 * t >= p``: this one lies
-    strictly between ``1 - 4**-t`` and 1, or between their opposites. ``other`` is the larger of that one and its error."""
+    strictly between ``1 - 4**-t`` and 1, or between their opposites. The ends of the other one are known, so 0 is not within its
+    error, and its value is below twice ``other``."""
     if 2 * (w - 1 - other.bit_length()) < max(p, 2):
         return None
     one = 1 << p
@@ -432,9 +433,9 @@ def _wave_ends(at: Wave, w: int, p: int) -> tuple[Ends, Ends] | None:
     sin, a, cos, b = at
     s, c = _ends(sin, a, w, p), _ends(cos, b, w, p)
     if s is None:
-        s = _by_one(sin, max(abs(cos), b), w, p)
-    if c is None:
-        c = _by_one(cos, max(abs(sin), a), w, p)
+        s = _by_one(sin, cos, w, p)
+    elif c is None:
+        c = _by_one(cos, sin, w, p)
     return None if s is None or c is None else (s, c)
 
 

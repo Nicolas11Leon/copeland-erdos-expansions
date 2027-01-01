@@ -408,10 +408,10 @@ struct Wave {
 }
 
 /// The ends of the sine or the cosine `f`, when `other`, the other one, is below `2^-t` with `2 t >=
-/// p`: then `f` lies strictly between `1 - 4^-t` and 1, or between their opposites.
+/// p`: then `f` lies strictly between `1 - 4^-t` and 1, or between their opposites. The ends of
+/// `other` are known, so 0 is not within its error, and its value is below twice `other.v`.
 fn by_one(f: &Approx, other: &Approx, p: i128) -> Res<Option<Ends>> {
-    let t = other.w - 1 - bits(&other.v).max(i128::from(other.err));
-    if 2 * t < p.max(2) {
+    if 2 * (other.w - 1 - bits(&other.v)) < p.max(2) {
         return Ok(None);
     }
     let one = power_of_two(p)?;
@@ -425,11 +425,11 @@ fn by_one(f: &Approx, other: &Approx, p: i128) -> Res<Option<Ends>> {
 
 /// The ends of a sine and a cosine, or `None` if their values do not decide them.
 fn both_ends(sin: &Approx, cos: &Approx, p: i128) -> Res<Option<(Ends, Ends)>> {
-    let of = |f: &Approx, other: &Approx| match f.ends(p)? {
-        None => by_one(f, other, p),
-        ends => Ok(ends),
-    };
-    Ok(of(sin, cos)?.zip(of(cos, sin)?))
+    Ok(match (sin.ends(p)?, cos.ends(p)?) {
+        (None, Some(c)) => by_one(sin, cos, p)?.map(|s| (s, c)),
+        (Some(s), None) => by_one(cos, sin, p)?.map(|c| (s, c)),
+        (s, c) => s.zip(c),
+    })
 }
 
 /// How many multiples of `pi / 2` lie from one quarter to a later one, a few turns away at most.
@@ -1005,14 +1005,22 @@ mod tests {
         for (v, err) in (-512i64..=512).flat_map(|v| (0..5).map(move |err| (v, err))) {
             // `f^2 = 1 - o^2` over `4^w`, for the largest `|o|` that its value and error allow.
             let most = v.abs() + (1 << err);
+            let (f, other) = (at(500, 3), at(v, err));
             for p in 0..=w {
+                let Some(known) = other.ends(p.into()).unwrap() else {
+                    continue;
+                };
                 let below = (1i64 << p) - 1;
-                match by_one(&at(500, 3), &at(v, err), p.into()).unwrap() {
+                match by_one(&f, &other, p.into()).unwrap() {
                     Some(ends) => {
                         assert!((1 << (2 * w)) - most * most >= (below << (w - p)).pow(2));
                         assert_eq!(ends, (Int::from(below), Int::from(below + 1)));
-                        let ends = by_one(&at(-500, 3), &at(v, err), p.into()).unwrap();
-                        assert_eq!(ends, Some((Int::from(-below - 1), Int::from(-below))));
+                        let minus = by_one(&at(-500, 3), &other, p.into()).unwrap();
+                        assert_eq!(minus, Some((Int::from(-below - 1), Int::from(-below))));
+                        // It does not matter which of the two is the sine.
+                        let both = |sin, cos| both_ends(sin, cos, p.into()).unwrap().unwrap();
+                        assert_eq!(both(&f, &other), (ends.clone(), known.clone()));
+                        assert_eq!(both(&other, &f), (known, ends));
                     }
                     // It refuses a number only if its square is above `2^-(p + 4)`.
                     None => assert!(most * most > 1 << (2 * w - 4 - p.max(2)), "{v}, 2^{err}"),
