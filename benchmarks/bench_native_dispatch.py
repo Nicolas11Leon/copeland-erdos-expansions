@@ -12,8 +12,9 @@ and the figures in ``docs/native/contract.md`` and ADR-0006:
   conversions, the ``BinInterval`` and the dispatch test included, from 16 to 8,192
   bits; and for each size of dispatch, the smallest one from which forwarding takes at
   most 0.9 of the time in every case that the size decides, there and at every larger
-  size (#557). The functions under "every size" have none, and the smallest one measured
-  must be that of the first column. ``--out`` also writes the tables to a file:
+  size (#557). The functions under "every size" have none: forwarding them takes at most
+  1.1 of the time, so the smallest size must be that of the first column. ``--out`` also
+  writes the tables to a file:
   ``benchmarks/results/dispatch_<machine>.md`` holds those of each kind of processor.
 * ``overhead``: the public functions on small operands, which stay in Python, with
   and without ``ceexp-core`` loaded: the cost of the dispatch test alone.
@@ -150,7 +151,8 @@ def bench_kernels(native: Any) -> None:
 
 CROSSOVER_SIZES = (16, 32, 64, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192)
 GAIN = 0.9  # forwarding must take at most this part of the time in Python
-EVERY = "every size"  # what forwards at every size
+EVERY = "every size"  # what forwards at every size, and may take about the same time at some
+SAME = 1.1
 
 
 def _public_cases(bits: int, rng: random.Random) -> list[tuple[str, str, int, Callable[[], Any]]]:
@@ -159,21 +161,20 @@ def _public_cases(bits: int, rng: random.Random) -> list[tuple[str, str, int, Ca
     def number(length: int) -> int:
         return rng.getrandbits(length) | 1 << length - 1
 
-    def interval() -> io.BinInterval:
-        lo = number(bits)
-        return io.BinInterval(lo, lo + 3, bits)
+    def interval(length: int) -> io.BinInterval:
+        lo = number(length)
+        return io.BinInterval(lo, lo + 3, length)
 
-    a, b = interval(), interval()
+    a, b, long = interval(bits), interval(bits), interval(8 * bits)
     num, den, short = number(2 * bits), number(bits), number(40)
     digits = max(1, bits * 3 // 10)
     return [
         ("_NATIVE_MIN_BITS_MUL", "iv_mul", bits, lambda: io.iv_mul(a, b, bits)),
         ("_NATIVE_MIN_BITS_DIV", "iv_div", bits, lambda: io.iv_div(a, b, bits)),
+        ("_NATIVE_MIN_BITS_DIV", "iv_pow_int, exp = -1", bits, lambda: io.iv_pow_int(a, -1, bits)),
         ("_NATIVE_MIN_BITS_SQRT", "iv_sqrt", bits, lambda: io.iv_sqrt(a, bits)),
         (EVERY, "iv_nth_root, n = 3", bits, lambda: io.iv_nth_root(a, 3, bits)),
         (EVERY, "iv_nth_root, n = 7", bits, lambda: io.iv_nth_root(a, 7, bits)),
-        (EVERY, "iv_pow_int, exp = 1", bits, lambda: io.iv_pow_int(a, 1, bits)),
-        (EVERY, "iv_pow_int, exp = -1", bits, lambda: io.iv_pow_int(a, -1, bits)),
         (EVERY, "iv_pow_int, exp = 2", bits, lambda: io.iv_pow_int(a, 2, bits)),
         (EVERY, "iv_pow_int, exp = 7", bits, lambda: io.iv_pow_int(a, 7, bits)),
         ("_NATIVE_MIN_BITS_RATIONAL", "iv_from_rational, 40-bit terms", bits, lambda: io.iv_from_rational(short, short + 2, bits)),
@@ -184,7 +185,9 @@ def _public_cases(bits: int, rng: random.Random) -> list[tuple[str, str, int, Ca
         (EVERY, "iroot_floor, k = 3", bits, lambda: io.iroot_floor(den, 3)),
         (EVERY, "iroot_ceil, k = 7", bits, lambda: io.iroot_ceil(den, 7)),
         ("_NATIVE_MIN_DIGITS", "iv_to_decimal_bounds", digits, lambda: io.iv_to_decimal_bounds(a, digits)),
+        ("_NATIVE_MIN_DIGITS", "iv_to_decimal_bounds, of 8n bits", digits, lambda: io.iv_to_decimal_bounds(long, digits)),
         ("_NATIVE_MIN_DIGITS", "iv_to_decimal_rounded", digits, lambda: io.iv_to_decimal_rounded(a, digits, "nearest")),
+        ("_NATIVE_MIN_DIGITS", "iv_to_decimal_rounded, of 8n bits", digits, lambda: io.iv_to_decimal_rounded(long, digits, "nearest")),
     ]
 
 
@@ -231,15 +234,16 @@ def bench_crossovers(rounds: int, out: Path | None) -> None:
         "| :--- |" + " ---: |" * len(CROSSOVER_SIZES),
         *(f"| `{name}` | " + " | ".join(f"{r:.2f}" for r in row) + " |" for (_, name), row in ratios.items()),
         "",
-        f"The smallest size from which a forwarded call takes at most {GAIN} of the time in Python in every case that the size decides:",
+        f"The smallest size from which a forwarded call takes at most {GAIN} of the time in Python in every case that the size decides,"
+        f" and at most {SAME} in those that go at every size:",
         "",
         "| Size in `interval_ops.py` | Now | Measured |",
         "| :--- | ---: | ---: |",
     ]
     for size in dict.fromkeys(size for size, _ in ratios):
         rows = [row for (other, _), row in ratios.items() if other == size]
-        first = len(CROSSOVER_SIZES)
-        while first and all(row[first - 1] <= GAIN for row in rows):
+        first, most = len(CROSSOVER_SIZES), SAME if size == EVERY else GAIN
+        while first and all(row[first - 1] <= most for row in rows):
             first -= 1
         measured = f"{sorted(set(values[size]))[first]:,}" if first < len(CROSSOVER_SIZES) else "none"
         now = f"| `{size}` | {sizes[size]:,}" if size in sizes else f"| {size} | 0"

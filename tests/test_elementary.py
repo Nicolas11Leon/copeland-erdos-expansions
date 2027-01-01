@@ -25,7 +25,7 @@ from unittest import mock
 
 from ceexp import _backend
 from ceexp.compute import _elementary as elementary
-from ceexp.compute.constants import exp_interval
+from ceexp.compute.constants import exp_interval, pi_interval
 from ceexp.compute.interval_ops import BinInterval
 from ceexp.compute.transcendentals import (
     atan_interval,
@@ -170,6 +170,38 @@ class TestKernels(unittest.TestCase):
                     self.assertEqual(turn, oracle._quarter_turns(q2))
                     self.check("sin", q2, w2, *other[:2])
                     self.check("cos", q2, w2, *other[2:])
+
+
+    def test_points_next_to_a_multiple_of_a_quarter_turn(self) -> None:
+        """Where the distance ``z`` is below ``2**(-w/3)``, the two values are ``z`` and ``1 - z**2/2``, without a series."""
+        rng = random.Random(3)
+        pi = oracle.enclosure("pi", (), 700)[0]
+        series = mock.Mock(side_effect=elementary._versin)
+        worst = [Fraction(0), Fraction(0)]
+        count = 0
+        with mock.patch.object(elementary, "_versin", series):
+            for _ in range(20 * EXAMPLES):
+                w = rng.randrange(8, rng.choice((60, 300)))
+                e = rng.randrange(w // 4, 2 * w)
+                n = (rng.randrange(13) * pi >> (701 - e)) + rng.choice((1, -1)) * rng.getrandbits(rng.randrange(1, max(2, e - w // 4)))
+                gap = elementary._narrow(rng.randrange(4), e, 8)
+                if n <= 0:
+                    continue
+                series.reset_mock()
+                turn, w2, at, other = elementary._sin_cos_point(n, gap, e, w)
+                if turn < 0 or series.called:
+                    continue
+                count += 1
+                q, q2 = Fraction(n, 1 << e), Fraction(n + gap, 1 << e)
+                self.assertEqual(turn, oracle._quarter_turns(q))
+                shares = self.check("sin", q, w2, *at[:2]), self.check("cos", q, w2, *at[2:])
+                worst = [max(pair) for pair in zip(worst, shares)]
+                if other is not None:
+                    self.assertEqual(turn, oracle._quarter_turns(q2))
+                    self.check("sin", q2, w2, *other[:2])
+                    self.check("cos", q2, w2, *other[2:])
+        self.assertGreater(count, 2 * EXAMPLES)
+        self.assertGreater(min(worst), Fraction(1, 5), worst)  # bounds of 3 units for errors that reach 1
 
 
 class TestOptimalEnclosures(unittest.TestCase):
@@ -342,6 +374,10 @@ class TestTheAlgorithmDoesNotShow(unittest.TestCase):
         for name in UNARY:
             for width in (0, 3, 1 << p // 3):
                 yield name, (n := rng.getrandbits(p + 34), n + width, p + 32)
+            if name in ("sin", "cos", "tan"):  # next to a multiple of pi/2, and around one
+                pi = pi_interval(p + 40).lo
+                for width in (0, 1, 1 << p // 3):
+                    yield name, (n := (rng.randrange(1, 50) * pi >> 9) - width // 2, n + width, p + 32)
 
     def test_a_coarser_scale_rounds_a_finer_one(self) -> None:
         for p in (100, 1000, 3000, 9000):
@@ -351,10 +387,29 @@ class TestTheAlgorithmDoesNotShow(unittest.TestCase):
                 if fine is None:
                     self.assertIsNone(coarse)
                 else:
-                    self.assertEqual(coarse, (fine[0] >> 77, -(-fine[1] >> 77)), (name, box, p))
+                    self.assertEqual(coarse, _capped((fine[0] >> 77, -(-fine[1] >> 77)), p), (name, box, p))
             x, y = ((n := random.Random(p).getrandbits(p + 33) | 1, n + 3, p + 32) for _ in range(2))
             low, high = _power(x, y, p + 77)
             self.assertEqual(_power(x, y, p), (low >> 77, -(-high >> 77)))
+
+    def test_no_series_next_to_a_multiple_of_a_quarter_turn(self) -> None:
+        """An interval of ``pi`` has such ends, and there one of the two values is so near 1 that no fixed number of guard bits
+        tells it from 1: the other one does, and it takes a reduction alone."""
+        refuse = mock.Mock(side_effect=AssertionError("a series"))
+        points = mock.Mock(side_effect=elementary._sin_cos_point)
+        with _backend.force_stdlib(), mock.patch.multiple(elementary, _versin=refuse, _sin_cos_point=points):
+            for p in (64, 1000, 5000):
+                pi = pi_interval(p + 40).lo
+                for k in range(1, 9):
+                    n = k * pi >> 9  # over 2**(p + 32)
+                    for lo, hi in ((n, n), (n, n + 1), (n + 1, n + 3), (-n - 1, -n)):
+                        points.reset_mock()
+                        sin, cos = elementary.sin_cos(lo, hi, p + 32, p)
+                        self.assertLessEqual(points.call_count, 4)
+                        for low, high in (sin, cos):
+                            self.assertLessEqual(high - low, 2)
+                        near_one = sin if k % 2 else cos
+                        self.assertIn(1 << p, (near_one[1], -near_one[0]))
 
     def test_both_methods_of_ln_and_atan_agree(self) -> None:
         for p in (40, 300, 700):

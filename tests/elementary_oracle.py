@@ -20,6 +20,7 @@ from __future__ import annotations
 import random
 from collections.abc import Iterator
 from fractions import Fraction
+from functools import lru_cache
 from math import isqrt
 from typing import Any
 
@@ -315,18 +316,28 @@ def decimal(tree: Tree, places: int, mode: str) -> str:
     raise ArithmeticError("the value may lie on a boundary of the rounding")
 
 
+@lru_cache(maxsize=1)
+def _long_pi() -> int:
+    """``floor(2**6000 pi)``, for arguments next to the multiples of ``pi/2``."""
+    return enclosure("pi", (), 6000)[0]
+
+
 def boxes(name: str, rng: random.Random, p: int, count: int) -> Iterator[Dyadic]:
     """Up to ``count`` arguments ``(lo, hi, bits)`` of the function ``name`` at scale ``p``: tiny, huge and wide ones, with few
-    significant bits, next to 1, and with sizes about a whole number of 64-bit limbs."""
+    significant bits, next to 1 or, for the trigonometric ones, to a multiple of ``pi/2``, and with sizes about a whole number of
+    64-bit limbs."""
     for _ in range(count):
         e = rng.choice((0, 1, 4, 20, max(0, p - 3), p, p + 32, p + 32, p + 90, 3 * p + 5))
-        kind = rng.randrange(8)
+        kind = rng.randrange(10 if name in ("sin", "cos", "sin_cos", "tan") and e < 5900 else 8)
         if kind < 4:
             lo = rng.getrandbits(max(1, e + rng.choice((-130, -64, -61, -40, -20, -9, -3, -1, 0, 1, 2, 5, 9, 62, 66))))
         elif kind == 4:  # a power of two, where the first terms of the series fall on the grid
             lo = 1 << rng.randrange(e + 4)
         elif kind == 5:  # next to 1
             lo = (1 << e) + rng.choice((-1, 1)) * rng.getrandbits(max(1, rng.randrange(e + 1)))
+        elif kind > 7:  # next to a multiple of pi/2
+            lo = rng.randrange(1, rng.choice((9, 1 << 40))) * _long_pi() >> (6001 - e)
+            lo = max(0, lo + rng.choice((0, 0, 1, -1)) * rng.getrandbits(rng.randrange(1, e + 2)))
         else:  # few significant bits
             lo = rng.randrange(1, 50) << max(0, e - rng.randrange(6))
         width = rng.choice((0, 0, rng.randrange(1, 9), rng.getrandbits(rng.randrange(1, e // 2 + 3)), rng.getrandbits(rng.randrange(1, e + 4))))

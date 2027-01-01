@@ -407,6 +407,31 @@ struct Wave {
     cos: Ends,
 }
 
+/// The ends of the sine or the cosine `f`, when `other`, the other one, is below `2^-t` with `2 t >=
+/// p`: then `f` lies strictly between `1 - 4^-t` and 1, or between their opposites.
+fn by_one(f: &Approx, other: &Approx, p: i128) -> Res<Option<Ends>> {
+    let t = other.w - 1 - bits(&other.v).max(i128::from(other.err));
+    if 2 * t < p.max(2) {
+        return Ok(None);
+    }
+    let one = power_of_two(p)?;
+    let below = &one - Int::ONE;
+    Ok(Some(if f.v.is_negative() {
+        (-one, -below)
+    } else {
+        (below, one)
+    }))
+}
+
+/// The ends of a sine and a cosine, or `None` if their values do not decide them.
+fn both_ends(sin: &Approx, cos: &Approx, p: i128) -> Res<Option<(Ends, Ends)>> {
+    let of = |f: &Approx, other: &Approx| match f.ends(p)? {
+        None => by_one(f, other, p),
+        ends => Ok(ends),
+    };
+    Ok(of(sin, cos)?.zip(of(cos, sin)?))
+}
+
 /// How many multiples of `pi / 2` lie from one quarter to a later one, a few turns away at most.
 fn quarters(from: u64, to: u64) -> u64 {
     to.wrapping_sub(from) & (u64::MAX >> 1)
@@ -463,11 +488,11 @@ fn wave(n: &Int, gap: &Int, e: i128, p: i128) -> Res<(Wave, Option<(Ends, Ends)>
             }
         }
         if let Some(at) = fixed::sin_cos(n, e, p + guard)? {
-            if let (Some(sin), Some(cos)) = (at.sin.ends(p)?, at.cos.ends(p)?) {
+            if let Some((sin, cos)) = both_ends(&at.sin, &at.cos, p)? {
                 let mut other = None;
                 if let Some(gap) = second {
                     if let Some((s, c)) = turn_on(&at, gap, e)? {
-                        other = s.ends(p)?.zip(c.ends(p)?);
+                        other = both_ends(&s, &c, p)?;
                     }
                 }
                 let quarter = at.quarter;
@@ -872,6 +897,21 @@ impl Approx {
     }
 }
 
+/// `pi` with `prec` good bits, as a ball, from the limbs that stay between calls.
+pub(crate) fn pi_at(prec: u64) -> Res<Ball> {
+    fixed::Constant::QuarterPi.ball(prec)
+}
+
+/// `e`, as [`pi_at`].
+pub(crate) fn e_at(prec: u64) -> Res<Ball> {
+    fixed::Constant::QuarterE.ball(prec)
+}
+
+/// `ln 2`, as [`pi_at`].
+pub(crate) fn ln2_at(prec: u64) -> Res<Ball> {
+    fixed::Constant::Ln2.ball(prec)
+}
+
 /// `exp(mid 2^exp)` with `prec` good bits, as a ball.
 pub(crate) fn exp_at(mid: &Int, exp: i64, prec: u64) -> Res<Ball> {
     if mid.is_zero() {
@@ -954,6 +994,33 @@ mod tests {
         assert!(!mixed(&(power_of_two(130).unwrap() - Int::ONE), 3, 130));
     }
 
+    #[test]
+    fn a_short_sine_decides_its_cosine() {
+        let w = 9;
+        let at = |v: i64, err: u64| Approx {
+            v: Int::from(v),
+            w: w.into(),
+            err,
+        };
+        for (v, err) in (-512i64..=512).flat_map(|v| (0..5).map(move |err| (v, err))) {
+            // `f^2 = 1 - o^2` over `4^w`, for the largest `|o|` that its value and error allow.
+            let most = v.abs() + (1 << err);
+            for p in 0..=w {
+                let below = (1i64 << p) - 1;
+                match by_one(&at(500, 3), &at(v, err), p.into()).unwrap() {
+                    Some(ends) => {
+                        assert!((1 << (2 * w)) - most * most >= (below << (w - p)).pow(2));
+                        assert_eq!(ends, (Int::from(below), Int::from(below + 1)));
+                        let ends = by_one(&at(-500, 3), &at(v, err), p.into()).unwrap();
+                        assert_eq!(ends, Some((Int::from(-below - 1), Int::from(-below))));
+                    }
+                    // It refuses a number only if its square is above `2^-(p + 4)`.
+                    None => assert!(most * most > 1 << (2 * w - 4 - p.max(2)), "{v}, 2^{err}"),
+                }
+            }
+        }
+    }
+
     /// They take the time of their own bits: `2^e` would not fit in memory.
     #[test]
     fn short_numbers_at_huge_scales() {
@@ -1034,6 +1101,33 @@ mod tests {
                     assert!(times(tan.lo(), low) <= scaled(s.hi()), "tan {at}");
                     assert!(times(tan.hi(), high) >= scaled(s.lo()), "tan {at}");
                     assert_eq!(tan.width_ulps(), Int::ONE, "tan {at}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn next_to_a_multiple_of_a_quarter_turn() {
+        // `num / 2^d` lies within `2^-55` of `k pi / 2` for `k` = 1, 2, 3, 6, 7 and 11: one of the
+        // two functions is within `2^-111` of 1 or -1.
+        for (num, d) in [
+            (7_074_237_752_028_440, 52),
+            (7_074_237_752_028_440, 51),
+            (1_358_253_648_389_460_533, 58),
+            (1_358_253_648_389_460_533, 57),
+            (49_519_664_264_199_082, 52),
+            (77_816_615_272_312_843, 52),
+        ] {
+            for p in [0u64, 1, 8, 54, 64, 108, 112, 120, 150, 300] {
+                let (s, c) = oracle::sin_cos(num, d, p + 200);
+                for sign in [1, -1] {
+                    let x = iv(sign * num, sign * num, d);
+                    let (sin, cos) = sin_cos(&x, p.into()).unwrap();
+                    let sin = match sign {
+                        1 => sin,
+                        _ => BinInterval::with_bits(-sin.hi(), -sin.lo(), p.into()).unwrap(),
+                    };
+                    assert!(optimal(&sin, &s) && optimal(&cos, &c), "{num}/2^{d} at {p}");
                 }
             }
         }

@@ -252,7 +252,7 @@ def _sin_cos_point(n: int, gap: int, e: int, w: int) -> tuple[int, int, Wave, Wa
     if size < 0:  # below 1/2 there is no turn to take off, and the sine is small: it takes as many bits more
         s = max(0, s + size)
         w += 2 * s - size + 8
-        t = _scaled(n, e, w)
+        t = near = _scaled(n, e, w)
         q = 0
         same = gap > 0  # 1/2 and a gap below 1 are far from pi/2
     else:
@@ -265,10 +265,16 @@ def _sin_cos_point(n: int, gap: int, e: int, w: int) -> tuple[int, int, Wave, Wa
             return -1, w, (0, 0, 0, 0), None
         same = gap > 0 and r + _reach(gap, e, w + g) <= half - margin
         t = r >> g
-    u, m = _versin(t, w, s)
-    m = (m << 2 * s) + 2
-    cos = (1 << w) - u
-    sin, err = _sine(u, w, m)
+        near = min(r, half - r) >> g
+    if 3 * near.bit_length() <= 2 * w:  # so close to a multiple of pi/2, sin z = z and cos z = 1 - z**2/2, and no series is needed
+        sin, cos, err, m = near, (1 << w) - (near * near >> w + 1), 3, 3
+        if near != t:  # it is the next one
+            sin, cos = cos, sin
+    else:
+        u, m = _versin(t, w, s)
+        m = (m << 2 * s) + 2
+        cos = (1 << w) - u
+        sin, err = _sine(u, w, m)
     if q & 1:
         sin, err, cos, m = cos, m, -sin, err
     if q & 2:
@@ -412,6 +418,26 @@ def atan(lo: int, hi: int, e: int, p: int) -> Ends:
     return _increasing("atan", _atan_point, lo, hi, e, p)
 
 
+def _by_one(v: int, other: int, w: int, p: int) -> Ends | None:
+    """The ends of the sine or the cosine that is ``v``, when the other one is below ``2**-t`` with ``2 * t >= p``: this one lies
+    strictly between ``1 - 4**-t`` and 1, or between their opposites. ``other`` is the larger of that one and its error."""
+    if 2 * (w - 1 - other.bit_length()) < max(p, 2):
+        return None
+    one = 1 << p
+    return (one - 1, one) if v > 0 else (-one, 1 - one)
+
+
+def _wave_ends(at: Wave, w: int, p: int) -> tuple[Ends, Ends] | None:
+    """The ends of the sine and the cosine, or None if their values do not decide them."""
+    sin, a, cos, b = at
+    s, c = _ends(sin, a, w, p), _ends(cos, b, w, p)
+    if s is None:
+        s = _by_one(sin, max(abs(cos), b), w, p)
+    if c is None:
+        c = _by_one(cos, max(abs(sin), a), w, p)
+    return None if s is None or c is None else (s, c)
+
+
 def _wave(n: int, gap: int, e: int, p: int) -> tuple[int, Ends, Ends, tuple[Ends, Ends] | None]:
     """The quarter turn of ``n / 2**e >= 0`` and the ends of its sine and cosine. Then those of ``(n + gap) / 2**e``, or None where
     they take an evaluation of their own."""
@@ -429,15 +455,9 @@ def _wave(n: int, gap: int, e: int, p: int) -> tuple[int, Ends, Ends, tuple[Ends
                 return 0, s, c, None if gap else (s, c)
         q, w, first, last = _sin_cos_point(n, second, e, p + g)
         if q >= 0:
-            s, c = _ends(first[0], first[1], w, p), _ends(first[2], first[3], w, p)
-            if s is not None and c is not None:
-                if not gap:
-                    return q, s, c, (s, c)
-                if last is not None:
-                    s2, c2 = _ends(last[0], last[1], w, p), _ends(last[2], last[3], w, p)
-                    if s2 is not None and c2 is not None:
-                        return q, s, c, (s2, c2)
-                return q, s, c, None
+            ends = _wave_ends(first, w, p)
+            if ends is not None:
+                return q, *ends, ends if not gap else None if last is None else _wave_ends(last, w, p)
         g *= 4
 
 

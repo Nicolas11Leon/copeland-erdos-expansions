@@ -188,7 +188,11 @@ pub fn e_interval(bits: i64) -> Result<BinInterval, KernelError> {
     if bits < 0 {
         return Err(NEGATIVE_BITS);
     }
-    let bits = i128::from(bits);
+    e(bits.into())
+}
+
+/// `e_interval` for `bits >= 0`.
+pub(crate) fn e(bits: i128) -> Result<BinInterval, KernelError> {
     let work_bits = bits + 16;
     // The least n >= 4 with n * n! > 2^(work_bits + 2).
     let target = bi::shl(&Int::ONE, work_bits + 2)?;

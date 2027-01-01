@@ -6,9 +6,9 @@
     PYTHONPATH=src python3 benchmarks/bench_elementary.py --crossovers        # where one method overtakes another
 
 The first two time the public functions at scale ``p`` on three seeded arguments between 1/2 and 1 with ``p + 32`` bits, each one
-as a point and as an interval three units wide: the median of the three best times. A call of 0.2 s or more is timed once, on one
-argument, and a function stops at the first size where one takes over 0.5 s. ``x4 bits`` is the time over that of a quarter of the
-bits. Each version runs in a process of its own.
+as a point and as an interval three units wide: the median of the three best times. ``sin_cos at pi`` takes pi, 2 pi and 3 pi
+rounded to those bits instead. A call of 0.2 s or more is timed once, on one argument, and a function stops at the first size where
+one takes over 0.5 s. ``x4 bits`` is the time over that of a quarter of the bits. Each version runs in a process of its own.
 
 ``--peers`` needs gmpy2, mpmath and cargo. It times MPFR through the contexts of gmpy2, whose call takes about 0.1 µs, and mpmath
 on numbers of gmpy2, at the same points and at a precision of ``p`` bits, next to the kernels of ``ceexp-core`` without Python
@@ -38,6 +38,7 @@ REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
 SIZES = (16, 64, 256, 1024, 4096, 16384, 65536)
 NAMES = ("exp", "ln", "sin_cos", "tan", "atan", "pow_real")
+AT_PI = "sin_cos at pi"  # where the cosine is next to -1 or 1, and the ends of an interval of pi lie
 PEERS = ("MPFR", "mpmath")
 Cell = tuple[float, float]
 
@@ -81,7 +82,11 @@ def peer_calls(peer: str, p: int) -> tuple[Callable[[int], Any], dict[str, Calla
 
 
 def seeded(name: str, p: int) -> list[list[int]]:
-    """Three arguments between 1/2 and 1, over ``2**(p + 32)``."""
+    """Three arguments between 1/2 and 1, or next to a multiple of pi, over ``2**(p + 32)``."""
+    if name == AT_PI:
+        from ceexp.compute.constants import pi_interval
+
+        return [[k * pi_interval(p + 50).lo >> 18] for k in (1, 2, 3)]
     rng = random.Random(p)
     count = 2 if name == "pow_real" else 1
     return [[rng.getrandbits(p + 32) | 1 << (p + 31) | 1 for _ in range(count)] for _ in range(3)]
@@ -91,6 +96,7 @@ def peer_worker(sizes: list[int], peer: str) -> None:
     """Prints a JSON line per function and size: the time at a point, twice."""
     for p in sizes:
         number, functions = peer_calls(peer, p)
+        functions[AT_PI] = functions["sin_cos"]
         for name, fn in functions.items():
             times = []
             for lows in seeded(name, p):
@@ -106,8 +112,8 @@ def worker(sizes: list[int], backend: str) -> None:
     from ceexp.compute.interval_ops import BinInterval
 
     with _backend.force_backend(backend) if backend != "auto" else nullcontext():
-        for name in NAMES:
-            fn = getattr(constants if name == "exp" else transcendentals, f"{name}_interval")
+        for name in (*NAMES, AT_PI):
+            fn = getattr(constants if name == "exp" else transcendentals, f"{name.split()[0]}_interval")
             for p in sizes:
                 rows = []
                 for lows in seeded(name, p):

@@ -41,6 +41,8 @@ If $\lfloor (v-u)/2^{w-p} \rfloor = \lfloor (v+u)/2^{w-p} \rfloor$, that integer
 
 The leading coefficients of the differences are $1/6$, $1/3$, $-1/6$, $1/3$, $-1/3$ and $1/24$. The next terms change them by a factor between $1 - \frac34|x|$ and $1 + \frac{15}{16}|x|$, the extremes being those of $\ln(1+x)$ at $|x| = 1/4$, where the ratios are 0.2812 and 0.4117. The polynomial and both bounds are dyadic, so the integers around $2^p f$ come from exact arithmetic. The rule is used for $|x|^3 \le 2^{-p}$ (and $x^4 \le 2^{-p}$ for the cosine); farther from 0 the kernels need few more bits than usual.
 
+**Next to a multiple of $\pi/2$.** There one of the sine and the cosine is small, and the other so near 1 or $-1$ that, again, no fixed number of extra bits tells it from them. The small one, $o$, decides: if $|o| < 2^{-t}$ with $2t \ge \max(p, 2)$, the size of the other one is $\sqrt{1 - o^2} > 1 - o^2 > 1 - 2^{-2t}$, and less than 1, because $o \ne 0$ at a dyadic $x \ne 0$. So its ends are $2^p - 1$ and $2^p$, or their opposites. Its size is above $3/4$, so the value that the kernel gives has its sign.
+
 **Short numbers at a huge scale.** An argument $n\,2^{-e}$ may have few bits and an $e$ of any size. The time follows the length of $n$ and of the answer, not $e$: nothing as long as $2^e$ is built, since an argument is compared with 1, and an interval with a turn or with the distance between two poles, by their lengths. Where $|x| < 2^{-p}$, which decides the first terms alone, no kernel runs first.
 
 ## 3. The second end of a narrow interval
@@ -121,6 +123,7 @@ Let $R = |(d, n)|$ and $E$ the sum of the errors of the sine and the cosine. Bot
 - **`ln`**: $x = 2^k y$ with $1 \le y < 2$. The truncation of $y$ adds 1 and $k\ln 2$ less than 2.
 - **`atan`**: the vector $(1, x)$ scaled so that the larger coordinate is below $2^w$. Both truncations move the angle by less than 3. An argument of size $2^{-c}$ takes $c$ bits more.
 - **`sin`, `cos`**: $x = q\,\pi/2 + r$. With $x < 2^c$, $q < 2^c$, and $c + 2$ bits more leave $r$ off by less than $5/4$. When $r$ is within $2^{c}$ units of either end of its range, these bits do not decide the quarter turn, and the kernel says so. Below $1/2$ there is no reduction, and the scale grows with the size of the argument, because the sine is that small.
+  Where the distance $z$ to a multiple of $\pi/2$, 0 included, is below $2^{2w/3}$ units, no series is needed: $\sin z = z$ and $\cos z = 1 - z^2/2$ are off by less than $z^3/6$ and $z^4/24$, which is $1/6$ of a unit at most. The integer $z$ is off by less than $3/2$, which the cosine takes times $z$, and the rounding of $z^2/2$ adds less than 1. The bound is 3 for both.
 - **`tan`**: $\sin/\cos$. With errors $a$ and $b$, the quotient is off by less than $(a + b|\tan|)/(|\cos| - b)$. A cosine of size $2^{-c}$ costs $2c$ bits, which the kernel asks for once it knows $c$.
 - **`x**y`**: `exp` of the product $y \ln x$, which is off by $|y|$ times the error of the logarithm. For an exponent off by $\delta \le 1/2$ the result is off by less than $2\delta$ of its value.
 
@@ -182,6 +185,8 @@ Either way $f = e^{z/2^s} - 1$ is short by less than 4.04: 3 from the series and
 ### 8.4 Sine and cosine
 
 $x$ lies $z \le \pi/4$ past a multiple of $\pi/2$, or short of one. If $z$ is below 4 units, its errors do not tell on which side, and the kernel says so.
+
+If $z \le 2^{-64n/3}$, then $\sin z = z$ and $\cos z = 1 - z^2/2$ up to $1/6$ of a unit, as in section 5. With the error of $z$, 1.4, and that of rounding $z^2/2$ down, less than 1, both stay below the $2^2$ that the kernel returns.
 
 `rotation` halves $z$ until it is below $2^{-h}$, with $h = 6 + \lfloor\sqrt n\rfloor$, and works with $u = 1 - \cos$, so that no bit is lost to a cancellation. The series gives $u$ off by less than 2.63, with the bits that the halvings drop. A doubling, $1 - \cos 2\xi = 2\,(2u - u^2)$, turns $E$ into at most $4E + 2$, since its derivative is $4 - 4u$ and $u$ is far more than $E$ units: after $s$ of them, less than $4^s (2.63 + \frac23) < 3.3 \cdot 4^s$. The sine is the root of $2u - u^2$, which is exact in $2n$ limbs, so it is off by at most $E/\sin z + 1$. With $\sin z > 0.9\,z$ and $z \ge 2^{s-h-1}$, that is less than $7.34 \cdot 4^h + 1$. The direction of $(\cos z, \sin z)$ obeys the same bound.
 

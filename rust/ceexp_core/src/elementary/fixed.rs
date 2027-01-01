@@ -21,6 +21,7 @@ use std::sync::OnceLock;
 
 use super::Approx;
 use crate::KernelError;
+use crate::ball::{Ball, Mag};
 use crate::bigint::{Int, limb, mul_limbs, sqr_limbs};
 use crate::constants;
 use crate::tune::tuned;
@@ -230,19 +231,21 @@ fn root(x: &[u64]) -> Res<Int> {
 
 // --- Constants -----------------------------------------------------------------------------
 
-/// `ln 2` and `pi / 4`: fractions with the top bit set, rounded down. They stay between calls
-/// at the lengths `FIRST 2^k` for `k < LEVELS`: less than a megabyte and a half each, with every
-/// level in use.
+/// `ln 2`, `pi / 4` and `e / 4`: fractions with the top bit set, rounded down. They stay between
+/// calls at the lengths `FIRST 2^k` for `k < LEVELS`: less than a megabyte and a half each, with
+/// every level in use.
 #[derive(Clone, Copy)]
-enum Constant {
+pub(super) enum Constant {
     Ln2,
     QuarterPi,
+    QuarterE,
 }
 
 const FIRST: usize = 20;
 const LEVELS: usize = 13;
 static LN2: [OnceLock<Vec<u64>>; LEVELS] = [const { OnceLock::new() }; LEVELS];
 static QUARTER_PI: [OnceLock<Vec<u64>>; LEVELS] = [const { OnceLock::new() }; LEVELS];
+static QUARTER_E: [OnceLock<Vec<u64>>; LEVELS] = [const { OnceLock::new() }; LEVELS];
 
 impl Constant {
     /// Its first limb.
@@ -250,6 +253,7 @@ impl Constant {
         match self {
             Constant::Ln2 => 0xb172_17f7_d1cf_79ab,
             Constant::QuarterPi => 0xc90f_daa2_2168_c234,
+            Constant::QuarterE => 0xadf8_5458_a2bb_4a9a,
         }
     }
 
@@ -259,6 +263,7 @@ impl Constant {
         let kept = match self {
             Constant::Ln2 => &LN2,
             Constant::QuarterPi => &QUARTER_PI,
+            Constant::QuarterE => &QUARTER_E,
         };
         let Some(cell) = kept.get(level) else {
             return self.compute(n).map(Cow::Owned);
@@ -280,6 +285,7 @@ impl Constant {
             let (iv, drop) = match self {
                 Constant::Ln2 => (constants::ln2(bits)?, extra),
                 Constant::QuarterPi => (constants::pi(bits)?, extra + 2),
+                Constant::QuarterE => (constants::e(bits)?, extra + 2),
             };
             let floor = iv.lo().shr_floor(drop);
             if floor == iv.hi().shr_floor(drop) {
@@ -287,6 +293,22 @@ impl Constant {
             }
             extra *= 2;
         }
+    }
+
+    /// The constant (`ln 2`, `pi` or `e`) by its first limbs, for `prec` bits, with one unit of the
+    /// last one as the radius.
+    pub(super) fn ball(self, prec: u64) -> Res<Ball> {
+        let n = prec.div_ceil(64).max(1);
+        let scale = match self {
+            Constant::Ln2 => 0,
+            Constant::QuarterPi | Constant::QuarterE => 2,
+        };
+        let exp = scale - i64::try_from(n * 64).map_err(|_| KernelError::TooLarge)?;
+        Ok(Ball {
+            mid: Int::from_limbs_le(&self.limbs(n as usize)?),
+            exp,
+            rad: Mag::two_pow(exp)?,
+        })
     }
 }
 
@@ -624,6 +646,16 @@ fn rotation(z: &mut [u64], work: &mut Work) -> Res<(Int, Int)> {
     Ok((sin, Int::from_limbs_le(acc)))
 }
 
+/// `(sin z, cos z)` over `B^n` for a fraction `z < 2^-(64 n / 3)`: `z` and `1 - z^2 / 2`, which are
+/// off by less than `z^3 / 6` and `z^4 / 24`, both under a unit. Off by less than 4 units, even
+/// when `z` is off by 2.
+fn next_to_axis(z: &[u64]) -> Res<(Int, Int)> {
+    let bits = 64 * z.len() as u64;
+    let sin = Int::from_limbs_le(z);
+    let versine = sin.checked_mul(&sin)?.shr_floor(bits + 1);
+    Ok((sin, Int::ONE.checked_shl(bits)? - versine))
+}
+
 /// The sine and the cosine of `x > 0`, and where it lies.
 pub(super) struct Turn {
     /// `floor(x / (pi / 2))` modulo `2^63`.
@@ -649,7 +681,11 @@ pub(super) fn sin_cos(v: &Int, e: i128, want: i128) -> Res<Option<Turn>> {
         return Ok(None);
     }
     let left = short.then(|| Int::from_limbs_le(&z));
-    let (sin, cos) = rotation(&mut z, &mut Work::default())?;
+    let ((sin, cos), err) = if 3 * leading_zeros(&z) >= 64 * n as u64 {
+        (next_to_axis(&z)?, 2)
+    } else {
+        (rotation(&mut z, &mut Work::default())?, cos_loss(n))
+    };
     let sin = if short { -sin } else { sin };
     let (sin, cos) = match (q.wrapping_add(1) >> 1) % 4 {
         0 => (sin, cos),
@@ -660,7 +696,7 @@ pub(super) fn sin_cos(v: &Int, e: i128, want: i128) -> Res<Option<Turn>> {
     let approx = |v| Approx {
         v,
         w: 64 * n as i128,
-        err: cos_loss(n),
+        err,
     };
     Ok(Some(Turn {
         quarter: q >> 1,
@@ -1043,6 +1079,7 @@ mod tests {
         for (c, iv) in [
             (Constant::Ln2, constants::ln2(12_000).unwrap()),
             (Constant::QuarterPi, constants::pi(11_998).unwrap()),
+            (Constant::QuarterE, constants::e(11_998).unwrap()),
         ] {
             for n in (1..=45).chain([79, 80, 81, 160, 161]) {
                 let limbs = c.limbs(n).unwrap();
@@ -1201,6 +1238,26 @@ mod tests {
     }
 
     #[test]
+    fn next_to_an_axis() {
+        let (mut rng, mut work) = (Random(11), Work::default());
+        let mut sines = Errors::new("sine next to an axis", -0.17, 0.01);
+        let mut cosines = Errors::new("cosine next to an axis", -1.01, 0.01);
+        for _ in 0..200 {
+            for n in LENGTHS {
+                let mut z = rng.fraction(n);
+                let third = (64 * n as u64).div_ceil(3);
+                let zeros = (third + rng.zeros(n)).min(64 * n as u64 - 1);
+                shift_right(&mut z, zeros);
+                z[0] |= 1;
+                let (sin, cos) = next_to_axis(&z).unwrap();
+                let (s, c) = rotation(&mut longer(&z), &mut work).unwrap();
+                sines.see(thousandths(&s, &sin, 0));
+                cosines.see(thousandths(&c, &cos, 0));
+            }
+        }
+    }
+
+    #[test]
     fn tables_and_their_guesses() {
         // `floor(x)` and the next integer hold the value of the oracle.
         let holds = |lo: Int, f: &Fixed| {
@@ -1299,9 +1356,9 @@ mod tests {
 
     #[test]
     fn values_against_the_oracle() {
-        // Points `num / 2^d`: next to 0 and to 1, across several quarter turns, and both signs
-        // for the exponential.
-        let points: [(i64, u64); 14] = [
+        // Points `num / 2^d`: next to 0, to 1 and to `k pi / 2` for `k` = 1, 3, 6 and 11, across
+        // several quarter turns, and both signs for the exponential.
+        let points: [(i64, u64); 17] = [
             (1, 0),
             (3, 2),
             (5, 3),
@@ -1314,6 +1371,9 @@ mod tests {
             ((1 << 50) - 1, 50),
             ((1 << 50) + 1, 50),
             (7_074_237_752_028_440, 52),
+            (1_358_253_648_389_460_533, 58),
+            (1_358_253_648_389_460_533, 57),
+            (77_816_615_272_312_843, 52),
             (123_456_789, 4),
             (1, 7),
         ];

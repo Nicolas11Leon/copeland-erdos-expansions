@@ -45,27 +45,28 @@ __all__ = [
     "rshift_floor",
 ]
 
-# The Rust kernels of ceexp-core (contract version 15) compute the same values as the
+# The Rust kernels of ceexp-core (contract version 16) compute the same values as the
 # code below. A call goes to them when the Rust backend is active, every argument is an
 # exact int (not bool) of the native domain, and the operation is large enough for the
 # native kernel to be faster. If a native kernel raises, the Python code runs instead, so
 # exceptions and their messages stay those of Python. The sizes below change speed, never
 # a result; benchmarks/bench_native_dispatch.py --part crossovers measures them, and
 # docs/native/contract.md has the figures. Integer powers and roots of degree 3 or more
-# have none: their kernels are faster at every size. Additions, subtractions, negation,
-# absolute value, rescaling, shifts and division by a small integer always stay in
-# Python: crossing into Rust costs more than they do.
+# have none: their kernels take less time, or the same, at every size. Of the powers, the
+# first is a rescaling, and an inverse goes with the quotients. Additions, subtractions,
+# negation, absolute value, rescaling, shifts and division by a small integer always stay
+# in Python: crossing into Rust costs more than they do.
 # iv_to_decimal_enclosure (4.2.0) stays in Python too: its Rust kernel in ceexp-core has
-# no twin in contract 15.
-_NATIVE_MIN_BITS_MUL = 768  # iv_mul
-_NATIVE_MIN_BITS_DIV = 768  # iv_div
+# no twin in contract 16.
+_NATIVE_MIN_BITS_MUL = 1024  # iv_mul
+_NATIVE_MIN_BITS_DIV = 768  # iv_div, and iv_pow_int of exponent -1
 _NATIVE_MIN_BITS_SQRT = 192  # iv_sqrt
 _NATIVE_MIN_BITS_ISQRT = 512  # iroot_floor and iroot_ceil of degree 2
 _NATIVE_MIN_BITS_RATIONAL = 2048  # iv_from_rational
 _NATIVE_MIN_BITS_DIVIDEND = 2048  # div_floor and div_ceil, for a divisor half as long
 _DIVISION_STEP = 512  # what a step of a division costs besides its divisor, in bits of divisor
 _NATIVE_MIN_DIVISION = (_NATIVE_MIN_BITS_DIVIDEND // 2 + _DIVISION_STEP) * (_NATIVE_MIN_BITS_DIVIDEND // 2)
-_NATIVE_MIN_DIGITS = 230  # iv_to_decimal_bounds and iv_to_decimal_rounded
+_NATIVE_MIN_DIGITS = 115  # iv_to_decimal_bounds and iv_to_decimal_rounded
 _I64_MAX = (1 << 63) - 1
 
 
@@ -306,15 +307,23 @@ def iv_mul(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
             out = _backend.call_native("iv_mul", ta, tb, bits)
             if out is not None:
                 return BinInterval(*out)
-    products = (a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi)
-    p_lo = min(products)
-    p_hi = max(products)
-    total_bits = a.bits + b.bits
-    if total_bits >= bits:
-        shift = total_bits - bits
-        return BinInterval(rshift_floor(p_lo, shift), rshift_ceil(p_hi, shift), bits)
-    shift = bits - total_bits
-    return BinInterval(p_lo << shift, p_hi << shift, bits)
+    a_lo, a_hi, b_lo, b_hi = a.lo, a.hi, b.lo, b.hi
+    # Two of the four products are the endpoints, and the signs tell which, unless a factor has both.
+    if a_lo >= 0 and b_lo >= 0:
+        p_lo, p_hi = a_lo * b_lo, a_hi * b_hi
+    elif a_hi <= 0 and b_hi <= 0:
+        p_lo, p_hi = a_hi * b_hi, a_lo * b_lo
+    elif a_lo >= 0 and b_hi <= 0:
+        p_lo, p_hi = a_hi * b_lo, a_lo * b_hi
+    elif a_hi <= 0 and b_lo >= 0:
+        p_lo, p_hi = a_lo * b_hi, a_hi * b_lo
+    else:
+        products = (a_lo * b_lo, a_lo * b_hi, a_hi * b_lo, a_hi * b_hi)
+        p_lo, p_hi = min(products), max(products)
+    shift = a.bits + b.bits - bits
+    if shift >= 0:
+        return BinInterval(p_lo >> shift, -(-p_hi >> shift), bits)
+    return BinInterval(p_lo << -shift, p_hi << -shift, bits)
 
 
 def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
@@ -420,12 +429,15 @@ def iv_nth_root(a: BinInterval, n: int, bits: int) -> BinInterval:
 
 def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
     """Outward-rounded integer power ``a**exp`` at precision ``bits``."""
-    if type(exp) is int and exp != 0 and -_I64_MAX - 1 <= exp <= _I64_MAX:
-        native = _native_interval("iv_pow_int", bits, a, exp)
-        if native is not None:
-            return native
+    if type(exp) is int and exp not in (0, 1) and -_I64_MAX - 1 <= exp <= _I64_MAX:
+        if exp != -1 or type(bits) is int and bits >= _NATIVE_MIN_BITS_DIV:
+            native = _native_interval("iv_pow_int", bits, a, exp)
+            if native is not None:
+                return native
     if exp == 0:
         return iv_from_int(1, bits)
+    if exp == 1:
+        return iv_rescale(a, bits)
     if exp < 0:
         pos = iv_pow_int(a, -exp, bits + 16)
         return iv_div(iv_from_int(1, bits + 16), pos, bits)
@@ -436,15 +448,15 @@ def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
         base = BinInterval(0, mag, a.bits)
     else:
         base = a
-    acc = iv_from_int(1, work_bits)
     cur = iv_rescale(base, work_bits)
-    e = exp
-    while e > 0:
-        if e & 1:
+    while exp % 2 == 0:
+        cur = iv_mul(cur, cur, work_bits)
+        exp >>= 1
+    acc = cur
+    while exp := exp >> 1:
+        cur = iv_mul(cur, cur, work_bits)
+        if exp % 2:
             acc = iv_mul(acc, cur, work_bits)
-        e >>= 1
-        if e > 0:
-            cur = iv_mul(cur, cur, work_bits)
     return iv_rescale(acc, bits)
 
 

@@ -162,6 +162,7 @@ def _iv(bits: int, seed: int = 1) -> io.BinInterval:
 THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
     ("iv_mul", lambda t: (io.iv_mul, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS_MUL),
     ("iv_div", lambda t: (io.iv_div, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS_DIV),
+    ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), -1, t), io._NATIVE_MIN_BITS_DIV),
     ("iv_sqrt", lambda t: (io.iv_sqrt, _iv(t), t), io._NATIVE_MIN_BITS_SQRT),
     ("iv_from_rational", lambda t: (io.iv_from_rational, 22, -7, t), io._NATIVE_MIN_BITS_RATIONAL),
     (
@@ -178,8 +179,8 @@ THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
     ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 2), io._NATIVE_MIN_BITS_ISQRT),
 ]
 
-# Constants, transcendental functions, integer powers and roots of degree 3 or more forward at
-# every size: (kernel called, builder of (function, *args) at a given precision).
+# Constants, transcendental functions, integer powers but those of exponents -1, 0 and 1, and roots of
+# degree 3 or more forward at every size: (kernel called, builder of (function, *args) at a given precision).
 UNCONDITIONAL_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]]]] = [
     ("iv_nth_root", lambda t: (io.iv_nth_root, _iv(t), 3, t)),
     ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), 5, t)),
@@ -320,6 +321,8 @@ class TestDispatchPolicy(DispatchCase):
             (io.rshift_ceil, -n, 100),
             (io.iv_nth_root, big, 1, 20_000),
             (io.iv_pow_int, big, 0, 20_000),
+            (io.iv_pow_int, big, 1, 20_000),
+            (io.iv_pow_int, big, 1, 30_000),
             # Products with an exact integer factor are linear too.
             (io.iv_mul, io.iv_from_int(3, 0), big, 20_000),
             (io.iv_div, big, io.iv_from_int(3, 0), 20_000),
