@@ -1,10 +1,10 @@
 # Backlog Maestro `ceexp v4.3.0` — «El Plano Complejo»
 
-- **Estado:** **Plan aprobado el `2026-12-30`; ciclo en curso.** 8 épicas (`E1`–`E8`) y 36 tickets atómicos (`V43-1.1`–`V43-8.2`, issues `#550`–`#583`, más `#361` y `#514`, que ya existían). El usuario lo aprobó con los ajustes de la auditoría de velocidad de ese mismo día (metas más altas en las funciones elementales y las integrales, y `V43-2.5` y `V43-2.6`) y con una regla nueva: que todo quede preparado para crecer sin arrastrar deuda (principio 8). El §5 reúne las decisiones aprobadas.
+- **Estado:** **Plan aprobado el `2026-12-30` y ampliado el `2026-12-31`; ciclo en curso.** 9 épicas (`E1`–`E9`) y 44 tickets atómicos (`V43-1.1`–`V43-9.8`, issues `#550`–`#583` y `#590`–`#597`, más `#361` y `#514`, que ya existían). El usuario lo aprobó con los ajustes de la auditoría de velocidad de ese mismo día (metas más altas en las funciones elementales y las integrales, y `V43-2.5` y `V43-2.6`) y con una regla nueva: que todo quede preparado para crecer sin arrastrar deuda (principio 8). La ampliación trae la meta de mercado del §0 y la épica `E9`. El §5 reúne las decisiones aprobadas.
 - **Regla de secuencia:** la `4.3.0` esperaba a que la línea `4.2` quedara cerrada (decisión del usuario, `2026-12-26`). La `4.2.1` se publicó el `2026-12-30` con sus 24 tickets cerrados, así que el ciclo puede empezar.
 - **Milestone GitHub:** `v4.3.0` (Milestone `#7`), etiquetas `libreria` y `v4.3-engine`.
 - **Línea base en producción:** `ceexp 4.2.1` + `ceexp-core 4.2.1` en PyPI (contrato nativo `14`, 5 ruedas `abi3` y sdist, con atestaciones de *Trusted Publishing*, 1.070 pruebas), GitHub Release `v4.2.1` sobre `4a9aceb`, versión de software en Zenodo `10.5281/zenodo.25782146` y `ceexp-bigint 0.1.1` en `crates.io`.
-- **Destino de contrato nativo:** de `15` en adelante. Cada PR que añade un kernel o cambia su semántica lo sube en uno, como pide [`../native/contract.md`](../native/contract.md); hay ocho previstos (`15` a `22`).
+- **Destino de contrato nativo:** de `15` en adelante. Cada PR que añade un kernel o cambia su semántica lo sube en uno, como pide [`../native/contract.md`](../native/contract.md); hay una docena prevista.
 - **Documentos relacionados:** [`README.md`](README.md), [`BACKLOG_V4_2_1.md`](BACKLOG_V4_2_1.md), [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md), [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md), [`../native/contract.md`](../native/contract.md), [`../adrs/0004-nucleo-rust-opcional-ceexp-core.md`](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), [`../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md`](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 - **Fuentes técnicas consolidadas:** lo que reservaron para esta versión [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md) y [`BACKLOG_V4_2_1.md`](BACKLOG_V4_2_1.md); la auditoría local del `2026-12-25` (áreas `S01`, `S03`, `S08`, `S09`, `S11`, `S12` y `S20`); los puntos abiertos de [`release_4.2.1_vs_4.2.0.md`](../../benchmarks/results/release_4.2.1_vs_4.2.0.md) (§10) y [`evidence_v4.2.1_x86_64_aarch64.md`](../../benchmarks/results/evidence_v4.2.1_x86_64_aarch64.md) (§9); y los prototipos del `2026-12-30` con la bibliografía del §6. Los de Python se midieron en el i5-10300H con otra carga y el procesador limitado por el equipo a 800 MHz (llega a 4.500); los de Rust (las cuatro funciones elementales, `tanh–sinh` y las precisiones enormes), a su velocidad normal y con otros programas abiertos. Por eso cada ticket vuelve a medir.
 
@@ -13,6 +13,8 @@
 ## 0. Propósito de `v4.3.0` y Frontera con `v5.0.0`
 
 **`v4.3.0` lleva la garantía de `ceexp` al plano complejo.** Hasta hoy la biblioteca demuestra cada cifra y cada término de un número real. Esta versión hace lo mismo con números complejos, transformadas de Fourier, integrales y las fracciones continuas de Hurwitz sobre $\mathbb{Z}[i]$. Antes rehace la base en la que se apoya todo eso: las funciones elementales.
+
+**Meta frente al mercado** (usuario, `2026-12-31`). En todo lo que hace, `ceexp` tiene que ser la mejor biblioteca disponible o empatar con la mejor, a la mayor velocidad posible, y seguir siendo una sola biblioteca sin dependencias. Lo mide `V43-9.1` frente a GMP, MPFR, MPC, Arb/FLINT, `mpmath`, PARI, primesieve, NumPy, SciPy y pandas, no solo frente a la versión anterior.
 
 ### Qué se podrá hacer (interfaz propuesta; los nombres se fijan en cada ticket)
 
@@ -64,7 +66,7 @@ Por debajo de 4.096 bits (unas 1.200 cifras) `NLPReal` evalúa `exp`, `ln`, `sin
 
 ### Frontera con las versiones siguientes
 
-- **Pasa a la `v4.4.0`:** lo que falta para alcanzar a Arb/FLINT. Son las tablas de valores hasta unos 1.024 bits, la reducción con logaritmos de varios primos (Johansson 2022), un producto que calcule solo la mitad alta y Gauss–Legendre con nodos demostrados para integrandos suaves. No cambiará ningún resultado, porque el recinto óptimo no depende del algoritmo.
+- **La `v4.4.0` se queda sin nada reservado:** las tablas de valores, la reducción con varios primos, el producto de la mitad alta y Gauss–Legendre, que eran suyos, entran en esta versión (`E9`). No cambian ningún resultado, porque el recinto óptimo no depende del algoritmo.
 - **Se queda en `v5.0.0`:** todo lo que use GPU.
 - **Se quedan en `v7.0.0` y `v8.0.0`:** la localización de ceros complejos de $\zeta(s)$ y $F_b(s)$, las funciones $L$ de Dirichlet, `PSLQ`/`LLL`, las integrales en dos o más dimensiones y los cuerpos numéricos más allá de $\mathbb{Q}(i)$.
 - **Aparte, con su propio calendario:** los manuscritos `P26`–`P33` y su formalización. No frenan la `4.3.0` ni entran en su milestone.
@@ -98,10 +100,15 @@ flowchart LR
     E3 --> E6["E6: Fracciones continuas\nde Hurwitz"]
     E5 --> E4
     E1 --> E7["E7: Funciones de la\nauditoría y motor"]
+    E2 --> E9["E9: Frente al\nmercado"]
+    E3 --> E9
+    E5 --> E9
+    E7 --> E9
     E4 --> E8["E8: Corrida A5.2\ny release v4.3.0"]
     E5 --> E8
     E6 --> E8
     E7 --> E8
+    E9 --> E8
 ```
 
 | Épica | Issue | Enfoque principal | Tickets | Puerta |
@@ -114,6 +121,7 @@ flowchart LR
 | **`E6`** | — | Hurwitz exacto en $\mathbb{Q}(i)$, certificado en $\mathbb{C}$, con certificado verificable | `V43-6.1`–`V43-6.4` (`#571`–`#574`) | `G-E6` |
 | **`E7`** | — | Funciones nuevas que pidió la auditoría y lo que la `4.2.1` dejó del motor | `V43-7.1`–`V43-7.7` (`#575`–`#581`) | `G-E7` |
 | **`E8`** | — | Corrida oficial, guías y publicación | `V43-8.1`–`V43-8.2` (`#582`–`#583`) | `G-E8` |
+| **`E9`** | — | Comparación pública con las bibliotecas más fuertes de cada área, y lo que falta para ganarles o empatar | `V43-9.1`–`V43-9.8` (`#590`–`#597`) | `G-E9` |
 
 ---
 
@@ -229,10 +237,29 @@ flowchart LR
 
 | Ticket | Issue | Trazado | Prio / Esf. / Riesgo | Alcance técnico concreto | Meta / Gate (DoD) |
 | :--- | :---: | :--- | :---: | :--- | :--- |
-| **`V43-8.1`** | `#582` | `A5.2` | `P0` · M · Bajo | **Corrida oficial del candidato** frente a `4.2.1`, `4.2.0` y `dashu-int`, en x86_64 en reposo y en el runner aarch64, con un informe nuevo que faltaba: cada función elemental frente a `mpmath` en todos los tamaños. Guías ejecutables de complejos, Fourier, integrales y Hurwitz. | 0 regresiones sin explicar por encima del `1 %`; huellas idénticas en los 4 motores; la tabla del §0 repetida con las cifras oficiales. |
+| **`V43-8.1`** | `#582` | `A5.2` | `P0` · M · Bajo | **Corrida oficial del candidato** frente a `4.2.1`, `4.2.0` y `dashu-int`, en x86_64 en reposo y en el runner aarch64, con un informe nuevo que faltaba: la comparación completa de `V43-9.1`, en todos los tamaños. Guías ejecutables de complejos, Fourier, integrales y Hurwitz. | 0 regresiones sin explicar por encima del `1 %`; huellas idénticas en los 4 motores; la tabla del §0 repetida con las cifras oficiales. |
 | **`V43-8.2`** | `#583` | `ADR-0010` | `P0` · S · Bajo | **Release `v4.3.0`:** versión y extra `rust = ["ceexp-core~=4.3.0"]`, certificados, ruedas reproducibles y PR `qa` → `main`. Cada publicación (etiqueta, PyPI, `crates.io` y Zenodo) la autoriza el usuario. | Las 9 puertas de `AGENTS.md`, el CI completo en verde y los paquetes en PyPI con atestaciones. |
 
 **Puerta `G-E8`:** corrida sin regresiones sin explicar y `4.3.0` publicada.
+
+---
+
+### Épica 9 (`E9`) — Frente al Mercado
+
+El usuario fijó la meta el `2026-12-31`: en todo lo que hace, `ceexp` tiene que ser la mejor biblioteca disponible o empatar con la mejor, y seguir siendo una sola, sin dependencias. La comparación va primero, porque dice dónde falta; los demás tickets cierran esas distancias. Dos medidas empatan cuando se diferencian en un 5 % o menos, en reposo y con el mismo número de hilos. Una fila en la que `ceexp` pierde se publica igual, con su razón.
+
+| Ticket | Issue | Trazado | Prio / Esf. / Riesgo | Alcance técnico concreto | Meta / Gate (DoD) |
+| :--- | :---: | :--- | :---: | :--- | :--- |
+| **`V43-9.1`** | `#590` | usuario, `2026-12-31` | `P0` · M · Bajo | **Comparación pública con un solo comando.** Cada área de `ceexp` frente a cada biblioteca que esté instalada: enteros (GMP, FLINT), reales y funciones elementales (MPFR, Arb, `mpmath`), complejos (MPC, Arb), integrales (Arb, `mpmath`), convolución y Fourier (FLINT, NumPy, SciPy), primos (primesieve, NumPy), fracciones continuas (PARI, FLINT) y sumas de columnas (NumPy, pandas, `math.fsum`). Las demás bibliotecas solo entran en el extra `benchmark`: `ceexp` no importa ninguna. | La misma pregunta con las mismas cifras en cada fila, y los resultados comparados antes de medir; versiones, máquina e hilos en el informe; dice dónde gana, empata o pierde; repetible en menos de 15 minutos y también en el runner aarch64. |
+| **`V43-9.2`** | `#591` | §0 | `P0` · L · Alto | **Tablas de valores hasta unos 1.024 bits y producto de la mitad alta.** `exp`, `ln`, seno, coseno y `atan` parten de una tabla que deja un argumento mucho más pequeño, y los productos en coma fija calculan solo los limbs que quedan. El producto, el cociente y la raíz de un intervalo estrecho hacen una sola operación larga para los dos extremos, también en Python puro. La raíz de grado `n` parte de un `float` y dobla los bits en cada paso, y solo eleva el resultado a `n` cuando no se sabe de qué lado cae. | Los recintos no cambian; dentro de Rust, ninguna función más lenta que Arb de 64 a 1.024 bits; la raíz de cualquier grado, no más lenta que `exp(ln(x) / n)` en Python puro ni que MPFR en Rust; tablas de 256 KiB o menos en total, generadas y comprobadas por un script. |
+| **`V43-9.3`** | `#592` | §6 | `P1` · M · Medio | **Reducción con logaritmos de varios primos** (Johansson 2022) para `exp`, `ln`, seno, coseno y `atan`, desde el tamaño en que gane. Sustituye a las 12 mitades y al primer bloque de `V43-2.6`, que son cerca del 30 % de `exp` a 262.144 bits. | Los recintos no cambian; ninguna función más lenta que Arb hasta 1.048.576 bits. |
+| **`V43-9.4`** | `#593` | `#361` | `P1` · L · Alto | **Gauss–Legendre certificado** para integrandos suaves, con nodos y pesos demostrados por Newton en intervalos y la cota en la elipse de Bernstein que sale del análisis de `V43-5.1`. `integrate` elige entre los dos métodos por el coste estimado, con enteros y de forma reproducible. | Los mismos diez valores conocidos que `V43-5.2`; 1.000 cifras de una integral suave en el tiempo de Arb o menos; 0 cotas incumplidas con pocos nodos. |
+| **`V43-9.5`** | `#594` | `E3` | `P1` · M · Medio | **Funciones complejas frente a MPC y Arb:** `exp`, `log`, raíz, potencias, seno, coseno, tangente y arcotangente de `NLPComplex`, sin evaluar dos veces lo que comparten las dos partes. | Dentro de Rust, ninguna más lenta que MPC de 64 a 65.536 bits, y empate o ventaja frente a Arb. |
+| **`V43-9.6`** | `#595` | usuario, `2026-12-31` | `P1` · M · Medio | **Columnas de NumPy y pandas sin importarlas.** Sumas, productos escalares, medias y varianzas exactas de columnas `int64`, `float64` (cada valor es un racional exacto) y decimales con escala, leídas por el protocolo de búfer, en varios hilos. | Igual que `Fraction` en $10^5$ columnas al azar, con infinitos y NaN rechazados; suma exacta de $10^7$ `float64` más rápida que `math.fsum`; sin NumPy instalado, nada cambia. |
+| **`V43-9.7`** | `#596` | `V43-7.7` | `P1` · M · Medio | **Motor de enteros frente a GMP y FLINT** en todos los tamaños, de un limb a $10^8$ bits: producto, cuadrado, cociente, raíz, máximo común divisor y paso a texto decimal. Cierra las distancias que encuentre `V43-9.1`. Candidatas, con lo que se estimó en `V43-2.6`: transformadas que comparten los productos de un mismo factor (las potencias de las series, el producto complejo con 6 en vez de 9); los dos últimos niveles de mariposas en AVX2, un 3,5 %; tablas de raíces guardadas con un tope, un 5 %; transformadas de $3 \cdot 2^k$ puntos; primos de 50 bits con FMA, de 2 a 3 veces. | Empate o ventaja frente a GMP en cada tamaño y operación con un hilo, o la razón escrita; mismas huellas en `scalar` y `asm`. |
+| **`V43-9.8`** | `#597` | `V43-7.1` | `P2` · M · Medio | **Primos frente a primesieve:** criba segmentada con el tamaño de las cachés medido, en uno y en varios hilos. | Los mismos primos; contar hasta $10^{10}$ en 1,05 veces el tiempo de primesieve o menos. |
+
+**Puerta `G-E9`:** la comparación completa publicada en las dos arquitecturas, y cada fila en la que `ceexp` pierde, con su razón.
 
 ---
 
@@ -242,7 +269,6 @@ flowchart LR
 | :--- | :--- |
 | **Mandar a las bolas de la `4.2.0` las precisiones bajas** | A 256 bits, la bola de `exp` tarda 4,5 veces lo que `mpmath` con `gmpy2`, y el intervalo, 7. Gana menos de 2× y el algoritmo sigue siendo el lento. |
 | **Un tipo nativo `ComplexBall`** | Una pareja de `NLPReal` da lo mismo con el evaluador que ya existe, y las cifras de cada parte son únicas en los 4 motores (`ADR-0018`). Se reconsidera solo si la medida de `V43-3.3` lo pide. |
-| **Gauss–Legendre certificado en esta versión** | Es excelente con integrandos suaves (Arb: 0,014 s a 1.000 cifras), pero pierde con singularidades en los extremos y exige nodos demostrados para cada precisión. Pasa a la `4.4.0`. |
 | **Repartir una sola función elemental entre hilos** | Hasta 4.096 bits dura menos de 0,1 ms, lo que cuesta arrancar un hilo. Se reparten las llamadas (nodos de una integral, lotes), no la función. |
 | **La cota de `tanh–sinh` sin tratar los logaritmos aparte** | Con peso logarítmico, el error real superó el objetivo: $2^{-242}$ a 256 bits y $2^{-923}$ a 1.024. |
 | **Alinear el código de las ruedas de aarch64** (`#487`) | La `4.2.1` ya lo midió: 1,001 del tiempo en Neoverse-N2 y 0,999 en V3, con un 5,9 % más de binario. Lo que da a una versión, la siguiente puede perderlo. |
@@ -255,27 +281,28 @@ flowchart LR
 ## 4. Orden de Ejecución y Plan de Contingencia
 
 1. **Bloque 0 (cimientos):** `V43-1.2` (PR `#547`) → `V43-1.1` → `V43-1.3` → `V43-1.4`.
-2. **Bloque 1 (la base):** `V43-2.1` → `V43-2.2` → `V43-2.3` (el contrato `15`) → `V43-2.5` → `V43-2.4` → `V43-2.6`.
-3. **Bloque 2 (complejos):** `V43-3.1` → `V43-3.2` → `V43-3.3`.
-4. **Bloque 3 (lo nuevo, tres líneas independientes):** `V43-5.1` → `V43-5.2` → `V43-5.3` → `V43-5.4`; `V43-6.1` → `V43-6.2` → `V43-6.3` → `V43-6.4`; `V43-4.1` → `V43-4.2` → `V43-4.3` (esta última, después de `V43-5.1`); y `V43-3.4`.
-5. **Bloque 4 (auditoría y motor, en los huecos):** `V43-7.4` → `V43-7.5` → `V43-7.7` → `V43-7.1` → `V43-7.6`.
-6. **Bloque 5 (`P2`):** `V43-4.4`, `V43-5.5`, `V43-7.2` y `V43-7.3`.
-7. **Bloque 6 (publicación):** `V43-8.1` → `V43-8.2`.
+2. **Bloque 1 (la base):** `V43-2.1` → `V43-2.2` → `V43-2.3` (el contrato `15`) → `V43-2.5` → `V43-2.4` → `V43-2.6` → `V43-9.1` (la comparación, que dice dónde falta) → `V43-9.2` → `V43-9.3`.
+3. **Bloque 2 (complejos):** `V43-3.1` → `V43-3.2` → `V43-3.3` → `V43-9.5`.
+4. **Bloque 3 (lo nuevo, tres líneas independientes):** `V43-5.1` → `V43-5.2` → `V43-9.4` → `V43-5.3` → `V43-5.4`; `V43-6.1` → `V43-6.2` → `V43-6.3` → `V43-6.4`; `V43-4.1` → `V43-4.2` → `V43-4.3` (esta última, después de `V43-5.1`); y `V43-3.4`.
+5. **Bloque 4 (auditoría y motor, en los huecos):** `V43-7.4` → `V43-9.6` → `V43-7.5` → `V43-7.7` → `V43-9.7` → `V43-7.1` → `V43-7.6`.
+6. **Bloque 5 (`P2`):** `V43-4.4`, `V43-5.5`, `V43-7.2`, `V43-7.3` y `V43-9.8`.
+7. **Bloque 6 (publicación):** `V43-9.1` otra vez, sobre el candidato → `V43-8.1` → `V43-8.2`.
 
-> **Regla de contingencia:** un ticket con una diferencia de huella sin explicar, una cota incumplida o una regresión sin explicar por encima del `1 %` sale de la `4.3.0` y se reintenta, sin bloquear al resto. Los `P0` no son negociables. Los `P2` pueden pasar a una versión posterior. Si `V43-5.1` no consigue acotar solo una clase de integrandos, `integrate` acepta para ella una cota que da el usuario, y la respuesta dice que depende de esa cota.
+> **Regla de contingencia:** un ticket con una diferencia de huella sin explicar, una cota incumplida o una regresión sin explicar por encima del `1 %` sale de la `4.3.0` y se reintenta, sin bloquear al resto. Los `P0` no son negociables. Los `P2` pueden pasar a una versión posterior. Una fila de la comparación en la que `ceexp` pierda al cerrar el ciclo se publica con su razón y deja un ticket abierto. Si `V43-5.1` no consigue acotar solo una clase de integrandos, `integrate` acepta para ella una cota que da el usuario, y la respuesta dice que depende de esa cota.
 
 ---
 
 ## 5. Decisiones Aprobadas con este Plan
 
-El usuario aprobó estas seis el `2026-12-30`:
+El usuario aprobó las seis primeras el `2026-12-30` y la séptima el `2026-12-31`:
 
 1. **Recintos óptimos:** los intervalos de las funciones elementales se estrechan (`V43-2.1` a `V43-2.3`). Las cifras, los términos y los certificados no cambian.
 2. **Python 3.15 en el CI:** se añade y no se quita ninguna versión (`V43-1.3`).
 3. **`certify_batch`:** decide por el tamaño de las tareas si abre procesos (`V43-7.6`).
 4. **`NTT_MAT2 = 256` solo en aarch64** (`V43-7.7`).
 5. **Las funciones de integración, Fourier y Hurwitz nacen en `ceexp.experimental`,** y los manuscritos `P26`–`P33` siguen aparte.
-6. **Reparto con la `4.4.0`:** en esta versión, las funciones elementales llegan dentro de Rust al nivel de MPFR o mejor. Las tablas, la reducción con varios primos, el producto de la mitad alta y Gauss–Legendre pasan a la siguiente.
+6. **Reparto con la `4.4.0`:** en esta versión, las funciones elementales llegan dentro de Rust al nivel de MPFR o mejor. Las tablas, la reducción con varios primos, el producto de la mitad alta y Gauss–Legendre pasan a la siguiente. La decisión 7 sustituye a esta.
+7. **Frente al mercado:** la versión sale completa, sin prisa, y en todo lo que hace `ceexp` tiene que ganar a la mejor biblioteca disponible o empatar con ella, también en números complejos, con la mayor velocidad posible y sin dependencias. Lo que la decisión 6 dejaba para la `4.4.0` entra aquí, con la comparación pública, las columnas de NumPy y pandas, el motor de enteros frente a GMP y FLINT y los primos frente a primesieve (`E9`). NumPy y pandas se leen si el usuario ya los tiene; `ceexp` no los instala ni los importa.
 
 ---
 
@@ -284,9 +311,11 @@ El usuario aprobó estas seis el `2026-12-30`:
 | Pieza | De dónde sale | Comprobación previa (`2026-12-30`) |
 | :--- | :--- | :--- |
 | Fin del bucle de Ziv | Teorema de Lindemann–Weierstrass | 1.200 casos de `exp`: 0 diferencias con el redondeo exacto, calculado con 200 bits más |
-| Funciones elementales a precisión media y alta | F. Johansson, [arXiv:1410.7176](https://arxiv.org/abs/1410.7176) (hasta unos 4.096 bits) y [arXiv:2207.02501](https://arxiv.org/abs/2207.02501) (reducción con varios primos, para la `4.4.0`) | Tablas del §0: 32.318 puntos iguales a la `4.2.1` |
+| Funciones elementales a precisión media y alta | F. Johansson, [arXiv:1410.7176](https://arxiv.org/abs/1410.7176) (hasta unos 4.096 bits) y [arXiv:2207.02501](https://arxiv.org/abs/2207.02501) (reducción con varios primos, `V43-9.3`) | Tablas del §0: 32.318 puntos iguales a la `4.2.1` |
 | Precisiones enormes: división binaria por trozos y media aritmético-geométrica | R. P. Brent, *J. ACM* 23 (1976), [doi:10.1145/321941.321944](https://doi.org/10.1145/321941.321944) | $\ln(e^x) = x$ con error menor que $2^{-p}$ a 65.536, 262.144 y 1.048.576 bits |
 | Cota en la franja de `tanh–sinh`: $\lvert S(t) \rvert \le 1/((1+e^{-r})\cos(\tfrac{\pi}{2}\sin d))$, con $S(t) = 1/(1+e^{-\pi\sinh t})$, $t = x + iy$, $\lvert y \rvert \le d$ y $r = \pi\sinh x\cos y$ | Deducción propia, que `V43-5.2` escribe entera; marco general en H. Cohen, [arXiv:1809.10904](https://arxiv.org/abs/1809.10904) (teorema 8.9, de P. Molin), y T. Okayama, [arXiv:1302.1314](https://arxiv.org/abs/1302.1314) (teoremas 2.7 a 2.9); el caso finito, en Okayama, Matsuo y Sugihara, *Numer. Math.* 124 (2013), [doi:10.1007/s00211-013-0515-y](https://doi.org/10.1007/s00211-013-0515-y), por leer | 400.000 puntos sin exceder la cota; discretización: 0 de 256 combinaciones de pesos, paso y $d$, con un cociente máximo entre error y cota de 0,21 |
+| Gauss–Legendre: nodos y pesos demostrados, y error a lo sumo proporcional a $\rho^{-2n}$ si el integrando es analítico en la elipse de Bernstein de parámetro $\rho$ | F. Johansson y M. Mezzarobba, [arXiv:1802.03948](https://arxiv.org/abs/1802.03948); L. N. Trefethen, *SIAM Rev.* 50 (2008), [doi:10.1137/060659831](https://doi.org/10.1137/060659831) | — |
+| Sumas exactas de `float64` con un acumulador de coma fija | R. M. Neal, [arXiv:1505.05571](https://arxiv.org/abs/1505.05571) | — |
 | Coste de las singularidades en los extremos | F. Johansson, [arXiv:1802.07942](https://arxiv.org/abs/1802.07942) | — |
 | Solapamiento de Fourier | Suma geométrica con $\lvert c_m \rvert \le M e^{-d\lvert m \rvert}$ | — |
 | Cocientes de Hurwitz acotados si $\lvert z \rvert^2 = n$ no es suma de dos cuadrados | W. Bosma y D. Gruenewald, *J. Aust. Math. Soc.* 93 (2012), [doi:10.1017/S1446788712000638](https://doi.org/10.1017/S1446788712000638) | $\sqrt2 + i\sqrt5$: diez primeros cocientes iguales y norma máxima 40 con 30.000 cifras |
