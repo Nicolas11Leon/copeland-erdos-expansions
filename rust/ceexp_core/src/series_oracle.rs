@@ -1,4 +1,4 @@
-//! Independent oracles for the tests of `constants` and `transcendentals`.
+//! Independent oracles for the tests of `constants` and `transcendentals`, and their random numbers.
 //!
 //! Each oracle sums a classical series that the kernels do not use: Machin's formula
 //! for π, `sum 1/(k 2^k)` for ln 2, Mercator's series for `ln`, and Taylor series
@@ -9,6 +9,34 @@
 
 use crate::bigint::Int;
 use crate::bin_interval::BinInterval;
+
+/// SplitMix64.
+pub(crate) struct Random(pub(crate) u64);
+
+impl Random {
+    pub(crate) fn limb(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    pub(crate) fn below(&mut self, n: u64) -> u64 {
+        self.limb() % n
+    }
+
+    /// `n` limbs, sometimes with some of zeros or of ones.
+    pub(crate) fn fraction(&mut self, n: usize) -> Vec<u64> {
+        let fill = self.below(4);
+        let limb = |_| match (fill, self.limb()) {
+            (0, v) if v % 3 == 0 => 0,
+            (1, v) if v % 3 == 0 => u64::MAX,
+            (_, v) => v,
+        };
+        (0..n).map(limb).collect()
+    }
+}
 
 /// The enclosure `[lo * 2^-w, hi * 2^-w]`.
 #[derive(Clone, Debug)]
@@ -57,7 +85,7 @@ impl Fixed {
         self.hi = &self.hi + &c;
     }
 
-    fn add(&self, other: &Fixed) -> Fixed {
+    pub(crate) fn add(&self, other: &Fixed) -> Fixed {
         assert_eq!(self.w, other.w);
         Fixed {
             lo: &self.lo + &other.lo,
@@ -66,7 +94,7 @@ impl Fixed {
         }
     }
 
-    fn neg(&self) -> Fixed {
+    pub(crate) fn neg(&self) -> Fixed {
         Fixed {
             lo: -&self.hi,
             hi: -&self.lo,
@@ -114,6 +142,12 @@ pub(crate) fn contains(iv: &BinInterval, f: &Fixed) -> bool {
         )
     };
     il <= fl && fh <= ih
+}
+
+/// Whether `iv` encloses all of `f` and is one unit wide at most. Of the intervals of its scale,
+/// only the optimal enclosure is, for a value that is not a multiple of the unit.
+pub(crate) fn optimal(iv: &BinInterval, f: &Fixed) -> bool {
+    contains(iv, f) && iv.width_ulps() <= Int::ONE
 }
 
 /// `coeff * atan(1/m)` for an integer `m >= 2`, by Gregory's series.

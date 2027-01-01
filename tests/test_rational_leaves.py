@@ -196,11 +196,14 @@ class ProtocolTests(unittest.TestCase):
                     if x._op is None:
                         self.assertIs(y._bound, x._bound)
 
-    def test_repr_and_slots_are_those_of_4_2_0(self) -> None:
+    def test_repr_and_slots(self) -> None:
         self.assertEqual(repr(NLPReal(3)), "NLPReal(Fraction(3, 1))")
         self.assertEqual(repr(NLPReal("0.125")), "NLPReal(Fraction(1, 8))")
         self.assertEqual(repr(NLPReal(_Fraction(-3, 8))), "NLPReal(_Fraction(-3, 8))")
-        self.assertEqual(NLPReal.__slots__, ("_bound", "_cache_iv", "_exact_rational", "_label", "_op"))
+        # _ball and _wave, since #556: the value of the native module, and what a sine and a cosine share.
+        self.assertEqual(
+            NLPReal.__slots__, ("_ball", "_bound", "_cache_iv", "_exact_rational", "_label", "_op", "_wave")
+        )
         self.assertIs(NLPReal(_Fraction(-3, 8)).exact_rational.__class__, _Fraction)
 
     def test_subclasses_and_weak_references(self) -> None:

@@ -4,9 +4,10 @@
 //! threshold, through the variables `CEEXP_TUNE_*` that `ceexp-bigint` and `ceexp_core`
 //! read when they are compiled (the module `tune` of `ceexp-bigint`), and runs the builds
 //! in alternation. A run times one group of operations at the sizes it is given and prints
-//! one line of JSON per size. Each line also carries a 64-bit FNV-1a fingerprint of the
-//! results, which is not cryptographic and must be the same in every build: a threshold
-//! changes the time, never a value.
+//! one line of JSON per size, with the seconds that a number of `calls` takes. Each line also
+//! carries a 64-bit FNV-1a fingerprint of the results, which is not cryptographic and must be
+//! the same in every build: a threshold changes the time, never a value.
+//! `benchmarks/bench_elementary.py --peers` reads the times of the elementary functions here.
 //!
 //! ```text
 //! cargo run --release -p ceexp_core --example calibrate -- mul 16,24,32,48
@@ -18,16 +19,19 @@
 //! size, with its remainder; `bdiv`, the exact division of a product of two operands of the
 //! size by one of them; `gcd`, two operands of the size; `cf`, the continued fraction shared
 //! by `[x/d, (x + 1)/d]` for `x` and `d` of the size (`certify_rec_cf`); `rad`, the radicals
-//! of that many consecutive values from [`RAD_FROM`]; and `rad_spread`, the radicals of
-//! [`SPREAD_LEN`] values from [`SPREAD_FROM`], the size apart. The operands of a size come from the same
-//! seed in every build. A point is the fastest of [`ROUNDS`] batches, each repeating the
+//! of that many consecutive values from [`RAD_FROM`]; `rad_spread`, the radicals of
+//! [`SPREAD_LEN`] values from [`SPREAD_FROM`], the size apart; and the functions of
+//! [`ELEMENTARY`], their enclosures at [`ARGUMENTS`] points between 1/2 and 1, at the greatest
+//! multiple of 64 bits whose evaluation takes the size. The operands of a size come from the
+//! same seed in every build. A point is the fastest of [`ROUNDS`] batches, each repeating the
 //! operation for at least [`BATCH`] seconds.
 
 use std::hint::black_box;
 use std::time::Instant;
 
 use ceexp_core::bigint::Int;
-use ceexp_core::{expansions, operators};
+use ceexp_core::bin_interval::BinInterval;
+use ceexp_core::{constants, expansions, operators, transcendentals};
 
 /// Minimum duration of one batch, in seconds.
 const BATCH: f64 = 0.02;
@@ -44,6 +48,11 @@ const SPREAD_LEN: usize = 4_096;
 
 /// The first value of the batches of `rad_spread`.
 const SPREAD_FROM: u64 = 1_000_000_000;
+
+const ELEMENTARY: [&str; 6] = ["exp", "ln", "sin_cos", "tan", "atan", "pow_real"];
+
+/// The arguments of each elementary function: its time depends on them a little.
+const ARGUMENTS: usize = 8;
 
 struct SplitMix64(u64);
 
@@ -196,6 +205,28 @@ fn point(group: &str, size: usize) -> Option<(f64, u64)> {
             }
             time(|| operators::rad_batch(black_box(&ns)))
         }
+        _ if ELEMENTARY.contains(&group) => {
+            // 48 of the bits of the limbs are left for the guard bits and the errors.
+            let bits = 64 * (size as i64 - 1);
+            let point = |x: Int| BinInterval::new(x.clone(), x, 64 * size as i64);
+            let xs: Vec<_> = (0..ARGUMENTS)
+                .map(|_| point(rng.int(size)).expect("a point"))
+                .collect();
+            let call = |x: &BinInterval| match group {
+                "exp" => constants::exp_interval(x, bits),
+                "ln" => transcendentals::ln_interval(x, bits),
+                "atan" => transcendentals::atan_interval(x, bits),
+                "tan" => transcendentals::tan_interval(x, bits),
+                "pow_real" => transcendentals::pow_real_interval(x, x, bits),
+                _ => transcendentals::sin_cos_interval(x, bits).map(|(sin, _)| sin),
+            };
+            for x in &xs {
+                let y = call(x).expect("an enclosure");
+                fingerprint.int(y.lo());
+                fingerprint.int(y.hi());
+            }
+            time(|| xs.iter().for_each(|x| drop(black_box(call(black_box(x))))))
+        }
         _ => return None,
     };
     Some((seconds, fingerprint.0))
@@ -219,11 +250,19 @@ fn main() {
             std::process::exit(2);
         }
         let Some((seconds, fingerprint)) = point(group, size) else {
-            eprintln!("no group {group}: mul, sqr, div, bdiv, gcd, cf, rad or rad_spread");
+            eprintln!(
+                "no group {group}: mul, sqr, div, bdiv, gcd, cf, rad, rad_spread, {}",
+                ELEMENTARY.join(", ")
+            );
             std::process::exit(2);
         };
+        let calls = if ELEMENTARY.contains(&group.as_str()) {
+            ARGUMENTS
+        } else {
+            1
+        };
         println!(
-            "{{\"group\":\"{group}\",\"size\":{size},\"seconds\":{seconds:e},\"fingerprint\":\"{fingerprint:016x}\"}}"
+            "{{\"group\":\"{group}\",\"size\":{size},\"calls\":{calls},\"seconds\":{seconds:e},\"fingerprint\":\"{fingerprint:016x}\"}}"
         );
     }
 }

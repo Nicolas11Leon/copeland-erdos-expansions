@@ -19,6 +19,7 @@ from collections.abc import Callable
 from math import isqrt
 
 from ceexp import _backend
+from ceexp.compute import _splitting
 
 Ends = tuple[int, int]
 
@@ -26,7 +27,9 @@ CAP = 128
 KEEP = 1 << 22  # bits of ln 2 and of pi that stay between calls, at most: half a megabyte each
 GRID = 64  # ln and atan have tables at the multiples of 1 / GRID, filled in as they are used
 DIRECT = 640  # up to these bits they start from the table; past them they correct a guess with one exponential, or one sine and cosine
-MPZ_BITS = 400  # from these bits on the kernels work with mpz where gmpy2 is in use
+MPZ_BITS = 400  # from these bits on the kernels and the constants work with mpz where gmpy2 is in use
+SPLIT = 2500, 10_000  # from these bits on, with int and with mpz, binary splitting takes the first bits of the argument of e**x and cos x,
+SPLIT_REST = 32  # those before the place w / SPLIT_REST, and the rest goes by a series of few terms
 
 _kept: dict[tuple[str, int], Ends] = {}  # constant -> (w, floor(2**w constant)), the finest so far
 
@@ -89,9 +92,24 @@ def _steps(w: int) -> int:
     return isqrt(w) // 2 + 2
 
 
+def _split(t: int, w: int, turn: bool) -> tuple[_splitting.Wave, int, int] | None:
+    """The value of ``_splitting.wave`` at ``t / 2**s``, the rest of it, and ``s``: no more than ``_steps(w)``, from 600 bits on. None where
+    the series alone is faster."""
+    zeros = w - t.bit_length()
+    end = _splitting.SHORT + w // SPLIT_REST
+    if w < SPLIT[type(t) is not int] or zeros >= end:
+        return None
+    s = max(0, _splitting.SHORT - zeros)
+    return *_splitting.wave(t >> s, w, end, turn), s
+
+
 def _exp(t: int, w: int, s: int) -> Ends:
     """``2**w exp(t / 2**w)`` for ``0 <= t <= 0.7 * 2**w`` and ``s >= 1``: ``(v, m)``, short by less than ``2**s m``."""
-    x = t >> s
+    parts = _split(t, w, False) if w >= SPLIT[0] else None
+    if parts:
+        wave, x, s = parts
+    else:
+        x = t >> s
     u = x * x >> w
     a = even = odd = 1 << w  # a: the terms of cosh, short by less than 2; odd: sinh(x) / x
     j = 0
@@ -101,27 +119,48 @@ def _exp(t: int, w: int, s: int) -> Ends:
         even += a
         odd += a // (j + 1)
     v = even + (x * odd >> w)
+    if parts:
+        v = _splitting.real(wave, v, 0)
     for _ in range(s):
         v = v * v >> w
-    return v, 2 * j + 8
+    return v, 2 * j + 10
 
 
 def _versin(t: int, w: int, s: int) -> Ends:
     """``2**w (1 - cos(t / 2**w))`` for ``0 <= t <= 2**(w + s)`` and ``t <= 2**(w + 1)``: ``(u, m)``, off by less than ``4**s m``."""
-    y = t * t >> (w + 2 * s)
-    a = plus = y >> 1
-    minus = 0
-    j = 2
-    while a:
-        a = (a * y >> w) // ((j + 1) * (j + 2))
-        minus += a
-        a = (a * y >> w) // ((j + 3) * (j + 4))
-        plus += a
-        j += 4
-    u = plus - minus
+    if w < SPLIT[0] or not (parts := _split(t, w, True)):
+        y = t * t >> (w + 2 * s)
+        a = plus = y >> 1
+        minus = 0
+        j = 2
+        while a:
+            a = (a * y >> w) // ((j + 1) * (j + 2))
+            minus += a
+            a = (a * y >> w) // ((j + 3) * (j + 4))
+            plus += a
+            j += 4
+        u = plus - minus
+        m = (j >> 1) + 4
+    else:
+        wave, x, s = parts
+        cos, sin, m = _cos_sin(x, w)
+        u = (1 << w) - _splitting.real(wave, cos, sin)
     for _ in range(s):  # 1 - cos 2x = 4 u - 2 u**2
         u = (u << 2) - (u * u >> (w - 1))
-    return u, (j >> 1) + 4
+    return u, m
+
+
+def _cos_sin(x: int, w: int) -> tuple[int, int, int]:
+    """``2**w`` times the cosine and the sine of ``x / 2**w < 2**-SHORT``: off by less than the third number less 2."""
+    u = -(x * x >> w)
+    a = even = odd = 1 << w  # odd: sin(x) / x
+    j = 0
+    while a:
+        j += 2
+        a = (a * u >> w) // (j * (j - 1))
+        even += a
+        odd += a // (j + 1)
+    return even, x * odd >> w, j + 2
 
 
 def _sine(u: int, w: int, err: int) -> Ends:
@@ -252,7 +291,7 @@ def _sin_cos_point(n: int, gap: int, e: int, w: int) -> tuple[int, int, Wave, Wa
     if size < 0:  # below 1/2 there is no turn to take off, and the sine is small: it takes as many bits more
         s = max(0, s + size)
         w += 2 * s - size + 8
-        t = _scaled(n, e, w)
+        t = near = _scaled(n, e, w)
         q = 0
         same = gap > 0  # 1/2 and a gap below 1 are far from pi/2
     else:
@@ -265,10 +304,16 @@ def _sin_cos_point(n: int, gap: int, e: int, w: int) -> tuple[int, int, Wave, Wa
             return -1, w, (0, 0, 0, 0), None
         same = gap > 0 and r + _reach(gap, e, w + g) <= half - margin
         t = r >> g
-    u, m = _versin(t, w, s)
-    m = (m << 2 * s) + 2
-    cos = (1 << w) - u
-    sin, err = _sine(u, w, m)
+        near = min(r, half - r) >> g
+    if 3 * near.bit_length() <= 2 * w:  # so close to a multiple of pi/2, sin z = z and cos z = 1 - z**2/2, and no series is needed
+        sin, cos, err, m = near, (1 << w) - (near * near >> w + 1), 3, 3
+        if near != t:  # it is the next one
+            sin, cos = cos, sin
+    else:
+        u, m = _versin(t, w, s)
+        m = (m << 2 * s) + 2
+        cos = (1 << w) - u
+        sin, err = _sine(u, w, m)
     if q & 1:
         sin, err, cos, m = cos, m, -sin, err
     if q & 2:
@@ -299,8 +344,8 @@ def _ends(v: int, u: int, w: int, p: int) -> Ends | None:
     d = w - p + z
     if d < 0:
         return None
-    m = (v - u) >> d
-    if m != (v + u) >> d or (m.bit_length() != p + CAP if z else m.bit_length() > p + CAP):
+    m = (v - u) >> d  # the powers of two past 2**CAP are multiples of the unit, so f is on the side of them that v is
+    if m != (v + u) >> d:
         return None
     m = int(m)
     return m << z, (m + 1) << z
@@ -341,9 +386,15 @@ def _tiny(name: str, n: int, e: int, p: int) -> Ends | None:
     return _near(base, min(k, 2 * k), max(k, 2 * k), 3 * e + 3, p)
 
 
-def _tiny_first(e: int, p: int, g: int) -> bool:
-    """A long argument is first tried with as many bits as a short one needs."""
-    return g > 16 or e <= 4 * p + 256
+def _tiny_first(size: int, e: int, p: int, g: int) -> bool:
+    """Whether the first terms come before the kernel: at once below ``2**-p``, where they need no arithmetic, and otherwise for
+    all but a long argument, which is first tried with as many bits as a short one needs."""
+    return size < -p or g > 16 or e <= 4 * p + 256
+
+
+def _past_one(n: int, e: int) -> int | None:
+    """``n - 2**e`` for ``n / 2**e`` in ``[1/2, 2)``, and None elsewhere: ``2**e`` has ``e`` bits, and ``n`` may be short."""
+    return n - (1 << e) if 0 <= n.bit_length() - e <= 1 else None
 
 
 def _narrow(gap: int, e: int, p: int) -> int:
@@ -351,18 +402,24 @@ def _narrow(gap: int, e: int, p: int) -> int:
     return gap if 2 * (gap.bit_length() - e) + 8 < -p else 0
 
 
-def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, root: int = 0, value: int = 0) -> Ends:
-    """The ends for an increasing ``f`` with ``f(root / 2**e) = value / 2**p``, transcendental at every other dyadic point."""
+def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, value: int = 0) -> Ends:
+    """The ends for an increasing ``f`` with the value ``value / 2**p`` at 0, or at 1 for ``ln``, transcendental at every other
+    dyadic point."""
+
+    def away(n: int) -> int | None:
+        """How far ``n / 2**e`` lies from that point, over ``2**e``, or None if that is 1/2 or more."""
+        return _past_one(n, e) if name == "ln" else n
 
     def at(n: int, gap: int) -> tuple[int, int | None]:
         """The end below ``f(n / 2**e)`` and the one above ``f((n + gap) / 2**e)``, None where it takes an evaluation of its own."""
-        size = (n - root).bit_length() - e
-        near = size < -1 and 3 * size <= -p
+        x = away(n)
+        size = 0 if x is None else x.bit_length() - e
+        near = x if size < -1 and 3 * size <= -p else None
         second = gap and _narrow(gap, n.bit_length() - 1 if name == "ln" else e, p)  # ln takes the relative gap
         g = 16
         while True:
-            if near and _tiny_first(e, p, g):
-                ends = _tiny(name, n - root, e, p)
+            if near is not None and _tiny_first(size, e, p, g):
+                ends = _tiny(name, near, e, p)
                 if ends is not None:
                     return ends[0], None if gap else ends[1]
             v, u, w, v2, u2 = kernel(n, second, e, p + g)
@@ -374,23 +431,23 @@ def _increasing(name: str, kernel: Kernel, lo: int, hi: int, e: int, p: int, roo
                 return ends
             g *= 4
 
-    low, high = at(lo, hi - lo) if lo != root else (value, None)
+    low, high = at(lo, hi - lo) if away(lo) != 0 else (value, None)
     if high is None:
-        high = at(hi, 0)[1] if hi != root else value
+        high = at(hi, 0)[1] if away(hi) != 0 else value
         assert high is not None
     return low, high
 
 
 def exp(lo: int, hi: int, e: int, p: int) -> Ends:
     if lo >> e >= -p - 2:
-        return _increasing("exp", _exp_point, lo, hi, e, p, 0, 1 << p)
+        return _increasing("exp", _exp_point, lo, hi, e, p, 1 << p)
     # below that, e**x < 2**-p
-    return 0, _increasing("exp", _exp_point, hi, hi, e, p, 0, 1 << p)[1] if hi >> e >= -p - 2 else 1
+    return 0, _increasing("exp", _exp_point, hi, hi, e, p, 1 << p)[1] if hi >> e >= -p - 2 else 1
 
 
 def ln(lo: int, hi: int, e: int, p: int) -> Ends:
     """For ``lo > 0``."""
-    return _increasing("ln", _ln_point, lo, hi, e, p, 1 << e)
+    return _increasing("ln", _ln_point, lo, hi, e, p)
 
 
 def atan(lo: int, hi: int, e: int, p: int) -> Ends:
@@ -398,6 +455,27 @@ def atan(lo: int, hi: int, e: int, p: int) -> Ends:
         a, b = atan(max(0, -hi), -lo, e, p)
         return -b, -a if hi <= 0 else atan(0, hi, e, p)[1]
     return _increasing("atan", _atan_point, lo, hi, e, p)
+
+
+def _by_one(v: int, other: int, w: int, p: int) -> Ends | None:
+    """The ends of the sine or the cosine that is ``v``, when the other one is below ``2**-t`` with ``2 * t >= p``: this one lies
+    strictly between ``1 - 4**-t`` and 1, or between their opposites. The ends of the other one are known, so 0 is not within its
+    error, and its value is below twice ``other``."""
+    if 2 * (w - 1 - other.bit_length()) < max(p, 2):
+        return None
+    one = 1 << p
+    return (one - 1, one) if v > 0 else (-one, 1 - one)
+
+
+def _wave_ends(at: Wave, w: int, p: int) -> tuple[Ends, Ends] | None:
+    """The ends of the sine and the cosine, or None if their values do not decide them."""
+    sin, a, cos, b = at
+    s, c = _ends(sin, a, w, p), _ends(cos, b, w, p)
+    if s is None:
+        s = _by_one(sin, cos, w, p)
+    elif c is None:
+        c = _by_one(cos, sin, w, p)
+    return None if s is None or c is None else (s, c)
 
 
 def _wave(n: int, gap: int, e: int, p: int) -> tuple[int, Ends, Ends, tuple[Ends, Ends] | None]:
@@ -411,21 +489,15 @@ def _wave(n: int, gap: int, e: int, p: int) -> tuple[int, Ends, Ends, tuple[Ends
     second = gap and _narrow(gap, e, p)
     g = 16
     while True:
-        if near and _tiny_first(e, p, g):
+        if near and _tiny_first(size, e, p, g):
             s, c = _tiny("sin", n, e, p), _tiny("cos", n, e, p)
             if s is not None and c is not None:
                 return 0, s, c, None if gap else (s, c)
         q, w, first, last = _sin_cos_point(n, second, e, p + g)
         if q >= 0:
-            s, c = _ends(first[0], first[1], w, p), _ends(first[2], first[3], w, p)
-            if s is not None and c is not None:
-                if not gap:
-                    return q, s, c, (s, c)
-                if last is not None:
-                    s2, c2 = _ends(last[0], last[1], w, p), _ends(last[2], last[3], w, p)
-                    if s2 is not None and c2 is not None:
-                        return q, s, c, (s2, c2)
-                return q, s, c, None
+            ends = _wave_ends(first, w, p)
+            if ends is not None:
+                return q, *ends, ends if not gap else None if last is None else _wave_ends(last, w, p)
         g *= 4
 
 
@@ -437,7 +509,7 @@ def sin_cos(lo: int, hi: int, e: int, p: int) -> tuple[Ends, Ends]:
         (a2, b2), (c2, d2) = sin_cos(0, hi, e, p)
         return (min(-b, a2), max(-a, b2)), (min(c, c2), max(d, d2))
     one = 1 << p
-    if hi - lo >= 7 << e:  # more than a turn
+    if (hi - lo).bit_length() > e + 3:  # 8 or more, and a turn is less
         return (-one, one), (-one, one)
     q, (a, b), (c, d), last = _wave(lo, hi - lo, e, p)
     q2 = q
@@ -475,7 +547,7 @@ def tan(lo: int, hi: int, e: int, p: int) -> Ends:
         g = 16
         more = 0
         while True:
-            if near and _tiny_first(e, p, g):
+            if near and _tiny_first(size, e, p, g):
                 ends = _tiny("tan", n, e, p)
                 if ends is not None:
                     return 0, ends[0], None if gap else ends[1]
@@ -514,9 +586,10 @@ def _exact_power(n: int, e: int, y: int, f: int, p: int) -> Ends | None:
     r = min(f, (y & -y).bit_length() - 1)
     y >>= r
     f -= r  # the exponent is y / 2**f with y odd, or f = 0
-    if f > 64 or k & ((1 << f) - 1):  # x has fewer than 2**64 bits, so past 64 square roots only a power of two is left
-        if n != 1 or k & ((1 << f) - 1):
-            return None
+    if k and (k & -k).bit_length() <= f:  # 2**f does not divide k
+        return None
+    if f > 64 and n != 1:  # x has fewer than 2**64 bits, so past 64 square roots only a power of two is left
+        return None
     k = (k >> f) * y
     if n != 1:
         if y < 0:
@@ -542,7 +615,11 @@ def _exact_power(n: int, e: int, y: int, f: int, p: int) -> Ends | None:
 
 def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> Ends:
     """The ends for ``x**y`` with ``x`` in ``[lo, hi] / 2**e``, ``lo > 0``, and ``y`` in ``[y_lo, y_hi] / 2**f``."""
-    one = 1 << e
+
+    def side(x: int) -> int:
+        """A number with the sign of ``ln(x / 2**e)``."""
+        away = _past_one(x, e)
+        return x.bit_length() - e if away is None else away
 
     def at(x: int, y: int, x2: int, y2: int) -> tuple[int, int | None]:
         """The end below ``x**y``, and the one above ``x2**y2``, not less than it, or None where it takes an evaluation of its own."""
@@ -550,15 +627,18 @@ def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> End
         ends = _exact_power(x, e, y, f, p)
         if ends is not None:
             return ends[0], ends[1] if point else None
-        grows = (y > 0) == (x > one)
+        grows = (y > 0) == (side(x) > 0)
         size = y.bit_length() - f
-        if (x - one).bit_length() - e + size < -p - 1 and 2 * x > one:  # |y ln x| < 2**-(p + 1)
+        long = abs(x.bit_length() - e) + 1  # |ln x| < long
+        away = _past_one(x, e)
+        log = long.bit_length() if away is None else away.bit_length() - e + 1  # |ln x| < 2**log, as |ln x| <= 2 |x - 1| from 1/2 on
+        if log + size < -p:  # |y ln x| < 2**-(p + 1)
             return (1 << p) - (not grows), (1 << p) + grows if point else None
-        k = min(CAP, (abs(y) * (abs(x.bit_length() - e) + 1) >> f) + 1) if grows else 0  # x**y < 2**k, or it is past the cap
+        k = min(CAP, (abs(y) * long >> f) + 1) if grows else 0  # x**y < 2**k, or it is past the cap
         gap = x2 - x
         part = gap.bit_length() - x.bit_length() + 1 if gap else -p - f - 9  # |gap / x| < 2**part
         # y2 ln x2 - y ln x < 2**(wide + 2), by the steps in x and in y
-        wide = max(part + max(abs(y), abs(y2)).bit_length(), abs(y2 - y).bit_length() + (abs(x.bit_length() - e) + 1).bit_length()) - f
+        wide = max(part + max(abs(y), abs(y2)).bit_length(), abs(y2 - y).bit_length() + long.bit_length()) - f
         both = not point and part < 0 and 2 * wide + 12 < -p
         if not both:
             gap = 0
@@ -577,15 +657,16 @@ def power(lo: int, hi: int, e: int, y_lo: int, y_hi: int, f: int, p: int) -> End
             g *= 4
 
     # y ln x is monotone in x and in y, so its extremes are at corners
+    first, last = side(lo), side(hi)
     if y_lo >= 0:
-        low = [(lo, y_lo if lo >= one else y_hi)]
-        high = [(hi, y_hi if hi >= one else y_lo)]
+        low = [(lo, y_lo if first >= 0 else y_hi)]
+        high = [(hi, y_hi if last >= 0 else y_lo)]
     elif y_hi <= 0:
-        low = [(hi, y_lo if hi >= one else y_hi)]
-        high = [(lo, y_hi if lo >= one else y_lo)]
+        low = [(hi, y_lo if last >= 0 else y_hi)]
+        high = [(lo, y_hi if first >= 0 else y_lo)]
     else:
-        low = [(x, y) for x, y, there in ((hi, y_lo, hi > one), (lo, y_hi, lo < one)) if there] or [(lo, y_lo)]
-        high = [(x, y) for x, y, there in ((hi, y_hi, hi > one), (lo, y_lo, lo < one)) if there] or [(lo, y_lo)]
+        low = [(x, y) for x, y, there in ((hi, y_lo, last > 0), (lo, y_hi, first < 0)) if there] or [(lo, y_lo)]
+        high = [(x, y) for x, y, there in ((hi, y_hi, last > 0), (lo, y_lo, first < 0)) if there] or [(lo, y_lo)]
     if len(low) == len(high) == 1:
         a, b = at(*low[0], *high[0])
         if b is None:

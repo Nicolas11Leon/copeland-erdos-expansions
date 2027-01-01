@@ -862,7 +862,7 @@ def _luroth_point_brent(
     return out
 
 
-# The Rust kernels of ceexp-core (contract version 14) return the terms of _certify_rec,
+# The Rust kernels of ceexp-core (contract version 16) return the terms of _certify_rec,
 # _certify_rec_cf and _certify_greedy_interval. A call goes to them when the Rust
 # backend is active and every integer argument is an exact int or a gmpy2 integer
 # (converted to int). The kernels refuse, with ValueError, the arguments outside the

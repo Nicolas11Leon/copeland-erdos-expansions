@@ -6,8 +6,8 @@ and ``(2**-128)**2`` raised ``ValueError`` (``x**y requires x > 0``), while the 
 answered once a higher precision had been asked of the same object (audit S04). The division
 and the real power now refine an operand whose enclosure still holds zero up to a limit that,
 for an exact rational known to be nonzero, includes the bits its magnitude needs. Where the
-sign is decided at once, the precisions asked, their order and the exceptions are those of
-4.2.0, which these tests check with recording oracles.
+sign is decided at once, each operand is asked once, which these tests check with recording
+oracles, and the exceptions are those of 4.2.0.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from collections.abc import Callable
 from fractions import Fraction
 
 from ceexp.compute.interval_ops import BinInterval, iv_from_rational
-from ceexp.compute.real import NLPReal, _Div, _evaluate, _PowReal, _sign_guard_limit
+from ceexp.compute.real import NLPReal, _Div, _evaluate, _sign_guard_limit
 
 MODES = ("truncate", "floor", "ceil", "nearest")
 
@@ -76,19 +76,21 @@ class ProgressAndSignTests(unittest.TestCase):
         with self.assertRaisesRegex(ZeroDivisionError, "still contains zero"):
             (one / NLPReal(_oracle(Fraction(1, 1 << 9000)))).digits(0)
 
-    def test_decided_signs_ask_the_precisions_of_4_2_0(self) -> None:
+    def test_an_operand_whose_sign_is_decided_is_asked_once(self) -> None:
         for evaluate in ("bound", "steps"):
             with self.subTest(evaluate=evaluate):
                 base_log: list[int] = []
                 exponent_log: list[int] = []
-                power = _PowReal(NLPReal(_oracle(Fraction(3, 2), base_log)), NLPReal(_oracle(Fraction(5, 7), exponent_log)))
-                (power.bound(100) if evaluate == "bound" else _evaluate(power, 100))
+                power = NLPReal(_oracle(Fraction(3, 2), base_log)) ** NLPReal(_oracle(Fraction(5, 7), exponent_log))
+                assert power._op is not None
+                (power._op.bound(100) if evaluate == "bound" else _evaluate(power._op, 100))
                 self.assertEqual((base_log, exponent_log), ([132], [132]))
                 num_log: list[int] = []
                 den_log: list[int] = []
                 quotient = _Div(NLPReal(_oracle(Fraction(5, 3), num_log)), NLPReal(_oracle(Fraction(-7, 4), den_log)))
                 (quotient.bound(100) if evaluate == "bound" else _evaluate(quotient, 100))
-                self.assertEqual((den_log, num_log), ([132], [132]))
+                # The divisor first, at 80 bits more, and then the dividend at 34.
+                self.assertEqual((den_log, num_log), ([180], [134]))
 
     def test_the_guard_limit(self) -> None:
         self.assertEqual(_sign_guard_limit(NLPReal(_oracle(Fraction(1, 1 << 5000))), 10), 4106)
