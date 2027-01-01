@@ -8,7 +8,7 @@ JOSS requires submitted software to be mature, openly developed, and have at lea
 
 - **Public repository creation date:** `2026-11-30` (`https://github.com/Nicolas11Leon/copeland-erdos-expansions`)
 - **Earliest eligible JOSS submission date:** **June 2027** (6+ months of public commit history, releases, and issue tracking).
-- **Recommended action during Dec 2026 – May 2027:** Maintain active public releases, respond to external issues/PRs, keep CI green across Python 3.11–3.14, and accumulate independent adoption evidence (Section 3).
+- **Recommended action during Dec 2026 – May 2027:** Maintain active public releases, respond to external issues/PRs, keep CI green across Python 3.11–3.15, and accumulate independent adoption evidence (Section 3).
 
 ## 2. Already Satisfied in Repository
 

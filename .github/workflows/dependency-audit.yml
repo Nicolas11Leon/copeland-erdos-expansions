@@ -76,10 +76,10 @@ jobs:
   pip-audit:
     # The optional dependencies of every extra of pyproject.toml (gmpy2, mpmath, hypothesis, numpy,
     # scipy) and the build requirement of its sdist (setuptools), against the OSV database:
-    # - "Python 3.11" and "Python 3.14": the releases that pip installs today on the oldest and the
-    #   newest Python that ceexp supports, with their dependencies. pip-audit puts the newest pip,
-    #   wheel and setuptools in its environment before it resolves, and reports only what pip
-    #   would add, so these two leave setuptools out.
+    # - "Python 3.11", "Python 3.14" and "Python 3.15": the releases that pip installs today on the
+    #   oldest Python that ceexp supports and on the two newest, with their dependencies. pip-audit
+    #   puts the newest pip, wheel and setuptools in its environment before it resolves, and
+    #   reports only what pip would add, so these three leave setuptools out.
     # - "lowest admitted versions": for each requirement, the lowest release on PyPI that its range
     #   admits, alone: a lower bound that admits a vulnerable release lets an environment that
     #   already holds it keep it.
@@ -94,6 +94,7 @@ jobs:
         include:
           - { audit: Python 3.11, python-version: "3.11", requirements: ranges.txt, options: "" }
           - { audit: Python 3.14, python-version: "3.14", requirements: ranges.txt, options: "" }
+          - { audit: Python 3.15, python-version: "3.15", requirements: ranges.txt, options: "" }
           # The pinned releases alone, looked up in OSV without pip.
           - { audit: lowest admitted versions, python-version: "3.11", requirements: floors.txt, options: --no-deps --disable-pip }
     steps:

@@ -202,6 +202,7 @@ Shared arbitrary-precision outward-rounded Decimal interval arithmetic and certi
   Returns a certified exact rational `ExactInterval` enclosing $\zeta(s)$ (`width <= 10^-digits`), directly composable with `ExactInterval` arithmetic and `ceexp.certify_rational_interval`.  
   Example: `ceexp.zeta_interval(3, digits=100).certify("continued_fraction")`
 - `max_digits` (both functions): resource guard, not part of the certificate. Inputs whose estimated result magnitude or working precision exceeds `max_digits` decimal digits (for example $s = -10^6/3$, or `digits > max_digits`) raise `ValueError` immediately instead of hanging; pass a larger value or `None` to disable. The estimate itself uses floating-point Stirling bounds and is **Heuristic**, but it only decides whether to refuse a computation; every returned enclosure remains **Certified**.
+- A Python without libmpdec: these classes and functions, and `engel_decimal` and `pierce_decimal` of `ceexp.verify`, compute with the standard module `decimal`. Where Python was built without the C part of it (`_decimal`), as the 3.15 of GitHub's Linux runners, the part written in Python is slower and refuses numbers of more than 4,300 digits with a `ValueError`. What is returned is **Certified** all the same. A program that needs more digits there can raise the limit of Python itself with `sys.set_int_max_str_digits()`; `ceexp` never changes it.
 
 ## Algebraic Root Isolation & Certification (`ceexp.algebraic`)
 
