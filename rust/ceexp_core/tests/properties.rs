@@ -4288,7 +4288,7 @@ fn ball_holds(r: &Ball, t: &BinInterval) -> bool {
 }
 
 /// Whether the ball `r` is at most a few units wide at `bits` bits, relative to the magnitude of
-/// its value (absolute below 1), as the tests of `point.rs` ask.
+/// its value (absolute below 1), as the tests of `elementary.rs` ask.
 fn ball_is_tight(r: &Ball, bits: u64) -> bool {
     let iv = r.to_bin_interval(bits).expect("interval");
     let width = iv.hi() - iv.lo();
@@ -4299,10 +4299,10 @@ fn ball_is_tight(r: &Ball, bits: u64) -> bool {
 proptest! {
     #![proptest_config(config(64))]
 
-    /// The elementary functions of a point ball, which evaluate it as one point (#442): each
-    /// result holds the exact interval of its `BinInterval` twin computed with 192 more bits, an
-    /// independent enclosure of the exact value far narrower than the ball, so the ball encloses
-    /// the exact value; and it is a few units wide at the precision asked.
+    /// The elementary functions of a point ball (#442): each result holds the enclosure of its
+    /// `BinInterval` twin with 192 more bits, far narrower than the ball, and is a few units wide
+    /// at the precision asked. Both come from the same kernels at different lengths; the oracle
+    /// of `elementary.rs` and the parity with Python check the kernels themselves.
     #[test]
     fn ball_point_elementary_functions_hold_their_finer_interval_twins(
         mid in -(1i64 << 20)..(1i64 << 20),

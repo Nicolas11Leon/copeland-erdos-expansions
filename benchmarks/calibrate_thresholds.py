@@ -1,4 +1,5 @@
-"""Calibration of the thresholds of the integer engine and of the radical sieve (#309).
+"""Calibration of the thresholds of the integer engine, the radical sieve (#309) and the
+elementary functions (#555).
 
 The integer engine, ``ceexp-bigint``, and ``ceexp_core`` read each threshold that this
 script calibrates from a variable ``CEEXP_TUNE_<NAME>`` when they are compiled
@@ -29,7 +30,12 @@ threshold at a time, and then with every threshold at the highest.
     python3 benchmarks/calibrate_thresholds.py
     python3 benchmarks/calibrate_thresholds.py --only KARATSUBA_MUL TOOM3_MUL --rounds 3
     python3 benchmarks/calibrate_thresholds.py --out benchmarks/results/calibration_x86_64
+    python3 benchmarks/calibrate_thresholds.py --new --out calibration/calibration_new
     python3 benchmarks/calibrate_thresholds.py --check-bounds
+
+``--new`` calibrates only the thresholds without a result for this kind of processor in
+``benchmarks/results/calibration_*.json``, and does nothing when every one has it: the job
+``calibrate`` of the CI runs it on aarch64, so that a new threshold is measured there too.
 
 Measure on a quiet machine, on mains power. The builds go to a target folder of their own
 (``--target-dir``), so that the ordinary build stays as it is; with ``--offline``, cargo
@@ -53,6 +59,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RUST = REPO / "rust"
+RESULTS = REPO / "benchmarks" / "results"
 EXE = ".exe" if os.name == "nt" else ""
 
 
@@ -114,6 +121,17 @@ STEPS: tuple[Step, ...] = (
               "order and from 1 to 2^47, while the workload of this step holds 4,096 "
               "values from 10^9 alone, which stand neither for short batches nor for other "
               "magnitudes"),
+    # The elementary functions. A series halves its argument `value + sqrt(limbs)` times before it.
+    Step("EXP_HALVINGS", 8, (4, 5, 6, 7, 8, 9, 10, 12, 16), "exp",
+         (2, 3, 4, 6, 8, 12, 16, 20, 24, 32, 48, 64, 128, 256)),
+    Step("COS_HALVINGS", 6, (2, 3, 4, 5, 6, 7, 8, 10, 14), "sin_cos",
+         (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128, 256)),
+    Step("EXP_SINH", 24, (12, 16, 20, 24, 28, 32, 40, 48), "exp",
+         (12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48)),
+    Step("LN_TABLE", 12, (4, 6, 8, 10, 12, 14, 16, 20, 24), "ln",
+         (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24)),
+    Step("ATAN_TABLE", 20, (8, 12, 16, 18, 20, 22, 24, 28, 32), "atan",
+         (9, 10, 12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 30, 32)),
 )
 
 # For --check-bounds: the lowest value that `tune.rs` accepts for each threshold, one at a
@@ -133,12 +151,18 @@ BOUNDS: tuple[dict[str, int], ...] = (
     {"NTT_MAT2": 8},
     {"RAD_SIEVE_MIN": 1},
     {"RAD_SIEVE_SPREAD": 1},
+    {"EXP_HALVINGS": 4},
+    {"COS_HALVINGS": 2},
+    {"EXP_SINH": 2},
+    {"LN_TABLE": 4},
+    {"ATAN_TABLE": 4},
     {"KARATSUBA_MUL": 127, "TOOM3_MUL": 128},
     {"KARATSUBA_SQR": 159, "TOOM3_SQR": 160},
     {"HGCD": 8192, "GCD_DC": 24},
     {"KARATSUBA_MUL": 512, "KARATSUBA_SQR": 512, "TOOM3_MUL": 1024, "TOOM3_SQR": 1024,
      "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384, "NTT_MAT2": 65536,
-     "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096},
+     "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096, "EXP_HALVINGS": 32, "COS_HALVINGS": 32,
+     "EXP_SINH": 1024, "LN_TABLE": 64, "ATAN_TABLE": 64},
 )
 
 # Pairs that the engine keeps strictly ordered: Toom-3 above Karatsuba.
@@ -351,6 +375,16 @@ def calibrate_ntt(chosen: dict[str, int], builder: Builder, rounds: int, seed: i
     return tables
 
 
+def measured() -> set[str]:
+    """The thresholds with a committed result for this kind of processor."""
+    names = set()
+    for path in RESULTS.glob("calibration_*.json"):
+        result = json.loads(path.read_text(encoding="utf-8"))
+        if result["machine"]["machine"] == platform.machine():
+            names |= {step["name"] for step in result["thresholds"]} | ({"NTT"} if "ntt" in result else set())
+    return names
+
+
 def machine() -> dict[str, object]:
     rustc = subprocess.run(["rustc", "--version"], capture_output=True, text=True, check=False)
     return {
@@ -368,7 +402,7 @@ def render(result: dict[str, object]) -> str:
     m = result["machine"]
     assert isinstance(m, dict)
     lines = [
-        f"# Calibration of the engine's thresholds ({m['machine']})",
+        f"# Calibration of the thresholds ({m['machine']})",
         "",
         f"{m['cpu']}, {m['logical_cpus']} logical CPUs, {m['system']}, {m['rustc']}; "
         f"{result['rounds']} rounds in alternation, {m['date']}. Produced by "
@@ -412,6 +446,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--only", nargs="+", metavar="NAME",
                         help="thresholds to calibrate (names of STEPS, or NTT)")
+    parser.add_argument("--new", action="store_true",
+                        help="only the thresholds without a committed result for this kind of processor")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--noise", type=float, default=0.01,
                         help="a best score above 1 - NOISE keeps the current value")
@@ -439,6 +475,11 @@ def main() -> None:
     only = set(args.only or names)
     if only - names:
         parser.error(f"unknown: {', '.join(sorted(only - names))}")
+    if args.new:
+        only -= measured()
+        if not only:
+            print(f"every threshold has a result for {platform.machine()}")
+            return
     chosen = {s.name: s.current for s in STEPS}
     result: dict[str, object] = {"machine": machine(), "rounds": args.rounds, "thresholds": []}
     steps = result["thresholds"]
