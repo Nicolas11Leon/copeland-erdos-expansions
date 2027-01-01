@@ -22,17 +22,16 @@ raices_inexploradas.md
 paper/*.pdf
 paper2/*.pdf
 
-# Local exploratory lab and landing page (not part of the package; see docs/auditorias/v8)
+# Local exploratory lab and landing page (not part of the package)
 experimentos/
 site/
 
-# Local audit archives / unpacked bundles
-docs/auditorias/*.zip
-docs/auditorias/ceexp-definitiva-local-*/
-docs/auditorias/ceexp-definitiva-local-*.md
-docs/auditorias/ceexp-local-*/
-docs/auditorias/ceexp-local-*.md
-docs/auditorias/2026-12-10-1b00720-superauditoria-qa.md
+# Keep internal audit notes local-only; only CI-verified campaign certificates are tracked
+docs/auditorias/*
+!docs/auditorias/campaign_s6_certificate.json
+!docs/auditorias/campaign_s6_report.md
+!docs/auditorias/papers_18_21_bundle_certificate.json
+!docs/auditorias/papers_18_21_bundle_report.md
 
 # Rust build output
 rust/target/
