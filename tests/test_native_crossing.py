@@ -220,26 +220,28 @@ class TestGil(unittest.TestCase):
                 self.assertEqual(max(self._turns(lambda: kernel(*args), 20)), 0)
 
     def test_a_long_one_gives_it_up(self) -> None:
+        # Every call lasts for more than a millisecond: the other thread takes some tens of microseconds to wake up.
         native: Any = _backend._NATIVE
-        third = (1 << 200_000) // 3
-        x, one, two = (third, third + 1, 200_000), (1, 1, 0), (2, 2, 0)
+        third, long = (1 << 200_000) // 3, (1 << 2_000_000) // 3
+        x, y = (third, third + 1, 200_000), (long, long + 1, 2_000_000)
+        one, two, three = (1, 1, 0), (2, 2, 0), (3, 3, 0)
         for name, args in (
-            ("div_floor", (third * third, third - 2)), ("iroot_floor", (third, 2)), ("iv_mul", (x, x, 200_000)), ("iv_div", (x, x, 200_000)),
+            ("div_floor", (third * third, third - 2)), ("iroot_floor", (long, 2)), ("iv_mul", (y, y, 2_000_000)), ("iv_div", (x, x, 200_000)),
             ("iv_sqrt", (x, 200_000)), ("iv_nth_root", (x, 3, 200_000)), ("iv_to_decimal_bounds", (x, 60_000)), ("pi_interval", (200_000,)),
             ("exp_interval", (x, 200_000)), ("ln_interval", (x, 200_000)), ("sin_cos_interval", (x, 200_000)), ("tan_interval", (x, 200_000)),
             ("atan_interval", (x, 200_000)), ("is_probable_prime", ((1 << 1279) - 1,)), ("rad", (4_294_967_291 * 4_294_967_279,)),
             # Short arguments whose result is long: at a high precision, and at a low one.
-            ("iv_from_int", (1, 1 << 26)), ("iv_from_rational", (1, 3, 200_000)), ("iv_rescale", (one, 1 << 26)), ("iv_sqrt", (two, 200_000)),
+            ("iv_from_int", (1, 1 << 26)), ("iv_from_rational", (1, 3, 1 << 26)), ("iv_rescale", (one, 1 << 26)), ("iv_sqrt", (two, 200_000)),
             ("iv_nth_root", (two, 1000, 1000)),
-            ("iv_to_decimal_bounds", ((1, 1, 1), 1 << 20)), ("ln_interval", (two, 200_000)), ("iv_pow_int", ((3, 3, 0), 1 << 20, 0)),
-            ("exp_interval", ((1 << 24, 1 << 24, 0), 0)), ("pow_real_interval", ((3, 3, 0), (1 << 22, 1 << 22, 0), 0)),
+            ("iv_to_decimal_bounds", ((1, 1, 1), 1 << 20)), ("ln_interval", (three, 200_000)), ("iv_pow_int", (three, 1 << 20, 0)),
+            ("exp_interval", ((1 << 24, 1 << 24, 0), 0)), ("pow_real_interval", (three, (1 << 23, 1 << 23, 0), 0)),
             ("iv_div", (one, (1, 1, 1 << 26), 0)),
             # Long arguments at a low precision.
-            ("iv_sqrt", ((third, third + 1, 0), 0)), ("sin_cos_interval", ((third, third, 0), 0)),
+            ("iv_sqrt", ((long, long + 1, 0), 0)), ("sin_cos_interval", ((third, third, 0), 0)),
         ):  # fmt: skip
             kernel = getattr(native, name)
             with self.subTest(name):
-                self.assertTrue(any(self._turns(lambda: kernel(*args), 100)))
+                self.assertTrue(any(self._turns(lambda: kernel(*args), 1000)))
 
     def test_the_public_functions_too(self) -> None:
         with _backend.force_backend("rust"):
