@@ -1,18 +1,18 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
 //! Contract version 15 (see `docs/native/contract.md`). Every function is positional
-//! only and releases the GIL while its kernel runs; so do the methods of the stream
-//! objects of version 8, each of which keeps its state behind a lock. The operator
-//! functions of version 9 and the analyzer functions of version 10 first read the
-//! elements of their list, tuple or range arguments, which needs the GIL. The buffer of
-//! version 11 is a `bytearray` that the kernel fills with the GIL released, before any
-//! Python code can reach it. The decimal text of version 12 reads the terms of a
-//! tuple or list, which needs the GIL, and so does the encoder of version 13; its
-//! decoder releases the GIL while it decodes each run of terms, and appends the run to
-//! its list with the GIL held. Kernel errors
-//! become Python exceptions: allocation failures and integers above the size limit
-//! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
-//! `ZeroDivisionError`.
+//! only. A kernel runs with the GIL released, except the ones on a few short integers,
+//! which end in microseconds (`run`); so do the methods of the stream objects of
+//! version 8, each of which keeps its state behind a lock. The operator functions of
+//! version 9 and the analyzer functions of version 10 first read the elements of their
+//! list, tuple or range arguments, which needs the GIL. The buffer of version 11 is a
+//! `bytearray` that the kernel fills with the GIL released, before any Python code can
+//! reach it. The decimal text of version 12 reads the terms of a tuple or list, which
+//! needs the GIL, and so does the encoder of version 13; its decoder releases the GIL
+//! while it decodes each run of terms, and appends the run to its list with the GIL
+//! held. Kernel errors become Python exceptions: allocation failures and integers above
+//! the size limit `MemoryError`, out-of-domain arguments `ValueError`, divisions by
+//! zero `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
@@ -40,6 +40,7 @@ use ceexp_core::{
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyByteArray, PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
 use std::cell::Cell;
 use std::sync::Mutex;
@@ -56,28 +57,82 @@ fn to_py_err(err: KernelError) -> PyErr {
     }
 }
 
-/// A Python `int` of any size.
-struct BigInt(Int);
+/// From this size on, in bits, a kernel runs with the GIL released. Under it the slowest kernel
+/// takes about 50 µs, and a thread that has released the GIL waits up to the switch interval of
+/// Python, 5 ms, to have it back when another thread runs Python code. With four threads that
+/// only call `exp_interval`, releasing it pays from here on.
+const RELEASE_BITS: u64 = 1024;
 
-impl<'a, 'py> FromPyObject<'a, 'py> for BigInt {
-    type Error = PyErr;
-
-    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        let int = obj.cast::<PyInt>()?;
-        if let Ok(small) = int.extract::<i64>() {
-            return Ok(BigInt(Int::from(small)));
-        }
-        let bits: u64 = int.call_method0("bit_length")?.extract()?;
-        if bits > MAX_BITS {
-            return Err(to_py_err(KernelError::TooLarge));
-        }
-        large_int(&int, bits).map(BigInt)
+/// Runs `kernel`, whose numbers have up to `size` bits, with the GIL released from
+/// `RELEASE_BITS` on.
+fn run<T: Send>(py: Python<'_>, size: u64, kernel: impl FnOnce() -> T + Send) -> T {
+    if size < RELEASE_BITS {
+        kernel()
+    } else {
+        py.detach(kernel)
     }
 }
 
-/// A Python `int` of `bits` bits outside `i64`, through the bytes of its magnitude
-/// (`int.to_bytes`). The method name and the byte order are interned: runs of large terms
-/// (the `varlen_zigzag` bodies of Engel and Pierce expansions) cross one term at a time.
+/// The size for `run` of a primality test, a modular power or a symbol modulo `n`, whose time
+/// grows as the cube of the bits: at most 40 µs on one word.
+fn modular(n: &Int) -> u64 {
+    match n.to_u64() {
+        Some(_) => 0,
+        None => RELEASE_BITS,
+    }
+}
+
+/// The size for `run` of the factorization of `n` by trial division: at most 32 µs below
+/// `2^32`, and 7 ms on one word.
+fn factored(n: u64) -> u64 {
+    match u32::try_from(n) {
+        Ok(_) => 0,
+        Err(_) => RELEASE_BITS,
+    }
+}
+
+/// The value of the Python `int` `obj`. `small` says whether the integer read before it fitted
+/// in `i64`, and is updated for the next one: after a wider integer the size is read first,
+/// because a conversion to `i64` that fails raises a Python exception, which costs more than
+/// all the rest.
+fn read_int(obj: &Bound<'_, PyAny>, small: &mut bool) -> PyResult<Int> {
+    let int = obj.cast::<PyInt>()?;
+    if *small {
+        if let Ok(value) = int.extract::<i64>() {
+            return Ok(Int::from(value));
+        }
+    }
+    let bits: u64 = int
+        .call_method0(pyo3::intern!(int.py(), "bit_length"))?
+        .extract()?;
+    *small = bits < 64;
+    match bits {
+        ..64 => Ok(Int::from(int.extract::<i64>()?)),
+        64..128 => Ok(Int::from(int.extract::<i128>()?)),
+        _ if bits > MAX_BITS => Err(to_py_err(KernelError::TooLarge)),
+        _ => large_int(int, bits),
+    }
+}
+
+/// `int.to_bytes` and `int.from_bytes`, looked up once.
+static TO_BYTES: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+static FROM_BYTES: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
+/// The method `name` of `int` that `cell` keeps.
+#[inline(always)]
+fn int_method<'a, 'py>(
+    py: Python<'py>,
+    cell: &'a PyOnceLock<Py<PyAny>>,
+    name: &str,
+) -> PyResult<&'a Bound<'py, PyAny>> {
+    let method = cell.get_or_try_init(py, || {
+        let method = py.get_type::<PyInt>().getattr(name)?;
+        Ok::<_, PyErr>(method.unbind())
+    })?;
+    Ok(method.bind(py))
+}
+
+/// A Python `int` of `bits` bits, through the bytes of its magnitude (`int.to_bytes`).
 fn large_int(int: &Bound<'_, PyInt>, bits: u64) -> PyResult<Int> {
     let py = int.py();
     let negative = int.lt(0)?;
@@ -86,12 +141,76 @@ fn large_int(int: &Bound<'_, PyInt>, bits: u64) -> PyResult<Int> {
     } else {
         int.to_owned().into_any()
     };
-    let bytes = magnitude.call_method1(
-        pyo3::intern!(py, "to_bytes"),
-        (bits.div_ceil(8), pyo3::intern!(py, "little")),
-    )?;
+    let bytes = int_method(py, &TO_BYTES, "to_bytes")?.call1((
+        magnitude,
+        bits.div_ceil(8),
+        pyo3::intern!(py, "little"),
+    ))?;
     let bytes = bytes.cast::<PyBytes>()?;
     Ok(Int::from_sign_magnitude_le(negative, bytes.as_bytes()))
+}
+
+/// A Python `int` of any size.
+struct BigInt(Int);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for BigInt {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        read_int(&obj, &mut true).map(BigInt)
+    }
+}
+
+/// The integers of a sequence, as `Vec<BigInt>` reads them.
+struct Ints(Vec<Int>);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for Ints {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        if let Ok(list) = obj.cast::<PyList>() {
+            read_ints(list.len(), |i| list.get_item(i))
+        } else if let Ok(tuple) = obj.cast::<PyTuple>() {
+            read_ints(tuple.len(), |i| tuple.get_item(i))
+        } else {
+            let ints: Vec<BigInt> = obj.extract()?;
+            Ok(Ints(ints.into_iter().map(|x| x.0).collect()))
+        }
+    }
+}
+
+/// The `len` integers that `get` returns.
+fn read_ints<'py>(
+    len: usize,
+    get: impl Fn(usize) -> PyResult<Bound<'py, PyAny>>,
+) -> PyResult<Ints> {
+    let mut ints = Vec::with_capacity(len);
+    let mut small = true;
+    for i in 0..len {
+        ints.push(read_int(&get(i)?, &mut small)?);
+    }
+    Ok(Ints(ints))
+}
+
+/// The bytes of `|x|`, the least significant first and with no zero at the end, written into the
+/// Python object itself.
+fn magnitude_bytes<'py>(py: Python<'py>, x: &Int) -> PyResult<Bound<'py, PyBytes>> {
+    let limbs = x.magnitude_limbs();
+    let len = limbs.len() * 8
+        - limbs
+            .last()
+            .map_or(0, |top| top.leading_zeros() as usize / 8);
+    PyBytes::new_with(py, len, |bytes| {
+        let mut words = bytes.chunks_exact_mut(8);
+        for (word, limb) in (&mut words).zip(limbs) {
+            word.copy_from_slice(&limb.to_le_bytes());
+        }
+        let rest = words.into_remainder();
+        if let Some(top) = limbs.last() {
+            rest.copy_from_slice(&top.to_le_bytes()[..rest.len()]);
+        }
+        Ok(())
+    })
 }
 
 impl<'py> IntoPyObject<'py> for BigInt {
@@ -103,11 +222,9 @@ impl<'py> IntoPyObject<'py> for BigInt {
         if let Some(small) = self.0.to_i64() {
             return Ok(small.into_pyobject(py)?.into_any());
         }
-        let (negative, bytes) = self.0.to_sign_magnitude_le();
-        let magnitude = py
-            .get_type::<PyInt>()
-            .call_method1("from_bytes", (PyBytes::new(py, &bytes), "little"))?;
-        if negative {
+        let magnitude = int_method(py, &FROM_BYTES, "from_bytes")?
+            .call1((magnitude_bytes(py, &self.0)?, pyo3::intern!(py, "little")))?;
+        if self.0.is_negative() {
             magnitude.neg()
         } else {
             Ok(magnitude)
@@ -118,12 +235,64 @@ impl<'py> IntoPyObject<'py> for BigInt {
 /// A dyadic interval as the tuple `(lo, hi, bits)`.
 struct PyBinInterval(BinInterval);
 
+impl PyBinInterval {
+    /// The bits of the longest number of a kernel at precision `bits` on this interval, for
+    /// `run`: its scale counts too, as that of a tiny divisor is in the quotient.
+    fn size(&self, bits: i64) -> u64 {
+        self.ends().max(self.0.bits()).max(bits.unsigned_abs())
+    }
+
+    /// The bits of the longer end.
+    fn ends(&self) -> u64 {
+        self.0.lo().bit_length().max(self.0.hi().bit_length())
+    }
+
+    /// A power of two above `|x|` for every `x` of the interval, or `2^63`.
+    fn bound(&self) -> u64 {
+        1 << self.ends().saturating_sub(self.0.bits()).min(63)
+    }
+}
+
+/// `hi - lo` for ends of 128 bits or more, `first` being the value of `lo`, when it fits in `i64`:
+/// a difference costs less than the bytes of `hi`. `None` too for anything but an exact `int`,
+/// whose subtraction could be another one.
+fn short_width(lo: &Bound<'_, PyAny>, hi: &Bound<'_, PyAny>, first: &Int) -> PyResult<Option<i64>> {
+    if first.magnitude_limbs().len() <= 2
+        || !lo.is_exact_instance_of::<PyInt>()
+        || !hi.is_exact_instance_of::<PyInt>()
+    {
+        return Ok(None);
+    }
+    let width = hi.sub(lo)?;
+    let bits: u64 = width
+        .call_method0(pyo3::intern!(lo.py(), "bit_length"))?
+        .extract()?;
+    Ok(if bits < 64 {
+        Some(width.extract()?)
+    } else {
+        None
+    })
+}
+
 impl<'a, 'py> FromPyObject<'a, 'py> for PyBinInterval {
     type Error = PyErr;
 
     fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        let (lo, hi, bits): (BigInt, BigInt, i64) = obj.extract()?;
-        BinInterval::new(lo.0, hi.0, bits)
+        type Any<'py> = Bound<'py, PyAny>;
+        let (lo, hi, bits): (Any<'py>, Any<'py>, Any<'py>) = obj.extract()?;
+        let bits = bits.extract::<i64>();
+        // From 64 bits on, only the ends next to zero fit in `i64`.
+        let mut small = bits.as_ref().is_ok_and(|&bits| bits < 64);
+        let first = read_int(&lo, &mut small)?;
+        let second = if hi.is(&lo) {
+            first.clone() // a point, as `iv_from_int` builds it
+        } else {
+            match short_width(&lo, &hi, &first)? {
+                Some(width) => &first + Int::from(width),
+                None => read_int(&hi, &mut small)?,
+            }
+        };
+        BinInterval::new(first, second, bits?)
             .map(PyBinInterval)
             .map_err(to_py_err)
     }
@@ -136,7 +305,15 @@ impl<'py> IntoPyObject<'py> for PyBinInterval {
 
     fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let (lo, hi, bits) = self.0.into_parts();
-        (BigInt(lo), BigInt(hi), bits).into_pyobject(py)
+        // The ends are seldom more than a few units apart, and a sum costs less than the bytes.
+        let width = (&hi - &lo).to_i64();
+        let lo = BigInt(lo).into_pyobject(py)?;
+        let hi = match width {
+            Some(0) => lo.clone(),
+            Some(width) => lo.add(width)?,
+            None => BigInt(hi).into_pyobject(py)?,
+        };
+        (lo, hi, bits).into_pyobject(py)
     }
 }
 
@@ -147,8 +324,9 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyRational {
     type Error = PyErr;
 
     fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        let (num, den): (BigInt, BigInt) = obj.extract()?;
-        Rational::new(num.0, den.0)
+        let (num, den): (Bound<'py, PyAny>, Bound<'py, PyAny>) = obj.extract()?;
+        let mut small = true;
+        Rational::new(read_int(&num, &mut small)?, read_int(&den, &mut small)?)
             .map(PyRational)
             .map_err(to_py_err)
     }
@@ -172,9 +350,15 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyExactInterval {
     type Error = PyErr;
 
     fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        let (lo_num, lo_den, hi_num, hi_den): (BigInt, BigInt, BigInt, BigInt) = obj.extract()?;
-        let lo = Rational::new(lo_num.0, lo_den.0).map_err(to_py_err)?;
-        let hi = Rational::new(hi_num.0, hi_den.0).map_err(to_py_err)?;
+        type Any<'py> = Bound<'py, PyAny>;
+        let ends: (Any<'py>, Any<'py>, Any<'py>, Any<'py>) = obj.extract()?;
+        let mut small = true;
+        let lo_num = read_int(&ends.0, &mut small)?;
+        let lo_den = read_int(&ends.1, &mut small)?;
+        let hi_num = read_int(&ends.2, &mut small)?;
+        let hi_den = read_int(&ends.3, &mut small)?;
+        let lo = Rational::new(lo_num, lo_den).map_err(to_py_err)?;
+        let hi = Rational::new(hi_num, hi_den).map_err(to_py_err)?;
         ExactInterval::new(lo, hi)
             .map(PyExactInterval)
             .map_err(to_py_err)
@@ -256,34 +440,63 @@ fn champernowne_digits(py: Python<'_>, n_digits: usize, base: u32) -> PyResult<B
 #[pyfunction]
 #[pyo3(signature = (n, shift, /))]
 fn rshift_floor(py: Python<'_>, n: BigInt, shift: i64) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::rshift_floor(&n.0, shift))
-        .map(BigInt)
-        .map_err(to_py_err)
+    run(py, n.0.bit_length(), || {
+        bin_interval::rshift_floor(&n.0, shift)
+    })
+    .map(BigInt)
+    .map_err(to_py_err)
 }
 
 /// `ceil(n / 2**shift)` for `shift >= 0`.
 #[pyfunction]
 #[pyo3(signature = (n, shift, /))]
 fn rshift_ceil(py: Python<'_>, n: BigInt, shift: i64) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::rshift_ceil(&n.0, shift))
-        .map(BigInt)
-        .map_err(to_py_err)
+    run(py, n.0.bit_length(), || {
+        bin_interval::rshift_ceil(&n.0, shift)
+    })
+    .map(BigInt)
+    .map_err(to_py_err)
+}
+
+/// A quotient of `num` by `den`, which `ceexp` asks for only from thousands of bits on: the
+/// size of `num` is read first, and that of `den` only after a long `num`.
+fn divide(
+    num: &Bound<'_, PyInt>,
+    den: &Bound<'_, PyInt>,
+    kernel: fn(&Int, &Int) -> Result<Int, KernelError>,
+) -> PyResult<BigInt> {
+    let (py, mut small) = (num.py(), false);
+    let (num, den) = (read_int(num, &mut small)?, read_int(den, &mut small)?);
+    run(py, num.bit_length().max(den.bit_length()), || {
+        kernel(&num, &den)
+    })
+    .map(BigInt)
+    .map_err(to_py_err)
 }
 
 /// `floor(num / den)` for `den != 0`.
 #[pyfunction]
 #[pyo3(signature = (num, den, /))]
-fn div_floor(py: Python<'_>, num: BigInt, den: BigInt) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::div_floor(&num.0, &den.0))
-        .map(BigInt)
-        .map_err(to_py_err)
+fn div_floor(num: &Bound<'_, PyInt>, den: &Bound<'_, PyInt>) -> PyResult<BigInt> {
+    divide(num, den, bin_interval::div_floor)
 }
 
 /// `ceil(num / den)` for `den != 0`.
 #[pyfunction]
 #[pyo3(signature = (num, den, /))]
-fn div_ceil(py: Python<'_>, num: BigInt, den: BigInt) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::div_ceil(&num.0, &den.0))
+fn div_ceil(num: &Bound<'_, PyInt>, den: &Bound<'_, PyInt>) -> PyResult<BigInt> {
+    divide(num, den, bin_interval::div_ceil)
+}
+
+/// An integer root of `n`, which `ceexp` asks for from hundreds of bits on for `k = 2`: the
+/// size of `n` is read first.
+fn root(
+    n: &Bound<'_, PyInt>,
+    k: i64,
+    kernel: fn(&Int, i64) -> Result<Int, KernelError>,
+) -> PyResult<BigInt> {
+    let (py, n) = (n.py(), read_int(n, &mut false)?);
+    run(py, n.bit_length(), || kernel(&n, k))
         .map(BigInt)
         .map_err(to_py_err)
 }
@@ -291,28 +504,28 @@ fn div_ceil(py: Python<'_>, num: BigInt, den: BigInt) -> PyResult<BigInt> {
 /// `floor(n ** (1/k))` for `n >= 0` and `k >= 1`.
 #[pyfunction]
 #[pyo3(signature = (n, k, /))]
-fn iroot_floor(py: Python<'_>, n: BigInt, k: i64) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::iroot_floor(&n.0, k))
-        .map(BigInt)
-        .map_err(to_py_err)
+fn iroot_floor(n: &Bound<'_, PyInt>, k: i64) -> PyResult<BigInt> {
+    root(n, k, bin_interval::iroot_floor)
 }
 
 /// `ceil(n ** (1/k))` for `n >= 0` and `k >= 1`.
 #[pyfunction]
 #[pyo3(signature = (n, k, /))]
-fn iroot_ceil(py: Python<'_>, n: BigInt, k: i64) -> PyResult<BigInt> {
-    py.detach(|| bin_interval::iroot_ceil(&n.0, k))
-        .map(BigInt)
-        .map_err(to_py_err)
+fn iroot_ceil(n: &Bound<'_, PyInt>, k: i64) -> PyResult<BigInt> {
+    root(n, k, bin_interval::iroot_ceil)
 }
 
 /// Exact enclosure of the integer `n` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (n, bits, /))]
 fn iv_from_int(py: Python<'_>, n: BigInt, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_from_int(&n.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(
+        py,
+        n.0.bit_length().saturating_add(bits.unsigned_abs()),
+        || bin_interval::iv_from_int(&n.0, bits),
+    )
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Enclosure of `num / den` at precision `bits`.
@@ -324,16 +537,20 @@ fn iv_from_rational(
     den: BigInt,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_from_rational(&num.0, &den.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    let terms = num.0.bit_length().max(den.0.bit_length());
+    let size = terms.saturating_add(bits.unsigned_abs());
+    run(py, size, || {
+        bin_interval::iv_from_rational(&num.0, &den.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward rescaling of `iv` to `bits` fractional bits.
 #[pyfunction]
 #[pyo3(signature = (iv, bits, /))]
 fn iv_rescale(py: Python<'_>, iv: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_rescale(&iv.0, bits))
+    run(py, iv.size(bits), || bin_interval::iv_rescale(&iv.0, bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -342,14 +559,14 @@ fn iv_rescale(py: Python<'_>, iv: PyBinInterval, bits: i64) -> PyResult<PyBinInt
 #[pyfunction]
 #[pyo3(signature = (iv, /))]
 fn iv_neg(py: Python<'_>, iv: PyBinInterval) -> PyBinInterval {
-    PyBinInterval(py.detach(|| bin_interval::iv_neg(&iv.0)))
+    PyBinInterval(run(py, iv.size(0), || bin_interval::iv_neg(&iv.0)))
 }
 
 /// Exact enclosure of `|x|`.
 #[pyfunction]
 #[pyo3(signature = (iv, /))]
 fn iv_abs(py: Python<'_>, iv: PyBinInterval) -> PyBinInterval {
-    PyBinInterval(py.detach(|| bin_interval::iv_abs(&iv.0)))
+    PyBinInterval(run(py, iv.size(0), || bin_interval::iv_abs(&iv.0)))
 }
 
 /// Outward-rounded `a + b` at precision `bits`.
@@ -361,9 +578,11 @@ fn iv_add(
     b: PyBinInterval,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_add(&a.0, &b.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).max(b.size(bits)), || {
+        bin_interval::iv_add(&a.0, &b.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded `a - b` at precision `bits`.
@@ -375,9 +594,11 @@ fn iv_sub(
     b: PyBinInterval,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_sub(&a.0, &b.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).max(b.size(bits)), || {
+        bin_interval::iv_sub(&a.0, &b.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded `a * b` at precision `bits`.
@@ -389,9 +610,11 @@ fn iv_mul(
     b: PyBinInterval,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_mul(&a.0, &b.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).max(b.size(bits)), || {
+        bin_interval::iv_mul(&a.0, &b.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded `a / b` at precision `bits`; `b` must not contain zero.
@@ -403,25 +626,29 @@ fn iv_div(
     b: PyBinInterval,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_div(&a.0, &b.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).max(b.size(bits)), || {
+        bin_interval::iv_div(&a.0, &b.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded `a / d` for a positive integer `d`.
 #[pyfunction]
 #[pyo3(signature = (a, d, /))]
 fn iv_div_pos_int(py: Python<'_>, a: PyBinInterval, d: BigInt) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_div_pos_int(&a.0, &d.0))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(0).max(d.0.bit_length()), || {
+        bin_interval::iv_div_pos_int(&a.0, &d.0)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded square root of a non-negative interval.
 #[pyfunction]
 #[pyo3(signature = (a, bits, /))]
 fn iv_sqrt(py: Python<'_>, a: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_sqrt(&a.0, bits))
+    run(py, a.size(bits), || bin_interval::iv_sqrt(&a.0, bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -430,18 +657,22 @@ fn iv_sqrt(py: Python<'_>, a: PyBinInterval, bits: i64) -> PyResult<PyBinInterva
 #[pyfunction]
 #[pyo3(signature = (a, n, bits, /))]
 fn iv_nth_root(py: Python<'_>, a: PyBinInterval, n: i64, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_nth_root(&a.0, n, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).saturating_mul(n.unsigned_abs()), || {
+        bin_interval::iv_nth_root(&a.0, n, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward-rounded integer power `a ** exp` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (a, exp, bits, /))]
 fn iv_pow_int(py: Python<'_>, a: PyBinInterval, exp: i64, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| bin_interval::iv_pow_int(&a.0, exp, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, a.size(bits).saturating_mul(exp.unsigned_abs()), || {
+        bin_interval::iv_pow_int(&a.0, exp, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Outward decimal bounds with `digits` places: `(lo_str, hi_str, exact_match)`.
@@ -452,8 +683,10 @@ fn iv_to_decimal_bounds(
     iv: PyBinInterval,
     digits: i64,
 ) -> PyResult<(String, String, bool)> {
-    py.detach(|| bin_interval::iv_to_decimal_bounds(&iv.0, digits))
-        .map_err(to_py_err)
+    run(py, iv.size(digits.saturating_mul(4)), || {
+        bin_interval::iv_to_decimal_bounds(&iv.0, digits)
+    })
+    .map_err(to_py_err)
 }
 
 /// Decimal bounds under `rounding` (`truncate`, `floor`, `ceil` or `nearest`).
@@ -479,8 +712,10 @@ fn iv_to_decimal_rounded(
             "unsupported rounding mode: {shown}"
         )));
     };
-    py.detach(|| bin_interval::iv_to_decimal_rounded(&iv.0, digits, mode))
-        .map_err(to_py_err)
+    run(py, iv.size(digits.saturating_mul(4)), || {
+        bin_interval::iv_to_decimal_rounded(&iv.0, digits, mode)
+    })
+    .map_err(to_py_err)
 }
 
 // ---------------------------------------------------------------------------
@@ -637,14 +872,9 @@ type CylinderKernel = fn(&[Int]) -> Result<(Rational, Rational), KernelError>;
 /// `(frozen, negative, integer_part, digits, next_digits)`, as `predict_decimal` returns it.
 type PredictionTuple = (bool, bool, BigInt, String, Option<(u8, u8)>);
 
-fn cylinder(
-    py: Python<'_>,
-    terms: Vec<BigInt>,
-    kernel: CylinderKernel,
-) -> PyResult<PyExactInterval> {
-    let terms: Vec<Int> = terms.into_iter().map(|t| t.0).collect();
+fn cylinder(py: Python<'_>, terms: Ints, kernel: CylinderKernel) -> PyResult<PyExactInterval> {
     py.detach(|| {
-        let (lo, hi) = kernel(&terms)?;
+        let (lo, hi) = kernel(&terms.0)?;
         ExactInterval::new(lo, hi)
     })
     .map(PyExactInterval)
@@ -654,28 +884,28 @@ fn cylinder(
 /// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of an Engel prefix.
 #[pyfunction]
 #[pyo3(signature = (terms, /))]
-fn cylinder_engel(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+fn cylinder_engel(py: Python<'_>, terms: Ints) -> PyResult<PyExactInterval> {
     cylinder(py, terms, decimal_predict::cylinder_engel)
 }
 
 /// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a Pierce prefix.
 #[pyfunction]
 #[pyo3(signature = (terms, /))]
-fn cylinder_pierce(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+fn cylinder_pierce(py: Python<'_>, terms: Ints) -> PyResult<PyExactInterval> {
     cylinder(py, terms, decimal_predict::cylinder_pierce)
 }
 
 /// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a continued-fraction prefix.
 #[pyfunction]
 #[pyo3(signature = (terms, /))]
-fn cylinder_cf(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+fn cylinder_cf(py: Python<'_>, terms: Ints) -> PyResult<PyExactInterval> {
     cylinder(py, terms, decimal_predict::cylinder_cf)
 }
 
 /// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a Lüroth prefix.
 #[pyfunction]
 #[pyo3(signature = (terms, /))]
-fn cylinder_luroth(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+fn cylinder_luroth(py: Python<'_>, terms: Ints) -> PyResult<PyExactInterval> {
     cylinder(py, terms, decimal_predict::cylinder_luroth)
 }
 
@@ -711,7 +941,7 @@ fn predict_decimal(
 #[pyfunction]
 #[pyo3(signature = (bits, /))]
 fn pi_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| constants::pi_interval(bits))
+    run(py, bits.unsigned_abs(), || constants::pi_interval(bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -720,7 +950,7 @@ fn pi_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
 #[pyfunction]
 #[pyo3(signature = (bits, /))]
 fn e_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| constants::e_interval(bits))
+    run(py, bits.unsigned_abs(), || constants::e_interval(bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -729,7 +959,7 @@ fn e_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
 #[pyfunction]
 #[pyo3(signature = (bits, /))]
 fn ln2_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| constants::ln2_interval(bits))
+    run(py, bits.unsigned_abs(), || constants::ln2_interval(bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -738,7 +968,9 @@ fn ln2_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn exp_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| constants::exp_interval(&x.0, bits))
+    // `exp(x)` has fewer than `2 |x|` bits before the point.
+    let size = x.size(bits).saturating_add(x.bound().saturating_mul(2));
+    run(py, size, || constants::exp_interval(&x.0, bits))
         .map(PyBinInterval)
         .map_err(to_py_err)
 }
@@ -747,18 +979,22 @@ fn exp_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinIn
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn ln_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| transcendentals::ln_interval(&x.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, x.size(bits), || {
+        transcendentals::ln_interval(&x.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Optimal enclosure of `atan(x)` at precision `bits`.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn atan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| transcendentals::atan_interval(&x.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, x.size(bits), || {
+        transcendentals::atan_interval(&x.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Optimal enclosures of `(sin x, cos x)` at precision `bits`.
@@ -769,18 +1005,22 @@ fn sin_cos_interval(
     x: PyBinInterval,
     bits: i64,
 ) -> PyResult<(PyBinInterval, PyBinInterval)> {
-    py.detach(|| transcendentals::sin_cos_interval(&x.0, bits))
-        .map(|(s, c)| (PyBinInterval(s), PyBinInterval(c)))
-        .map_err(to_py_err)
+    run(py, x.size(bits), || {
+        transcendentals::sin_cos_interval(&x.0, bits)
+    })
+    .map(|(s, c)| (PyBinInterval(s), PyBinInterval(c)))
+    .map_err(to_py_err)
 }
 
 /// Optimal enclosure of `tan(x)` at precision `bits`; `ZeroDivisionError` if `x` holds a pole.
 #[pyfunction]
 #[pyo3(signature = (x, bits, /))]
 fn tan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
-    py.detach(|| transcendentals::tan_interval(&x.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    run(py, x.size(bits), || {
+        transcendentals::tan_interval(&x.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 /// Optimal enclosure of `x^y` at precision `bits`, for `x > 0`.
@@ -792,9 +1032,13 @@ fn pow_real_interval(
     y: PyBinInterval,
     bits: i64,
 ) -> PyResult<PyBinInterval> {
-    py.detach(|| transcendentals::pow_real_interval(&x.0, &y.0, bits))
-        .map(PyBinInterval)
-        .map_err(to_py_err)
+    // `x^y` has at most `|y log2(x)|` bits before the point, and `|log2(x)| <= x.size(0)`.
+    let size = x.size(bits).max(y.size(bits)).saturating_mul(y.bound());
+    run(py, size, || {
+        transcendentals::pow_real_interval(&x.0, &y.0, bits)
+    })
+    .map(PyBinInterval)
+    .map_err(to_py_err)
 }
 
 // Contract version 5: certified expansions (ceexp.expansions, ceexp.oppenheim)
@@ -933,8 +1177,7 @@ fn oppenheim_interval_certifier(
 #[pyfunction]
 #[pyo3(signature = (n, /))]
 fn is_probable_prime(py: Python<'_>, n: BigInt) -> PyResult<bool> {
-    py.detach(|| residue::is_probable_prime(&n.0))
-        .map_err(to_py_err)
+    run(py, modular(&n.0), || residue::is_probable_prime(&n.0)).map_err(to_py_err)
 }
 
 /// The distinct prime factors of `n >= 1` in increasing order, as the set of
@@ -960,9 +1203,11 @@ fn multiplicative_order(py: Python<'_>, a: BigInt, p: BigInt) -> PyResult<BigInt
 #[pyfunction]
 #[pyo3(signature = (a, p, /))]
 fn legendre_symbol(py: Python<'_>, a: BigInt, p: BigInt) -> PyResult<BigInt> {
-    py.detach(|| residue::legendre(&a.0, &p.0))
-        .map(BigInt)
-        .map_err(to_py_err)
+    run(py, modular(&p.0).max(a.0.bit_length()), || {
+        residue::legendre(&a.0, &p.0)
+    })
+    .map(BigInt)
+    .map_err(to_py_err)
 }
 
 /// The cumulative digit counts and the residues `base^d mod p` of the base-`base`
@@ -984,7 +1229,7 @@ fn concatenation_residues(
 #[pyo3(signature = (values, base, model, guard_bits, root_order, /))]
 fn root_chain(
     py: Python<'_>,
-    values: Vec<BigInt>,
+    values: Ints,
     base: BigInt,
     model: &str,
     guard_bits: u64,
@@ -995,8 +1240,7 @@ fn root_chain(
         "B" => rootchains::Model::B,
         _ => return Err(PyValueError::new_err("model must be 'A' or 'B'")),
     };
-    let values: Vec<Int> = values.into_iter().map(|v| v.0).collect();
-    py.detach(|| rootchains::root_chain(&values, &base.0, model, guard_bits, root_order))
+    py.detach(|| rootchains::root_chain(&values.0, &base.0, model, guard_bits, root_order))
         .map(|(carries, remainders)| (terms_list(carries), remainders))
         .map_err(to_py_err)
 }
@@ -1089,24 +1333,19 @@ fn rational_series(
 
 /// Coefficients in ascending powers, with no trailing zero (the form of
 /// `IntPolynomial.coeffs`).
-fn polynomial(coeffs: Vec<BigInt>) -> PyResult<Vec<Int>> {
-    if coeffs.last().is_some_and(|c| c.0.is_zero()) {
+fn polynomial(Ints(coeffs): Ints) -> PyResult<Vec<Int>> {
+    if coeffs.last().is_some_and(Int::is_zero) {
         return Err(PyValueError::new_err(
             "coefficients must not end with a zero",
         ));
     }
-    Ok(coeffs.into_iter().map(|c| c.0).collect())
+    Ok(coeffs)
 }
 
 /// The pseudo-remainder of `a` by `b`, as `ceexp.algebraic.IntPolynomial.pseudo_rem`.
 #[pyfunction]
 #[pyo3(signature = (a, b, preserve_sign, /))]
-fn poly_pseudo_rem(
-    py: Python<'_>,
-    a: Vec<BigInt>,
-    b: Vec<BigInt>,
-    preserve_sign: bool,
-) -> PyResult<Vec<BigInt>> {
+fn poly_pseudo_rem(py: Python<'_>, a: Ints, b: Ints, preserve_sign: bool) -> PyResult<Vec<BigInt>> {
     let (a, b) = (polynomial(a)?, polynomial(b)?);
     py.detach(|| algebraic::pseudo_rem(&a, &b, preserve_sign))
         .map(terms_list)
@@ -1116,7 +1355,7 @@ fn poly_pseudo_rem(
 /// The exact quotient `a / b` in `Z[x]`, as `ceexp.algebraic.IntPolynomial.exact_div`.
 #[pyfunction]
 #[pyo3(signature = (a, b, /))]
-fn poly_exact_div(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+fn poly_exact_div(py: Python<'_>, a: Ints, b: Ints) -> PyResult<Vec<BigInt>> {
     let (a, b) = (polynomial(a)?, polynomial(b)?);
     py.detach(|| algebraic::exact_div(&a, &b))
         .map(terms_list)
@@ -1126,7 +1365,7 @@ fn poly_exact_div(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Ve
 /// The content-preserving gcd of `a` and `b`, as `ceexp.algebraic.IntPolynomial.gcd`.
 #[pyfunction]
 #[pyo3(signature = (a, b, /))]
-fn poly_gcd(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+fn poly_gcd(py: Python<'_>, a: Ints, b: Ints) -> PyResult<Vec<BigInt>> {
     let (a, b) = (polynomial(a)?, polynomial(b)?);
     py.detach(|| algebraic::poly_gcd(&a, &b))
         .map(terms_list)
@@ -1137,7 +1376,7 @@ fn poly_gcd(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Vec<BigI
 /// `ceexp.algebraic.IntPolynomial.square_free_part`.
 #[pyfunction]
 #[pyo3(signature = (p, /))]
-fn poly_square_free_part(py: Python<'_>, p: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+fn poly_square_free_part(py: Python<'_>, p: Ints) -> PyResult<Vec<BigInt>> {
     let p = polynomial(p)?;
     py.detach(|| algebraic::square_free_part(&p))
         .map(terms_list)
@@ -1147,7 +1386,7 @@ fn poly_square_free_part(py: Python<'_>, p: Vec<BigInt>) -> PyResult<Vec<BigInt>
 /// The Sturm sequence of `p`, as `ceexp.algebraic.sturm_sequence`.
 #[pyfunction]
 #[pyo3(signature = (p, square_free, /))]
-fn sturm_sequence(py: Python<'_>, p: Vec<BigInt>, square_free: bool) -> PyResult<Vec<Vec<BigInt>>> {
+fn sturm_sequence(py: Python<'_>, p: Ints, square_free: bool) -> PyResult<Vec<Vec<BigInt>>> {
     let p = polynomial(p)?;
     py.detach(|| algebraic::sturm_sequence(&p, square_free))
         .map(|seq| seq.into_iter().map(terms_list).collect())
@@ -1158,7 +1397,7 @@ fn sturm_sequence(py: Python<'_>, p: Vec<BigInt>, square_free: bool) -> PyResult
 /// `ceexp.algebraic.sturm_variations_at`.
 #[pyfunction]
 #[pyo3(signature = (seq, x, /))]
-fn sturm_variations(py: Python<'_>, seq: Vec<Vec<BigInt>>, x: PyRational) -> PyResult<u64> {
+fn sturm_variations(py: Python<'_>, seq: Vec<Ints>, x: PyRational) -> PyResult<u64> {
     let seq = seq
         .into_iter()
         .map(polynomial)
@@ -1173,7 +1412,7 @@ fn sturm_variations(py: Python<'_>, seq: Vec<Vec<BigInt>>, x: PyRational) -> PyR
 #[pyo3(signature = (p_sf, a, b, /))]
 fn isolate_roots(
     py: Python<'_>,
-    p_sf: Vec<BigInt>,
+    p_sf: Ints,
     a: PyRational,
     b: PyRational,
 ) -> PyResult<Vec<(PyRational, PyRational)>> {
@@ -1207,7 +1446,7 @@ fn simplest_rational_between(
 #[pyo3(signature = (coeffs, lo, hi, width_target, max_steps, check_simplest, /))]
 fn root_bisect(
     py: Python<'_>,
-    coeffs: Vec<BigInt>,
+    coeffs: Ints,
     lo: PyRational,
     hi: PyRational,
     width_target: Option<PyRational>,
@@ -1519,13 +1758,10 @@ impl PyRecurrenceStream {
 /// `iter_linear_recurrence` and `iter_kbonacci`.
 #[pyfunction]
 #[pyo3(signature = (coeffs, init, /))]
-fn recurrence_stream(coeffs: Vec<BigInt>, init: Vec<BigInt>) -> PyResult<PyRecurrenceStream> {
-    generators::RecurrenceStream::new(
-        coeffs.into_iter().map(|c| c.0).collect(),
-        init.into_iter().map(|v| v.0).collect(),
-    )
-    .map(|stream| PyRecurrenceStream(Mutex::new(Fused::new(stream))))
-    .map_err(to_py_err)
+fn recurrence_stream(coeffs: Ints, init: Ints) -> PyResult<PyRecurrenceStream> {
+    generators::RecurrenceStream::new(coeffs.0, init.0)
+        .map(|stream| PyRecurrenceStream(Mutex::new(Fused::new(stream))))
+        .map_err(to_py_err)
 }
 
 /// The numerators `m` in `[1, base^k - 1]` irreducible in `D_k x D_k`.
@@ -1748,22 +1984,21 @@ fn power_residue_window(
 #[pyfunction]
 #[pyo3(signature = (n, /))]
 fn rad(py: Python<'_>, n: u64) -> PyResult<u64> {
-    py.detach(|| operators::rad(n)).map_err(to_py_err)
+    run(py, factored(n), || operators::rad(n)).map_err(to_py_err)
 }
 
 /// `rad(a * b)` for `a, b >= 1`, as `lcm(rad(a), rad(b))`.
 #[pyfunction]
 #[pyo3(signature = (a, b, /))]
 fn rad_lcm(py: Python<'_>, a: u64, b: u64) -> PyResult<u128> {
-    py.detach(|| operators::rad_lcm(a, b)).map_err(to_py_err)
+    run(py, factored(a.max(b)), || operators::rad_lcm(a, b)).map_err(to_py_err)
 }
 
 /// `base**n % n` for `n >= 1`.
 #[pyfunction]
 #[pyo3(signature = (n, base, /))]
 fn power_residue(py: Python<'_>, n: u64, base: u64) -> PyResult<u64> {
-    py.detach(|| operators::power_residue(n, base))
-        .map_err(to_py_err)
+    run(py, 0, || operators::power_residue(n, base)).map_err(to_py_err)
 }
 
 /// The digits of the integer `n >= 0` in `base` (2 to 36), letters in upper case.
@@ -1773,7 +2008,7 @@ fn format_in_base(py: Python<'_>, n: BigInt, base: u8) -> PyResult<String> {
     if n.0.is_negative() {
         return Err(PyValueError::new_err("n must be non-negative"));
     }
-    py.detach(|| match n.0.to_u64() {
+    run(py, n.0.bit_length(), || match n.0.to_u64() {
         Some(small) => operators::format_in_base(small, u64::from(base)),
         None => n.0.to_radix_upper(base).ok_or(KernelError::InvalidArgument(
             "base must be between 2 and 36",
@@ -2260,30 +2495,13 @@ fn terms_ascii<'py>(
 /// body.
 const DECODE_RUN: usize = 1 << 16;
 
-/// A term of `encode_ceexp_terms`, or `None` when it is not exactly an `int`. `small` says
-/// whether the term before it fitted in `i64`: after a larger one the bit length is read
-/// first, so runs of large terms (Engel, Pierce) cost no failed `i64` conversion, which
-/// raises a Python exception.
+/// A term of `encode_ceexp_terms`, or `None` when it is not exactly an `int`. `small` is that
+/// of `read_int`: runs of large terms (Engel, Pierce) cost no failed `i64` conversion.
 fn read_term(term: &Bound<'_, PyAny>, small: &mut bool) -> PyResult<Option<Int>> {
     if !term.is_exact_instance_of::<PyInt>() {
         return Ok(None);
     }
-    if *small {
-        if let Ok(value) = term.extract::<i64>() {
-            return Ok(Some(Int::from(value)));
-        }
-    }
-    let bits: u64 = term
-        .call_method0(pyo3::intern!(term.py(), "bit_length"))?
-        .extract()?;
-    *small = bits < 64;
-    if *small {
-        return Ok(Some(Int::from(term.extract::<i64>()?)));
-    }
-    if bits > MAX_BITS {
-        return Err(to_py_err(KernelError::TooLarge));
-    }
-    large_int(term.cast::<PyInt>()?, bits).map(Some)
+    read_int(term, small).map(Some)
 }
 
 /// Writes the `len` terms that `get` reads into `encoder`: false when a term is not

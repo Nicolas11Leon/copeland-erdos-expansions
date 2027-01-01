@@ -9,9 +9,9 @@ same enclosures (see ``ceexp.compute.constants``).
 
 from __future__ import annotations
 
+from ceexp import _backend
 from ceexp.compute import _elementary
-from ceexp.compute.constants import _native_ends, _native_interval
-from ceexp.compute.interval_ops import BinInterval
+from ceexp.compute.interval_ops import _I64_MAX, BinInterval, _native_interval, _native_iv
 
 __all__ = [
     "atan_interval",
@@ -51,7 +51,8 @@ def atan_interval(x: BinInterval, bits: int) -> BinInterval:
 
 def sin_cos_interval(x: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]:
     """Return the optimal enclosures of ``sin(x)`` and ``cos(x)`` at scale ``bits``, from one evaluation."""
-    native = _native_ends("sin_cos_interval", bits, x)
+    ends = _native_iv(x) if type(bits) is int and 0 <= bits <= _I64_MAX else None
+    native = None if ends is None else _backend.call_native("sin_cos_interval", ends, bits)
     if native is not None:
         return BinInterval(*native[0]), BinInterval(*native[1])
     _check(bits)
@@ -80,7 +81,8 @@ def tan_interval(x: BinInterval, bits: int) -> BinInterval:
 
 def pow_real_interval(x: BinInterval, y: BinInterval, bits: int) -> BinInterval:
     """Return the optimal enclosure of ``x**y`` at scale ``bits``, for ``x > 0``."""
-    native = _native_interval("pow_real_interval", bits, x, y)
+    exponent = _native_iv(y)
+    native = None if exponent is None else _native_interval("pow_real_interval", bits, x, exponent)
     if native is not None:
         return native
     if x.lo <= 0:

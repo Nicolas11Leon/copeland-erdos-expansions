@@ -10,14 +10,13 @@ When the optional Rust kernels of ``ceexp-core`` are active, ``pi_interval``,
 from __future__ import annotations
 
 from fractions import Fraction
-from typing import Any
 
 from ceexp import _backend
 from ceexp.compute import _elementary
 from ceexp.compute.interval_ops import (
     BinInterval,
-    _native_bits,
-    _native_iv,
+    _I64_MAX,
+    _native_interval,
     div_ceil,
     div_floor,
     iv_div,
@@ -52,17 +51,11 @@ _CHUD_BITS_PER_TERM = 47
 # messages stay those of Python.
 
 
-def _native_ends(name: str, bits: int, *intervals: BinInterval) -> Any:
-    """What the native kernel ``name`` returns for ``intervals`` at scale ``bits``, or None to run Python."""
-    if not _native_bits(bits):
+def _native_constant(name: str, bits: int) -> BinInterval | None:
+    """The enclosure of the native kernel ``name`` at scale ``bits``, or None to run Python."""
+    if type(bits) is not int or not 0 <= bits <= _I64_MAX:
         return None
-    ends = [_native_iv(x) for x in intervals]
-    return None if None in ends else _backend.call_native(name, *ends, bits)
-
-
-def _native_interval(name: str, bits: int, *intervals: BinInterval) -> BinInterval | None:
-    """``_native_ends`` as a ``BinInterval``."""
-    out = _native_ends(name, bits, *intervals)
+    out = _backend.call_native(name, bits)
     return None if out is None else BinInterval(*out)
 
 
@@ -87,7 +80,7 @@ def _chudnovsky_bs(a: int, b: int) -> tuple[int, int, int]:
 
 def pi_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing pi at precision ``bits``."""
-    native = _native_interval("pi_interval", bits)
+    native = _native_constant("pi_interval", bits)
     if native is not None:
         return native
     if bits < 0:
@@ -133,7 +126,7 @@ def _e_bs(a: int, b: int) -> tuple[int, int]:
 
 def e_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing Euler's number e."""
-    native = _native_interval("e_interval", bits)
+    native = _native_constant("e_interval", bits)
     if native is not None:
         return native
     if bits < 0:
@@ -176,7 +169,7 @@ def _ln2_bs(a: int, b: int) -> tuple[int, int, int]:
 
 def ln2_interval(bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing ln(2) = 2 * artanh(1/3)."""
-    native = _native_interval("ln2_interval", bits)
+    native = _native_constant("ln2_interval", bits)
     if native is not None:
         return native
     if bits < 0:

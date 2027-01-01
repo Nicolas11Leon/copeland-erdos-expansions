@@ -25,7 +25,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 
 1. **Python validates.** The public function keeps its argument checks, its results and its exception messages. It forwards to Rust only arguments inside the native domain: exact `int` values (not `bool`), plus the bounds that each version lists (for version 1, bases from 2 to 256 and sizes up to `2**40`). From version 3 on, the interval functions also forward only above measured operand sizes. Everything else takes the unchanged Python path.
 2. **Python decides the errors.** From version 3 on, a forwarded call whose kernel raises runs the Python path instead (`call_native`). An argument that Python rejects therefore raises the exception of the Python code, with its message, whatever the kernel raised.
-3. **The GIL is released** while a kernel runs (`Python::detach`).
+3. **The GIL is released** while a kernel runs (`Python::detach`), except by the kernels on a few short integers, which end in microseconds ([Crossing between Python and Rust](#crossing-between-python-and-rust)).
 4. **Never abort.**
    - The digit kernels reserve their output buffers with `try_reserve`. An allocation failure becomes `MemoryError`, and an argument outside the domain becomes `ValueError`.
    - The big-integer library cannot report a failed allocation: it aborts. So `ceexp_core::bigint` checks every operation that can grow a number by more than one bit (shifts, products, powers). It refuses, with `MemoryError`, any result that could exceed `MAX_BITS = 2**32` bits (512 MiB, about 1.29 billion decimal digits). Below that bound, a real out-of-memory still aborts the process.
@@ -33,6 +33,40 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 6. **Exactness.**
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
    - Kernels keep no global state that a result depends on. The one global object, the thread pool of version 9, only decides where a batch or a sum runs.
+
+### Crossing Between Python and Rust
+
+A call costs more than its kernel: the binding turns each Python `int` into an `Int` of Rust and back, and the wrapper builds the object of the result. Since 4.3.0 (#557) the crossing of an elementary function costs 1.5 to 2.1 µs at 64 bits instead of 3.2 to 5.4, on the i5-10300H of the measurements below. The code is the same for every kernel (`rust/ceexp_py/src/lib.rs`), and changes no value, exception or message.
+
+- **Reading an integer** (`read_int`). Up to 63 bits it goes through `i64`, up to 127 through `i128`, and past them as the bytes of `int.to_bytes`. The safe interface of PyO3 has no function that says whether an integer fits in `i64` without raising an exception, which costs more than all the rest. So the binding asks for `int.bit_length` first where a long integer is likely: after another long one in the same argument, in an interval at a scale of 64 bits or more, in the radicand of `iroot_*`, and in the dividend of `div_*`, which also decides how its divisor is read.
+- **Reading an interval.** Two ends that are one object are read once. From 129 bits on, the upper end is the lower one plus `hi - lo` when that difference has fewer than 64 bits. Only exact `int` take this way: a subclass may define another subtraction.
+- **Writing.** The limbs go straight into the `bytes` that `int.from_bytes` reads, and the upper end of an interval is the lower one plus the width, unless the width needs 64 bits or more.
+- **The object.** `BinInterval` writes its own `__init__`, with the checks and the signature of the one that `@dataclass(frozen=True)` generates, in two thirds of its time. Pure Python gains too: an operation on short intervals takes from 8 % (`iv_sqrt`) to 35 % (`iv_from_int`) less time.
+- **The GIL.** A kernel on a few integers (`rshift_*`, `div_*`, `iroot_*`, `iv_*`, the constants, the elementary functions, `is_probable_prime`, `legendre_symbol`, `rad`, `rad_lcm`, `power_residue` and `format_in_base`) keeps the GIL when no number has 1,024 bits or more, those of the result included, and releases it from there on (`run` and `RELEASE_BITS`). The slowest of those calls, ln 2 at 1,023 bits, takes 46 µs, and a thread that has given the GIL up may wait the switch interval of Python, 5 ms, to have it back: beside a thread that runs Python code, a call of `exp_interval` at 64 bits takes 5 µs, and took from 25 to 190 when it released the GIL, or 3 ms on a loaded machine. The kernels on sequences, and the streams, always release it.
+
+`tests/test_native_crossing.py` checks that integers, sequences and intervals cross unchanged next to every size where the reading or the writing changes, that subclasses of `int` cross by their value, the order of the errors, `BinInterval` as a dataclass, and which calls keep the GIL.
+
+Time of a public call after the change divided by its time before it, the computation included, on the i5-10300H. In a loop, `exp_interval` at 64 bits takes 2.2 µs a call, of which 0.6 are the computation. No kernel takes longer than before at any size from 16 to 65,536 bits, but for a division of integers of one word made on the native module itself, which takes 3 to 10 ns more, of 140: `ceexp` never forwards it.
+
+| Function | 16 bits | 64 | 256 | 1,024 | 4,096 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `exp_interval` | 0.70 | 0.45 | 0.55 | 0.72 | 0.93 |
+| `ln_interval` | 0.75 | 0.56 | 0.60 | 0.76 | 0.94 |
+| `sin_cos_interval` | 0.80 | 0.51 | 0.61 | 0.75 | 0.93 |
+| `tan_interval` | 0.76 | 0.50 | 0.58 | 0.76 | 0.94 |
+| `atan_interval` | 0.79 | 0.54 | 0.65 | 0.80 | 0.96 |
+| `pow_real_interval` | 0.80 | 0.50 | 0.63 | 0.80 | 0.96 |
+| `pi_interval` | 0.69 | 0.64 | 0.74 | 0.87 | 0.96 |
+| `iv_mul` | 0.87 | 0.85 | 0.87 | 0.57 | 0.81 |
+| `iv_div` | 0.82 | 0.84 | 0.86 | 0.62 | 0.83 |
+| `iv_sqrt` | 0.83 | 0.89 | 0.63 | 0.73 | 0.84 |
+| `iv_nth_root`, `n = 3` | 0.45 | 0.45 | 0.73 | 0.88 | 0.97 |
+| `iv_pow_int`, `exp = 7` | 0.16 | 0.21 | 0.74 | 0.80 | 0.91 |
+| `iv_from_rational` | 0.78 | 0.78 | 0.75 | 0.83 | 0.71 |
+| `iv_add` | 0.76 | 0.76 | 0.72 | 0.76 | 0.81 |
+| `div_floor`, `2n` by `n` bits | 0.74 | 0.80 | 0.80 | 0.95 | 0.87 |
+| `iroot_floor`, `k = 2` | 0.95 | 0.97 | 0.86 | 0.69 | 0.88 |
+| `iv_to_decimal_rounded` | 1.01 | 0.99 | 0.96 | 0.68 | 0.92 |
 
 ## Diagnostics
 
@@ -108,28 +142,32 @@ All measurements below come from `benchmarks/bench_native_dispatch.py` on an Int
 
 ### Dispatch of `interval_ops`
 
-A public function of `ceexp.compute.interval_ops` forwards a call when the native module is active, every interval argument is a `BinInterval` whose three fields are exact `int`, every parameter is an exact `int` that fits in a signed 64-bit integer, and the operands reach the size below. Under that size, crossing to Rust and back costs more than the kernel saves.
+A public function of `ceexp.compute.interval_ops` forwards a call when the native module is active, every interval argument is a `BinInterval` whose three fields are exact `int`, every parameter is an exact `int` that fits in a signed 64-bit integer, and the operands reach the size below. Under that size, crossing to Rust and back costs more than the kernel saves. The sizes are those of 4.3.0, measured again after the crossing became cheaper (#557).
 
 | Python function | Native kernel | Forwarded when | Speed-up at that size |
 | :--- | :--- | :--- | ---: |
-| `iv_mul(a, b, bits)` | `iv_mul` | `bits` ≥ 2,048 and both operands have ≥ 2,048 fractional bits | 2.1× |
-| `iv_div(a, b, bits)` | `iv_div` | `bits` ≥ 1,024 and the divisor has ≥ 1,024 fractional bits | 2.5× |
-| `iv_sqrt(a, bits)` | `iv_sqrt` | `bits` ≥ 1,024 | 2.2× |
-| `iv_nth_root(a, n, bits)` | `iv_nth_root` | `bits` ≥ 256 and `n` ≥ 3 (`n = 2` goes through `iv_sqrt`) | 2.3× (`n = 3`) |
-| `iv_pow_int(a, exp, bits)` | `iv_pow_int` | `bits` ≥ 256 and `exp` ≠ 0 | 2.6× (`exp = 7`) |
-| `iv_from_rational(num, den, bits)` | `iv_from_rational` | `bits` ≥ 2,048 | 1.6× (40-bit terms) |
-| `div_floor(num, den)`, `div_ceil(num, den)` | `div_floor`, `div_ceil` | both operands have ≥ 2,048 bits | 1.7× |
-| `iroot_floor(n, k)`, `iroot_ceil(n, k)` | `iroot_floor`, `iroot_ceil` | `n` has ≥ 2,048 bits (`k = 2`) or ≥ 256 bits (`k` ≥ 3) | 2.1× (`k = 2`), 1.9× (`k = 3`) |
-| `iv_to_decimal_bounds(iv, digits)` | `iv_to_decimal_bounds` | `digits` ≥ 600 | 1.8× |
-| `iv_to_decimal_rounded(iv, digits, rounding)` | `iv_to_decimal_rounded` | `digits` ≥ 600 and `rounding` is a `str` | 1.8× (`"nearest"`) |
+| `iv_mul(a, b, bits)` | `iv_mul` | `bits` ≥ 768 and both operands have ≥ 768 fractional bits | 1.5× |
+| `iv_div(a, b, bits)` | `iv_div` | `bits` ≥ 768 and the divisor has ≥ 768 fractional bits | 1.1× |
+| `iv_sqrt(a, bits)` | `iv_sqrt` | `bits` ≥ 192 | 1.2× |
+| `iv_nth_root(a, n, bits)` | `iv_nth_root` | `n` ≥ 3, at every size (`n = 2` goes through `iv_sqrt`) | 2.4× (`n = 3`, 16 bits) |
+| `iv_pow_int(a, exp, bits)` | `iv_pow_int` | `exp` ≠ 0, at every size | 2.2× to 5.3× (`exp` from 1 to 7, 16 bits) |
+| `iv_from_rational(num, den, bits)` | `iv_from_rational` | `bits` ≥ 2,048 | 1.1× (40-bit terms), 2.7× (4,096 by 2,048 bits) |
+| `div_floor(num, den)`, `div_ceil(num, den)` | `div_floor`, `div_ceil` | the divisor has over 30 bits and the division takes at least the work of 2,048 bits by 1,024 | 1.2× |
+| `iroot_floor(n, k)`, `iroot_ceil(n, k)` | `iroot_floor`, `iroot_ceil` | `n` has ≥ 512 bits (`k = 2`), and at every size from `k = 3` on | 1.2× (`k = 2`), 1.3× (`k = 3`, 16 bits) |
+| `iv_to_decimal_bounds(iv, digits)` | `iv_to_decimal_bounds` | `digits` ≥ 230 | 1.2× |
+| `iv_to_decimal_rounded(iv, digits, rounding)` | `iv_to_decimal_rounded` | `digits` ≥ 230 and `rounding` is a `str` | 1.2× (`"nearest"`) |
 
-One measured size below each threshold the speed-up is between 0.8× and 1.4×, except for roots of degree 3 or more and integer powers, where 256 bits is the smallest size measured. At 65,536 bits the kernels are between 3.7 and 29 times faster. Forwarding a little earlier or later changes only speed, never a result. Since 4.2.0 the decimal conversions, in Python and in Rust, scale the endpoints by `5^digits` and shift them by `bits − digits` instead of multiplying them by `10^digits` and shifting by `bits`, and write one text when the endpoints agree (#433). Their two rows were measured again then: 1.8× at 2,048 bits and 1.2× to 1.3× at 1,024 bits, so the threshold of 600 places stays (they read 2.1× and 1.7× before).
+One command measures the sizes: `benchmarks/bench_native_dispatch.py --part crossovers` times each public function with every call forwarded and with none, from 16 to 8,192 bits, the conversions, the `BinInterval` and the test of dispatch included. A size is the smallest one from which forwarding takes at most 0.9 of the time in Python in every case that it decides, there and at every larger size. The results are in `benchmarks/results/dispatch_x86_64.md`, and the CI job `calibrate (aarch64)` measures them on ARM. At 65,536 bits the kernels are between 3.5 and 53 times faster (`--part kernels`). Forwarding a little earlier or later changes only speed, never a result.
 
-**Linear operations stay in Python.** `iv_add`, `iv_sub`, `iv_neg`, `iv_abs`, `iv_rescale`, `iv_from_int`, `iv_div_pos_int`, `rshift_floor` and `rshift_ceil` never forward. Through Rust, `iv_add` is 5 to 11 times slower than in Python at every size from 256 to 65,536 bits, and `iv_rescale` 3 to 5 times slower, because converting the integers costs more than the operation. A product or quotient whose interval operand has few fractional bits (an exact integer, for instance) is linear too, and stays in Python.
+The integer quotients go by the work of the division. Python takes a step for each digit of 30 bits of the quotient, and a step costs as much as 512 bits of divisor plus the divisor itself. So `m` by `n` bits take a time proportional to `(n + 512) (m − n)`, and a call crosses when that is at least the one of 2,048 bits by 1,024. A divisor of a single digit has a faster loop, and stays in Python.
 
-**Nested calls.** Inside the Python code of one function, the other public functions forward on their own terms: the positive power behind a negative exponent, which works at `bits + 16`, or the square root behind `iv_nth_root(a, 2, bits)`.
+The decimal conversions, in Python and in Rust, scale the endpoints by `5^digits` and shift them by `bits − digits` instead of multiplying them by `10^digits` and shifting by `bits`, and write one text when the endpoints agree (#433).
 
-**Cost of the test.** Below the thresholds the test is a few type checks and integer comparisons. On 128-bit operands the public functions take the same time with and without `ceexp-core` loaded, within the 5 % noise of the measurement.
+**Linear operations stay in Python.** `iv_add`, `iv_sub`, `iv_neg`, `iv_abs`, `iv_rescale`, `iv_from_int`, `iv_div_pos_int`, `rshift_floor` and `rshift_ceil` never forward. Through Rust, `iv_add` is 2.6 to 6.7 times slower than in Python from 256 to 65,536 bits, and `iv_rescale` 1.6 to 3.2 times slower, because converting the integers costs more than the operation. A product or quotient whose interval operand has few fractional bits (an exact integer, for instance) is linear too, and stays in Python.
+
+**Nested calls.** Inside the Python code of one function, the other public functions forward on their own terms, such as the square root behind `iv_nth_root(a, 2, bits)`.
+
+**Cost of the test.** Below the sizes the test is a few type checks and integer comparisons. On 128-bit operands the public functions take the same time with and without `ceexp-core` loaded, within the noise of the measurement (`--part overhead`).
 
 **`gmpy2`.** No module of `ceexp.compute` uses `gmpy2`: they compute with CPython `int` whether it is installed or not. The thresholds therefore compare Rust with CPython `int`, and there is no `gmpy2` path to keep above a size ([ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md) §4).
 
@@ -148,26 +186,26 @@ There is no size threshold. The shortest Engel and continued-fraction cylinders 
 
 ### Rounding Modes
 
-`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. The two texts of `iv_to_decimal_bounds`, and of `iv_to_decimal_rounded` in `"truncate"`, are the endpoints truncated toward zero, digits rather than an enclosure: `[1/8, 1/8]` at two places gives `"0.12"` twice. The `"floor"` text of the lower endpoint and the `"ceil"` text of the upper one enclose the interval, and so do the two truncated texts of an interval with zero inside, which never agree. Since 4.2.0, `iv_to_decimal_enclosure(iv, digits)` returns that floor and that ceiling, the smallest interval of decimals with `digits` places that holds `iv`: `("0.12", "0.13")` for `[1/8, 1/8]` (#425). It stays in Python on every backend; its Rust kernel, `bin_interval::iv_to_decimal_enclosure`, has no twin in contract 14. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
+`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 230 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. The two texts of `iv_to_decimal_bounds`, and of `iv_to_decimal_rounded` in `"truncate"`, are the endpoints truncated toward zero, digits rather than an enclosure: `[1/8, 1/8]` at two places gives `"0.12"` twice. The `"floor"` text of the lower endpoint and the `"ceil"` text of the upper one enclose the interval, and so do the two truncated texts of an interval with zero inside, which never agree. Since 4.2.0, `iv_to_decimal_enclosure(iv, digits)` returns that floor and that ceiling, the smallest interval of decimals with `digits` places that holds `iv`: `("0.12", "0.13")` for `[1/8, 1/8]` (#425). It stays in Python on every backend; its Rust kernel, `bin_interval::iv_to_decimal_enclosure`, has no twin in contract 14. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
 
 ### What Stays in Python
 
-`NLPReal` (its graph, caches and adaptive loop) and `PrecisionContext`. With the arithmetic in Rust, `NLPReal.digits(n)` returns the same digits, with equal SHA-256 digests, in a fraction of the time. From 3,000 digits on, at least 96 % of each run is spent inside the kernels, so porting the graph could save at most the remaining 4 %:
+`NLPReal` (its graph, caches and adaptive loop) and `PrecisionContext`. With the arithmetic in Rust, `NLPReal.digits(n)` returns the same digits, with equal SHA-256 digests, in a fraction of the time. From about 1,220 digits on, a whole expression goes to Rust in one call ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md), digits on balls), and from 30,000 digits on, 99 % of each run is spent inside the kernels:
 
 | Expression | Digits | Pure Python | With the Rust kernels | Speed-up | Time inside the kernels |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `sqrt(2) + 3^(1/3)/7` | 30 | 52 µs | 51 µs | 1.0× | 0 % |
-| | 300 | 303 µs | 110 µs | 2.8× | 63 % |
-| | 3,000 | 12.3 ms | 0.92 ms | 13.4× | 96 % |
-| | 30,000 | 0.518 s | 29.1 ms | 17.8× | > 99.5 % |
-| | 300,000 | 25.5 s | 0.702 s | 36.2× | > 99.5 % |
-| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 30 | 90 µs | 88 µs | 1.0× | 0 % |
-| | 300 | 589 µs | 174 µs | 3.4× | 60 % |
-| | 3,000 | 23.5 ms | 1.82 ms | 12.9× | 96 % |
-| | 30,000 | 1.08 s | 50.1 ms | 21.5× | > 99.5 % |
-| | 300,000 | 42.7 s | 1.26 s | 34.0× | > 99.5 % |
+| `sqrt(2) + 3^(1/3)/7` | 30 | 40 µs | 34 µs | 1.2× | 45 % |
+| | 300 | 215 µs | 60 µs | 3.6× | 64 % |
+| | 3,000 | 8.6 ms | 0.29 ms | 30× | 86 % |
+| | 30,000 | 0.374 s | 6.2 ms | 61× | 99 % |
+| | 300,000 | 17.8 s | 0.125 s | 143× | > 99.5 % |
+| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 30 | 78 µs | 58 µs | 1.3× | 32 % |
+| | 300 | 466 µs | 99 µs | 4.7× | 58 % |
+| | 3,000 | 18.7 ms | 0.46 ms | 41× | 92 % |
+| | 30,000 | 0.840 s | 11.3 ms | 74× | 99 % |
+| | 300,000 | 42.5 s | 0.168 s | 253× | > 99.5 % |
 
-The runs at 300,000 digits are single runs. The last column comes from separate runs that time every native call; at 30 digits nothing is forwarded.
+The runs at 300,000 digits are single runs. The last column comes from separate runs that time every native call. Measured again in 4.3.0, after the cheaper crossing (#557).
 
 ## Contract Version 4
 
@@ -1320,16 +1358,16 @@ It is the only implementation of these functions in the library. It serves the i
 
 ### Dispatch
 
-A public function forwards a call on the terms of version 4, `tan_interval` included; `sin_interval` and `cos_interval` stay Python wrappers over `sin_cos_interval`. There is no size threshold: from 0 to 65,536 bits no function is slower with `ceexp-core`, and the closest case, `atan` at 96 bits, is a tie. Pure-Python time / time with `ceexp-core`, at a point, on an i5-10300H (`benchmarks/bench_elementary.py --backend`):
+A public function forwards a call on the terms of version 4, `tan_interval` included; `sin_interval` and `cos_interval` stay Python wrappers over `sin_cos_interval`. There is no size threshold: from 0 to 65,536 bits every function is faster with `ceexp-core`, `atan` at 127 bits by the least, 1.9 times. Pure-Python time / time with `ceexp-core`, at a point, on an i5-10300H (`benchmarks/bench_elementary.py --backend`):
 
 | Function | 16 bits | 64 | 256 | 1,024 | 4,096 | 16,384 | 65,536 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `exp_interval` | 2.2× | 1.5× | 2.1× | 6.1× | 16.3× | 25.8× | 37.8× |
-| `ln_interval` | 1.8× | 1.2× | 1.6× | 6.1× | 15.5× | 20.3× | 30.4× |
-| `sin_cos_interval` | 2.4× | 1.6× | 1.9× | 5.1× | 15.8× | 25.7× | 39.5× |
-| `tan_interval` | 2.5× | 1.8× | 2.3× | 5.8× | 16.0× | 25.1× | 39.2× |
-| `atan_interval` | 1.6× | 1.3× | 1.5× | 6.0× | 14.9× | 20.3× | 28.9× |
-| `pow_real_interval` | 3.3× | 2.1× | 2.6× | 7.5× | 16.5× | 22.9× | 34.1× |
+| `exp_interval` | 2.7× | 2.8× | 3.7× | 8.3× | 17.4× | 26.0× | 37.3× |
+| `ln_interval` | 2.4× | 2.3× | 2.7× | 7.8× | 16.4× | 21.2× | 37.2× |
+| `sin_cos_interval` | 3.0× | 3.0× | 3.3× | 7.1× | 17.4× | 26.6× | 39.8× |
+| `tan_interval` | 3.2× | 3.2× | 3.6× | 7.6× | 17.1× | 25.8× | 40.3× |
+| `atan_interval` | 1.9× | 2.1× | 2.4× | 7.7× | 16.4× | 20.9× | 29.2× |
+| `pow_real_interval` | 4.2× | 4.0× | 4.2× | 9.6× | 17.7× | 24.0× | 36.9× |
 
 ### Refusals
 
@@ -1367,7 +1405,7 @@ The kernels without Python around them, on the i5-10300H, and in brackets how ma
 
 Only `ln` at 65,536 bits is behind one of them; #558 brings the methods for such sizes. Four times the bits take 9 to 10 times as long from 1,024 to 4,096 bits, and 12 to 13 times from there on.
 
-Against 4.2.1 with its own `ceexp-core`, a public call is 1.3 to 4.0 times faster at 16 bits, 2.0 to 4.9 at 64, 14 to 20 at 1,024, 31 to 56 at 4,096 and 52 to 203 at 16,384 (`--against`). At 64 bits about 4 of its 5 µs go to the crossing between Python and Rust (#557): without it, the kernels are 6 to 22 times faster than those of 4.2.1 at 64 bits, and 13 to 83 times from 128 to 4,096.
+Against 4.2.1 with its own `ceexp-core`, a public call is 1.6 to 5.8 times faster at 16 bits, 3.1 to 9.8 at 64, 17 to 25 at 1,024, 34 to 60 at 4,096 and 53 to 207 at 16,384 (`--against`). Without the [crossing](#crossing-between-python-and-rust), the kernels are 6 to 22 times faster than those of 4.2.1 at 64 bits, and 13 to 83 times from 128 to 4,096.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

@@ -29,7 +29,7 @@ Until 4.2.1, `exp`, `ln`, `sin`, `cos`, `tan`, `atan` and `x**y` of an interval 
 - **Speed in Rust.** From Python, against 4.2.1 with its own `ceexp-core`: 2 to 5 times at 64 bits, 14 to 20 at 1,024 and 31 to 56 at 4,096. The kernels alone take less time than MPFR up to 4,096 bits, and than `mpmath` with gmpy2 up to 65,536 ([contract](../native/contract.md#contract-version-15)).
 - **Memory.** At their peak `exp`, and `ln` away from 1, take a quarter of the memory of 4.2.1. The arctangent takes up to 2.3 times as much, 418 kB at 65,536 bits: it keeps the powers of a block of its series.
 - **Later algorithms change no result.** Methods for a million bits (#558), other crossovers or a table for `exp` only have to prove their bound.
-- **A slower language bridge costs relatively more.** At 64 bits a native call spends about 4 µs crossing, and its kernel less than 1.5 (#557).
+- **A slower language bridge costs relatively more.** At 64 bits a native call spends 1.5 to 2.1 µs crossing, and its kernel 0.6 to 1.3; it spent up to 5.4 before #557.
 - **Correctness rests on the bounds,** each one proved in the document above. `tests/test_elementary.py` checks each bound where the roundings are largest, and the ends against an oracle that shares no reduction with them. The tests of the native kernels do the same, and both languages, with their different series and reductions, are compared bit for bit.
 - **When to revisit.** If a function without that transcendence result is added (`gamma`, `zeta` at a rational point), its loop may not end, and it needs another definition or a limit of precision.
 

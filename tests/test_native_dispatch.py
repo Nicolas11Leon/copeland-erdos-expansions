@@ -160,12 +160,10 @@ def _iv(bits: int, seed: int = 1) -> io.BinInterval:
 
 # Forwarded functions: (kernel, builder of (function, *args) at a given size, threshold).
 THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
-    ("iv_mul", lambda t: (io.iv_mul, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS),
+    ("iv_mul", lambda t: (io.iv_mul, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS_MUL),
     ("iv_div", lambda t: (io.iv_div, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS_DIV),
     ("iv_sqrt", lambda t: (io.iv_sqrt, _iv(t), t), io._NATIVE_MIN_BITS_SQRT),
-    ("iv_nth_root", lambda t: (io.iv_nth_root, _iv(t), 3, t), io._NATIVE_MIN_BITS_ROOT),
-    ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), 5, t), io._NATIVE_MIN_BITS_ROOT),
-    ("iv_from_rational", lambda t: (io.iv_from_rational, 22, -7, t), io._NATIVE_MIN_BITS),
+    ("iv_from_rational", lambda t: (io.iv_from_rational, 22, -7, t), io._NATIVE_MIN_BITS_RATIONAL),
     (
         "iv_to_decimal_bounds",
         lambda d: (io.iv_to_decimal_bounds, _iv(4000), d),
@@ -176,17 +174,18 @@ THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
         lambda d: (io.iv_to_decimal_rounded, _iv(4000), d, "nearest"),
         io._NATIVE_MIN_DIGITS,
     ),
-    ("div_floor", lambda t: (io.div_floor, -_big(t + 5), _big(t)), io._NATIVE_MIN_BITS),
-    ("div_ceil", lambda t: (io.div_ceil, _big(t + 5), -_big(t)), io._NATIVE_MIN_BITS),
-    ("iroot_floor", lambda t: (io.iroot_floor, _big(t), 2), io._NATIVE_MIN_BITS),
-    ("iroot_floor", lambda t: (io.iroot_floor, _big(t), 3), io._NATIVE_MIN_BITS_ROOT),
-    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 2), io._NATIVE_MIN_BITS),
-    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 5), io._NATIVE_MIN_BITS_ROOT),
+    ("iroot_floor", lambda t: (io.iroot_floor, _big(t), 2), io._NATIVE_MIN_BITS_ISQRT),
+    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 2), io._NATIVE_MIN_BITS_ISQRT),
 ]
 
-# Constants and transcendental functions forward at every precision:
-# (kernel called, builder of (function, *args) at a given precision).
-TRANSCENDENTAL_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]]]] = [
+# Constants, transcendental functions, integer powers and roots of degree 3 or more forward at
+# every size: (kernel called, builder of (function, *args) at a given precision).
+UNCONDITIONAL_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]]]] = [
+    ("iv_nth_root", lambda t: (io.iv_nth_root, _iv(t), 3, t)),
+    ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), 5, t)),
+    ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), -3, t)),
+    ("iroot_floor", lambda t: (io.iroot_floor, _big(t + 1), 3)),
+    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t + 1), 5)),
     ("pi_interval", lambda t: (const.pi_interval, t)),
     ("e_interval", lambda t: (const.e_interval, t)),
     ("ln2_interval", lambda t: (const.ln2_interval, t)),
@@ -234,14 +233,13 @@ class TestCallNative(unittest.TestCase):
         # Every forwarded call on a module that refuses everything returns the Python value.
         cases = [build(threshold + 1) for _, build, threshold in THRESHOLD_CASES]
         cases += [
-            (io.iv_pow_int, _iv(300), -3, 300),
             (dp.cylinder_from_engel, [2, 3, 3, 9]),
             (dp.cylinder_from_cf, [1, 2, 3]),
             (dp.predict_decimal_from_rational_interval, Fraction(1, 3), Fraction(1, 3)),
             (trans.tan_interval, _iv(300), 300),
             (trans.ln_interval, io.BinInterval(0, 1, 0), 64),
         ]
-        cases += [build(200) for _, build in TRANSCENDENTAL_CASES]
+        cases += [build(200) for _, build in UNCONDITIONAL_CASES]
         for fn, *args in cases:
             with _backend.force_stdlib():
                 expected = _outcome(fn, *args)
@@ -331,8 +329,8 @@ class TestDispatchPolicy(DispatchCase):
         for fn, *args in cases:
             self.assertEqual(self.check(fn, *args), [], fn.__name__)
 
-    def test_constants_and_transcendentals_always_forward(self) -> None:
-        for kernel, build in TRANSCENDENTAL_CASES:
+    def test_what_forwards_at_every_size(self) -> None:
+        for kernel, build in UNCONDITIONAL_CASES:
             for bits in (0, 1, 64, 1000):
                 fn, *args = build(bits)
                 self.assertEqual(self.check(fn, *args), [kernel], f"{fn.__name__} at {bits}")
@@ -375,17 +373,25 @@ class TestDispatchPolicy(DispatchCase):
             self.assertNotIn(kernel, calls, f"{fn.__name__}{_brief(args)}")
             self.assertNotIn(f"{kernel}!", calls, f"{fn.__name__}{_brief(args)}")
 
+    def test_quotients_forward_by_their_work(self) -> None:
+        # A step for each bit of the quotient, as long as the divisor and 512 bits more.
+        half = io._NATIVE_MIN_BITS_DIVIDEND // 2
+        least = (half + 512) * half
+        for size in (31, 64, 512, 1024, 4096, 30_000):
+            enough = -(-least // (size + 512))
+            for sign in (1, -1):
+                for length, forwarded in ((enough, True), (enough - 1, False)):
+                    num, den = _big(size + length), sign * _big(size)
+                    for kernel in ("div_floor", "div_ceil"):
+                        calls = self.check(getattr(io, kernel), num, den)
+                        self.assertEqual(calls, [kernel] if forwarded else [], f"{size + length} by {size} bits")
+        # A divisor of one digit of Python, 30 bits, never does.
+        for num, den in ((_big(100_000), _big(30)), (_big(20_000), _big(20_000) - 1), (_big(9), _big(20_000)), (0, _big(20_000))):
+            for fn in (io.div_floor, io.div_ceil):
+                self.assertEqual(self.check(fn, num, den), [], fn.__name__)
+
     def test_square_roots_of_degree_two_forward_as_sqrt(self) -> None:
         self.assertEqual(self.check(io.iv_nth_root, _iv(1024), 2, 1024), ["iv_sqrt"])
-
-    def test_negative_powers_forward_their_positive_power(self) -> None:
-        # Below the threshold the reciprocal runs in Python, but the positive power it
-        # inverts works at bits + 16 and is forwarded on its own terms.
-        t = io._NATIVE_MIN_BITS_ROOT
-        self.assertEqual(self.check(io.iv_pow_int, _iv(t - 17), -3, t - 17), [])
-        self.assertEqual(self.check(io.iv_pow_int, _iv(t - 16), -3, t - 16), ["iv_pow_int"])
-        for size in (t, t + 1):
-            self.assertEqual(self.check(io.iv_pow_int, _iv(size), -3, size), ["iv_pow_int"])
 
     def test_arguments_outside_the_native_domain_stay_in_python(self) -> None:
         class SubInt(int):
@@ -398,8 +404,13 @@ class TestDispatchPolicy(DispatchCase):
             (io.iv_mul, io.BinInterval(SubInt(5), SubInt(9), 4096), big, 4096),
             (io.iv_sqrt, big, SubInt(4096)),
             (io.iv_to_decimal_rounded, big, 700, None),
+            (io.div_floor, SubInt(_big(5000)), _big(2000)),
+            (io.div_floor, _big(5000), SubInt(_big(2000))),
+            (io.div_ceil, SubInt(_big(5000)), _big(2000)),
+            (io.div_ceil, _big(5000), SubInt(_big(2000))),
             (io.iroot_floor, _big(300), 2**63),
             (io.iroot_floor, _big(300), True),
+            (io.iroot_ceil, SubInt(_big(5000)), 3),
             (dp.cylinder_from_engel, [2, True]),
             (dp.cylinder_from_engel, range(2, 9)),
             (dp.cylinder_from_luroth, [2.0, 3]),
@@ -458,7 +469,7 @@ class TestDispatchPolicy(DispatchCase):
 class TestDispatchParity(DispatchCase):
     def test_decimal_output_in_every_rounding_mode(self) -> None:
         for iv in (_iv(3000), io.iv_neg(_iv(3000)), io.BinInterval(-5, 7, 3000)):
-            for digits in (599, 600, 601, 905):
+            for digits in (io._NATIVE_MIN_DIGITS - 1, io._NATIVE_MIN_DIGITS, 600, 905):
                 self.check(io.iv_to_decimal_bounds, iv, digits)
                 for rounding in ("truncate", "floor", "ceil", "nearest"):
                     self.check(io.iv_to_decimal_rounded, iv, digits, rounding)

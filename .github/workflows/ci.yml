@@ -561,13 +561,17 @@ jobs:
     # The calibration of the thresholds on aarch64 (#309): the script times the builds of each
     # candidate value in alternation and keeps the best of its rounds, which a shared runner
     # needs. It measures only the thresholds without a result for this kind of processor in
-    # benchmarks/results/calibration_*.json, prints the new results into the log and uploads
-    # them; once they are committed, the job has nothing left to measure.
+    # benchmarks/results/calibration_*.json, and in the same way the sizes from which Python
+    # forwards an operation to Rust (#557, dispatch_aarch64.md there). It prints the new results
+    # into the log and uploads them; once they are committed, it has nothing left to measure.
     name: calibrate (aarch64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Install the pinned Rust toolchain
         run: |
           rustup toolchain install 1.100.0 --profile minimal
@@ -581,8 +585,15 @@ jobs:
           cat calibration/calibration_new_aarch64.md
           echo "----- calibration_new_aarch64.json -----"
           cat calibration/calibration_new_aarch64.json
+      - name: Measure the sizes of dispatch, without a committed result
+        if: ${{ !cancelled() && hashFiles('benchmarks/results/dispatch_aarch64.md') == '' }}
+        run: |
+          pip install ./rust/ceexp_py
+          mkdir -p calibration
+          PYTHONPATH=src python benchmarks/bench_native_dispatch.py \
+            --part crossovers --rounds 8 --out calibration/dispatch_aarch64.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && hashFiles('calibration/*.json') != '' }}
+        if: ${{ !cancelled() && hashFiles('calibration/*') != '' }}
         with:
           name: calibration-aarch64
           path: calibration/
