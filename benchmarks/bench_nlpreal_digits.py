@@ -1,4 +1,4 @@
-"""``NLPReal.digits`` on balls against earlier releases (#443).
+"""``NLPReal.digits`` against earlier releases (#443, #556).
 
 Each call of ``CALLS`` builds a new expression, so that its caches start empty, and asks for its
 digits, in a fresh process, once: from 10,000 places a call takes long enough to time alone. The
@@ -14,12 +14,22 @@ at 100,000 places a call of the intervals of 4.1.0 takes minutes on the elementa
     python3 benchmarks/bench_nlpreal_digits.py --rounds 5 \\
         --column 4.0.0=/path/400/src:/path/core400 --column 4.1.0=/path/410/src:/path/core410 \\
         --column 4.2.0=src:/path/core
+
+``--short`` measures calls of 20 to 1,000 places instead, which take microseconds: each process
+repeats every call of ``SHORT`` on a new object for ``--seconds`` and keeps the best time, and the
+processes of the columns take turns. ``--backend`` sets the one that runs; a column needs no native
+module under ``stdlib``. It prints how many times faster than the first column each one is, and
+its time in microseconds.
+
+    python3 benchmarks/bench_nlpreal_digits.py --short --rounds 5 --backend stdlib \\
+        --column 4.2.1=/path/421/src: --column 4.3.0=src:
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -34,6 +44,49 @@ EXPRESSIONS = {
 }
 PLACES = (10_000, 30_000, 100_000)
 CALLS = {f"{label}, {d:,} places": (code, d) for label, code in EXPRESSIONS.items() for d in PLACES}
+
+SHORT = {
+    "exp(3/2)": "exp(Fraction(3, 2))",
+    "ln(7/5)": "ln(Fraction(7, 5))",
+    "sin(3/2)": "sin(Fraction(3, 2))",
+    "tan(3/2)": "tan(Fraction(3, 2))",
+    "atan(3/2)": "atan(Fraction(3, 2))",
+    "(3/2)^sqrt(2)": "NLPReal(Fraction(3, 2)) ** sqrt(2)",
+    "ln(1 + sqrt(2))": "ln(1 + sqrt(2))",
+    "exp(3/2) / ln(7/5)": "exp(Fraction(3, 2)) / ln(Fraction(7, 5))",
+    "sin(3/2) cos(3/2)": "sin(Fraction(3, 2)) * cos(Fraction(3, 2))",
+    "sqrt(2)": "sqrt(2)",
+    "3^(1/3)": "nth_root(3, 3)",
+    "sqrt(2) + sqrt(3)": "sqrt(2) + sqrt(3)",
+    "sqrt(2) sqrt(3)": "sqrt(2) * sqrt(3)",
+    "pi e": "pi * e",
+    "chain of 16 sums and products": "reduce(lambda y, k: (y + Fraction(1, k + 3)) * sqrt(k + 2), range(16), sqrt(2))",
+}
+SHORT_PLACES = (20, 50, 100, 1_000)
+
+SHORT_CHILD = r"""
+import json, sys, time
+from fractions import Fraction
+from functools import reduce
+from ceexp import _backend
+from ceexp.compute import NLPReal, atan, cos, e, exp, ln, nth_root, pi, sin, sqrt, tan
+
+calls, places, seconds = json.loads(sys.argv[1])
+clock = time.perf_counter_ns
+times, texts = {}, {}
+for label, code in calls.items():
+    make = eval("lambda: " + code)
+    for d in places:
+        best, end = None, time.perf_counter() + seconds
+        while best is None or time.perf_counter() < end:
+            x = make()
+            start = clock()
+            text = x.digits(d)
+            elapsed = clock() - start
+            best = elapsed if best is None else min(best, elapsed)
+        times[f"{label}|{d}"], texts[f"{label}|{d}"] = best, text
+print(json.dumps({"backends": _backend.available_backends(), "times": times, "texts": texts}))
+"""
 
 CHILD = r"""
 import hashlib, json, sys, time
@@ -78,6 +131,41 @@ def child(src: str, native: str, call: tuple[str, int]) -> dict[str, object]:
     return result
 
 
+def short(columns: list[tuple[str, str, str]], args: argparse.Namespace) -> None:
+    """The calls of ``SHORT``: each round runs every column once, in an order that turns around."""
+    calls = {label: code for label, code in SHORT.items() if not args.only or label in args.only}
+    places = args.places or SHORT_PLACES
+    job = json.dumps((calls, places, args.seconds))
+    times: list[dict[str, list[int]]] = [{} for _ in columns]
+    texts: dict[str, str] = {}
+    for rnd in range(args.rounds):
+        for i in range(len(columns)) if rnd % 2 == 0 else reversed(range(len(columns))):
+            name, src, native = columns[i]
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"CEEXP_BACKEND": args.backend}
+            env["PYTHONPATH"] = os.pathsep.join(path for path in (src, native) if path)
+            done = subprocess.run([sys.executable, "-c", SHORT_CHILD, job], check=True, capture_output=True, text=True, env=env)
+            out = json.loads(done.stdout)
+            for key, text in out["texts"].items():
+                if texts.setdefault(key, text) != text:
+                    raise SystemExit(f"column {name} gives other digits for {key}")
+                times[i].setdefault(key, []).append(out["times"][key])
+        print(f"round {rnd + 1} of {args.rounds}", file=sys.stderr, flush=True)
+    best = [{key: min(values) for key, values in column.items()} for column in times]
+    for i, (name, _, _) in enumerate(columns[1:], start=1):
+        print(f"\n{columns[0][0]} / {name}, backend {args.backend}:\n")
+        print("| Call | " + " | ".join(f"{d:,} places" for d in places) + " |")
+        print("| :--- |" + " ---: |" * len(places))
+        ratios: dict[int, list[float]] = {d: [] for d in places}
+        for label in calls:
+            cells = []
+            for d in places:
+                base, mine = best[0][f"{label}|{d}"], best[i][f"{label}|{d}"]
+                ratios[d].append(base / mine)
+                cells.append(f"{base / mine:.1f}× ({mine / 1e3:.1f})")
+            print(f"| `{label}` | " + " | ".join(cells) + " |")
+        print("| Geometric mean | " + " | ".join(f"{math.exp(statistics.fmean(map(math.log, ratios[d]))):.1f}×" for d in places) + " |")
+
+
 def fmt(seconds: float) -> str:
     return f"{seconds * 1e3:,.1f} ms" if seconds < 1 else f"{seconds:,.3f} s"
 
@@ -89,6 +177,9 @@ def main() -> None:
     parser.add_argument("--only", nargs="*", help="labels of EXPRESSIONS to run (default: all)")
     parser.add_argument("--places", nargs="*", type=int, help="sizes of PLACES to run (default: all)")
     parser.add_argument("--json", type=Path, help="also write every time to this file")
+    parser.add_argument("--short", action="store_true", help="the calls of SHORT, which take microseconds")
+    parser.add_argument("--seconds", type=float, default=0.05, help="of each short call in a process")
+    parser.add_argument("--backend", default="auto", help="of the short calls: auto, rust, gmpy2 or stdlib")
     args = parser.parse_args()
     columns: list[tuple[str, str, str]] = []
     for spec in args.column:
@@ -97,6 +188,9 @@ def main() -> None:
         columns.append((name, src, native))
     # The A/A control: the base again.
     columns.insert(1, (columns[0][0] + "'", columns[0][1], columns[0][2]))
+    if args.short:
+        short(columns, args)
+        return
     calls = {
         key: call
         for key, call in CALLS.items()

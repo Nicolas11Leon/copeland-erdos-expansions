@@ -40,8 +40,12 @@ version 12 adds the decimal text of the terms of a certificate, which ``ceexp`` 
 with ``hashlib`` for ``terms_sha256``. Contract version 13 adds the codecs of the body of
 a ``.ceexp`` v3 container, which ``ceexp.to_ceexp`` writes and ``ceexp.from_ceexp`` and
 ``ceexp.CeexpReader`` read. Contract version 14 adds the evaluation of a straight-line
-program of balls, on which ``NLPReal.digits`` evaluates long or precise expressions; see
-``docs/native/contract.md``.
+program of balls, on which ``NLPReal.digits`` evaluates long or precise expressions.
+Contract version 15 makes the enclosures of the functions of version 4 optimal, the
+narrowest of their precision, and adds the tangent. Contract version 16 gives the digits
+of an ``NLPReal`` in one call, which reads the expression from its Python objects. Contract
+version 17 adds the angle of a box, and to the digits the operations of the complex numbers;
+see ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -51,14 +55,15 @@ and the version of each kernel. ``ceexp`` never calls it, and no result depends 
 from ._native import (
     AlmostPrimeStream,
     CONTRACT_VERSION,
+    LazyValue,
     MAX_BITS,
     PrimeStream,
     RecordStream,
     RecurrenceStream,
     __version__,
     almost_prime_stream,
+    atan2_interval,
     atan_interval,
-    ball_program_interval,
     certify_greedy_interval,
     certify_rec,
     certify_rec_cf,
@@ -119,6 +124,7 @@ from ._native import (
     iv_sub,
     iv_to_decimal_bounds,
     iv_to_decimal_rounded,
+    lazy_digits,
     legendre_symbol,
     ln2_interval,
     ln_interval,
@@ -162,6 +168,7 @@ from ._native import (
     staircase_digits,
     sturm_sequence,
     sturm_variations,
+    tan_interval,
     terms_ascii,
     zeta_bernoulli_even,
     zeta_clear_cache,
@@ -173,14 +180,15 @@ from ._native import (
 __all__ = [
     "AlmostPrimeStream",
     "CONTRACT_VERSION",
+    "LazyValue",
     "MAX_BITS",
     "PrimeStream",
     "RecordStream",
     "RecurrenceStream",
     "__version__",
     "almost_prime_stream",
+    "atan2_interval",
     "atan_interval",
-    "ball_program_interval",
     "certify_greedy_interval",
     "certify_rec",
     "certify_rec_cf",
@@ -241,6 +249,7 @@ __all__ = [
     "iv_sub",
     "iv_to_decimal_bounds",
     "iv_to_decimal_rounded",
+    "lazy_digits",
     "legendre_symbol",
     "ln2_interval",
     "ln_interval",
@@ -284,6 +293,7 @@ __all__ = [
     "staircase_digits",
     "sturm_sequence",
     "sturm_variations",
+    "tan_interval",
     "terms_ascii",
     "zeta_bernoulli_even",
     "zeta_clear_cache",

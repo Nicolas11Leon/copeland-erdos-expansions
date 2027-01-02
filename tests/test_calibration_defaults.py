@@ -1,4 +1,4 @@
-"""``benchmarks/calibrate_thresholds.py`` measures each candidate against the engine's own default.
+"""``benchmarks/calibrate_thresholds.py`` measures each candidate against the default of the Rust sources.
 
 The defaults live in the Rust sources, some with a value of their own on aarch64. The script
 repeats them, and a stale copy would score the candidates against a threshold that no build
@@ -23,6 +23,7 @@ SOURCES = [
         "ceexp_bigint/src/gcd.rs",
         "ceexp_bigint/src/ntt.rs",
         "ceexp_core/src/operators.rs",
+        "ceexp_core/src/elementary/fixed.rs",
     )
 ]
 if not all(path.exists() for path in (SCRIPT, *SOURCES)):

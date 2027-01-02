@@ -1,26 +1,25 @@
 """Differential tests: the transcendental kernels of ``ceexp-core`` against the Python reference.
 
-Contract version 4 adds Rust twins of the constants of ``ceexp.compute.constants`` (``pi_interval``,
-``e_interval``, ``ln2_interval``) and kernels of the elementary functions (``exp_interval``, ``ln_interval``,
-``atan_interval``, ``sin_cos_interval``, ``pow_real_interval``), with intervals passed as ``(lo, hi, bits)``
-tuples. These tests call the native functions directly and compare each with Python run under
-``force_stdlib()``: the constants bit for bit, and the exception type of every rejected argument.
-
-Since ceexp 4.3.0 the elementary functions return the optimal enclosure in Python (ADR-0017), and the kernels of
-contract version 14 still return the wider ones of 4.2.1. ``ceexp`` does not call them; here each one must hold the
-optimal enclosure, until contract version 15 returns the same bits (#555). The module is skipped when
-``ceexp-core`` is not installed.
-
-The old kernels halve a wide argument of ``exp`` and ``sin_cos`` and then square or double it back once per
-halving, so their numbers grow doubly exponentially with the width (for ``exp`` also with ``|x|``, whose reduction
-by ``k ln 2`` leaves a wide remainder); they refuse them once a number passes the size limit. The inputs here avoid
-these.
+Contract version 4 adds Rust twins of ``ceexp.compute.constants`` (``pi_interval``, ``e_interval``,
+``ln2_interval``, ``exp_interval``) and of ``ceexp.compute.transcendentals`` (``ln_interval``, ``atan_interval``,
+``sin_cos_interval``, ``pow_real_interval``), with intervals passed as ``(lo, hi, bits)`` tuples. Contract version 15
+returns the optimal enclosure of each function (ADR-0017), as Python does since ceexp 4.3.0, and adds ``tan_interval``;
+version 17 adds ``atan2_interval``.
+These tests call the native functions directly and compare each with its Python twin run under ``force_stdlib()``: the
+same enclosures, bit for bit, and the same exception type for every rejected argument, on fixed arguments and on random
+ones, whose number ``CEEXP_FUZZ_EXAMPLES`` sets. The two evaluate the functions
+in different ways and share the definition of the result, so each one checks the other. How ``ceexp`` forwards to the
+kernels is tested in ``tests/test_native_dispatch.py``. The module is skipped when ``ceexp-core`` is not installed.
 """
 
 from __future__ import annotations
 
+import os
+import random
+import sys
 import unittest
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from ceexp import _backend
@@ -35,7 +34,14 @@ try:
 except ImportError:  # pragma: no cover - optional dev dependency
     HAS_HYPOTHESIS = False
 
+TESTS = Path(__file__).resolve().parent
+if str(TESTS) not in sys.path:
+    sys.path.insert(0, str(TESTS))
+import elementary_oracle as oracle  # noqa: E402
+
+EXAMPLES = int(os.environ.get("CEEXP_FUZZ_EXAMPLES", "40"))
 CONSTANTS = ("pi_interval", "e_interval", "ln2_interval")
+FUNCTIONS = ("exp", "ln", "atan", "sin_cos", "tan", "pow")
 TWINS: dict[str, Callable[..., Any]] = {
     "pi_interval": const.pi_interval,
     "e_interval": const.e_interval,
@@ -43,7 +49,9 @@ TWINS: dict[str, Callable[..., Any]] = {
     "exp_interval": const.exp_interval,
     "ln_interval": trans.ln_interval,
     "atan_interval": trans.atan_interval,
+    "atan2_interval": trans.atan2_interval,
     "sin_cos_interval": trans.sin_cos_interval,
+    "tan_interval": trans.tan_interval,
     "pow_real_interval": trans.pow_real_interval,
 }
 
@@ -110,21 +118,14 @@ def _arguments() -> list[BinInterval]:
         BinInterval(1, 9, 1),
         BinInterval(-7, -2, 0),
         BinInterval(3, 2**30, 10),
+        BinInterval(1, 2**200, 0),
+        BinInterval(-(2**80), 2**80, 0),
     ]
 
 
-def _narrow(x: BinInterval) -> bool:
-    """Whether the width of ``x`` is below 2**12, which keeps the halvings few."""
-    return x.hi - x.lo < 1 << (x.bits + 12)
-
-
-def _exp_safe(x: BinInterval) -> bool:
-    """Whether the kernel of exp stays moderate: x narrow and |x| below 2**12.
-
-    It reduces x by k ln 2 with ln 2 at a precision that ignores |x|, so a huge |x|
-    leaves a wide remainder, which it then squares back once per halving.
-    """
-    return _narrow(x) and max(-x.lo, x.hi) < 1 << (x.bits + 12)
+def _moderate(x: BinInterval) -> bool:
+    """Whether ``exp(x)`` has few enough bits to compute it."""
+    return x.hi < 1 << (x.bits + 16)
 
 
 @unittest.skipUnless(_backend.HAS_RUST, "ceexp-core is not installed")
@@ -136,37 +137,21 @@ class TestNativeTranscendentals(unittest.TestCase):
         with _backend.force_backend("rust"):
             cls.native = _backend.native()
 
-    def outcomes(self, name: str, *args: Any) -> tuple[tuple[str, Any], tuple[str, Any]]:
-        """Native ``name`` on the tuple form of ``args``, and its Python twin."""
+    def assert_same(self, name: str, *args: Any) -> None:
+        """Native ``name`` on the tuple form of ``args`` against its Python twin."""
         with _backend.force_stdlib():
             expected = _outcome(TWINS[name], *args)
-        return _outcome(getattr(self.native, name), *map(_to_native, args)), expected
-
-    def assert_same(self, name: str, *args: Any) -> None:
-        got, expected = self.outcomes(name, *args)
+        got = _outcome(getattr(self.native, name), *map(_to_native, args))
         if got != expected:
             self.fail(f"{name}{_brief(args)}: native {_brief(got)}, reference {_brief(expected)}")
 
-    def assert_holds(self, name: str, *args: Any) -> None:
-        """The enclosure of the kernel holds the optimal one, at the same scale; the same errors."""
-        got, expected = self.outcomes(name, *args)
-        if got[0] == expected[0] == "ok":
-            pairs = zip(got[1], expected[1]) if name == "sin_cos_interval" else [(got[1], expected[1])]
-            holds = all(k[0] <= r[0] and r[1] <= k[1] and k[2] == r[2] for k, r in pairs)
-        else:
-            holds = got == expected
-        if not holds:
-            self.fail(f"{name}{_brief(args)}: native {_brief(got)}, reference {_brief(expected)}")
-
     def check_function(self, x: BinInterval, bits: int) -> None:
-        if _exp_safe(x):
-            self.assert_holds("exp_interval", x, bits)
-        self.assert_holds("ln_interval", x, bits)
-        if x.lo > 0 and x.hi < 1 << (x.bits + 200):
-            self.assert_holds("pow_real_interval", x, _near(3, 2, x.bits + 1), bits)
-        self.assert_holds("atan_interval", x, bits)
-        if _narrow(x):
-            self.assert_holds("sin_cos_interval", x, bits)
+        if _moderate(x):
+            self.assert_same("exp_interval", x, bits)
+        for name in ("ln_interval", "atan_interval", "sin_cos_interval", "tan_interval"):
+            self.assert_same(name, x, bits)
+        for y in (_near(3, 2, x.bits + 1), _near(-1, 3, 40), BinInterval(-1, 5, 3)):
+            self.assert_same("pow_real_interval", x, y, bits)
 
     # -- contract ------------------------------------------------------------------
 
@@ -205,41 +190,90 @@ class TestNativeTranscendentals(unittest.TestCase):
         for bits in (3000, 6700):
             for x in (_near(1, 3, bits + 64), _near(-17, 5, bits + 64, width=3)):
                 self.check_function(x, bits)
-        self.assert_holds("ln_interval", _near(10, 1, 6800), 6700)
-        self.assert_holds("atan_interval", _near(9, 4, 6800), 6700)
+        self.assert_same("ln_interval", _near(10, 1, 6800), 6700)
+        self.assert_same("atan_interval", _near(9, 4, 6800), 6700)
+
+    def test_random_boxes(self) -> None:
+        """Up to 150 times ``CEEXP_FUZZ_EXAMPLES`` cases, over a third of them below 80 bits and a few up to 40,000. With 8,000
+        examples they are more than a million."""
+        for name in FUNCTIONS:
+            rng = random.Random(f"parity {name}")
+            for _ in range(25 * EXAMPLES):
+                p = rng.randrange(rng.choice((80, 700, 3_000)) if rng.randrange(300) else 40_000)
+                if name == "pow":
+                    for x, y in oracle.powers(rng, p, 1):
+                        self.assert_same("pow_real_interval", BinInterval(*x), BinInterval(*y), p)
+                else:
+                    for x in oracle.boxes(name, rng, p, 1):
+                        self.assert_same(f"{name}_interval", BinInterval(*x), p)
+
+    def test_angles_of_boxes(self) -> None:
+        """Two sides of any size, at two scales, the boxes that reach the cut and those that hold 0 among them."""
+        rng = random.Random(560)
+        refused = 0
+        for _ in range(25 * EXAMPLES):
+            sides = []
+            for _ in range(2):
+                bits = rng.randrange(rng.choice((4, 70, 400)))
+                size = rng.randrange(1, bits + 9)
+                low = rng.getrandbits(size) * rng.choice((0, 1, 1, 1, -1, -1, -1))
+                width = rng.choice((0, 0, 1, rng.getrandbits(size), rng.getrandbits(1 + size // 2)))
+                sides.append(BinInterval(low, low + width, bits))
+            p = rng.choice(PRECISIONS)
+            self.assert_same("atan2_interval", *sides, p)
+            with _backend.force_backend("rust"):
+                refused += _outcome(trans.atan2_interval, *sides, p) == ("error", ValueError)
+        self.assertTrue(EXAMPLES < refused < 20 * EXAMPLES, refused)
+
+    def test_arguments_about_a_whole_number_of_limbs(self) -> None:
+        """Their first limb has few bits, and a series must not take them for smaller ones."""
+        rng = random.Random(555)
+        for bits in (*range(1_400, 9_000, 400), 21_366, 33_900):
+            for size in (-190, -127, -63, -62, 1, 63, 64, 129):
+                n = rng.getrandbits(bits + 90) | 1 << bits + 89
+                x = _point(rng.choice((n, -n)), bits + 90 - size)
+                for name in ("atan_interval", "sin_cos_interval", "tan_interval"):
+                    self.assert_same(name, x, bits)
+                self.assert_same("atan2_interval", x, _point(n, x.bits - rng.randrange(-70, 70)), bits)
+                self.assert_same("ln_interval", _point(n, x.bits), bits)
+                if size < 2:
+                    self.assert_same("exp_interval", x, bits)
 
     def test_rejected_arguments_raise_the_same_exception_type(self) -> None:
         one = _point(1, 0)
         for bits in (-1, -2**40):
             for name in CONSTANTS:
                 self.assert_same(name, bits)
-            for name in ("exp_interval", "ln_interval", "atan_interval", "sin_cos_interval"):
+            for name in ("exp_interval", "ln_interval", "atan_interval", "sin_cos_interval", "tan_interval"):
                 self.assert_same(name, one, bits)
+            self.assert_same("atan2_interval", one, one, bits)
+            self.assert_same("atan2_interval", _point(0, 0), _point(0, 3), bits)
         for x in (BinInterval(0, 1, 0), BinInterval(-5, -1, 3), BinInterval(-1, 1, 10)):
             self.assert_same("ln_interval", x, 64)
             self.assert_same("pow_real_interval", x, one, 64)
-        # pow_real checks x before the precision; ln and exp then check the precision.
+        # Intervals that hold a pole of the tangent.
+        for x in (BinInterval(1, 2, 0), BinInterval(-2, 2, 0), BinInterval(0, 2**200, 0), BinInterval(-12, -10, 1)):
+            for bits in (0, 64):
+                self.assert_same("tan_interval", x, bits)
+        # pow_real checks x before the precision.
         for bits in (-1, -32, -33, -100):
             self.assert_same("pow_real_interval", one, one, bits)
             self.assert_same("pow_real_interval", BinInterval(0, 1, 0), one, bits)
 
-    def test_reductions_that_cannot_progress_take_the_value_at_each_end(self) -> None:
-        """Where the reductions of the kernels cannot progress, they take the value at each end (#504)."""
+    def test_wide_intervals_take_the_value_at_each_end(self) -> None:
+        """Intervals on which the reductions of 4.2.0 could not progress (#504)."""
         n = self.native
         for x, bits in (
-            (BinInterval(-1, 1, 0), 32),  # 1 + u^2 reaches down to 0 and u stays [-1, 1]
-            (BinInterval(-2, 2, 0), 64),  # past -1, 1 + u^2 has a negative lower end
+            (BinInterval(-1, 1, 0), 32),
+            (BinInterval(-2, 2, 0), 64),
+            (BinInterval(-3, 1, 1), 64),
             (BinInterval(-(2**80), 2**80, 0), 64),
         ):
-            self.assert_holds("atan_interval", x, bits)
+            self.assert_same("atan_interval", x, bits)
             low, high = n.atan_interval((x.lo, x.lo, x.bits), bits), n.atan_interval((x.hi, x.hi, x.bits), bits)
             self.assertEqual(n.atan_interval((x.lo, x.hi, x.bits), bits), (low[0], high[1], bits))
-        # [-3/2, 1/2]: 1 + u^2 stays positive and the reduction ends, as in 4.2.0, wider than the hull.
-        self.assert_holds("atan_interval", BinInterval(-3, 1, 1), 64)
-        # m.lo rounds to 0 at 32 bits and its square roots stay 0.
-        self.assert_holds("ln_interval", BinInterval(1, 2**200, 0), 32)
-        # The same ln converges once the precision keeps the lower end.
-        self.assert_holds("ln_interval", BinInterval(1, 2**200, 0), 200)
+        for bits in (32, 200):
+            self.assert_same("ln_interval", BinInterval(1, 2**200, 0), bits)
 
     def test_native_size_limit(self) -> None:
         """Precisions above the native limit are refused at once, before any series."""
@@ -249,9 +283,12 @@ class TestNativeTranscendentals(unittest.TestCase):
             lambda: n.e_interval(2**40),
             lambda: n.ln2_interval(2**40),
             lambda: n.exp_interval((1, 1, 0), 2**40),
-            lambda: n.ln_interval((1, 1, 0), 2**40),
+            lambda: n.ln_interval((3, 3, 0), 2**40),
             lambda: n.atan_interval((1, 1, 0), 2**40),
+            lambda: n.atan2_interval((1, 1, 0), (1, 1, 0), 2**40),
             lambda: n.sin_cos_interval((1, 1, 0), 2**40),
+            lambda: n.tan_interval((1, 1, 0), 2**40),
+            lambda: n.pow_real_interval((2, 2, 0), (1, 1, 1), 2**40),
         ):
             with self.assertRaises(MemoryError):
                 call()
@@ -294,7 +331,7 @@ class TestNativeTranscendentals(unittest.TestCase):
             y_bits = data.draw(st.integers(0, 40))
             y_lo = data.draw(st.integers(-(5 << y_bits), 5 << y_bits))
             y = BinInterval(y_lo, y_lo + data.draw(st.integers(0, 2)), y_bits)
-            self.assert_holds("pow_real_interval", x, y, bits)
+            self.assert_same("pow_real_interval", x, y, bits)
 
 
 if __name__ == "__main__":

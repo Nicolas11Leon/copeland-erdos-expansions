@@ -28,9 +28,9 @@
 //! squares, Toom-Cook in three parts takes over (the module `toom`): five products of about
 //! a third of the size, `toom33`, or four when the longer operand has from 1.5 to 2 times
 //! as many limbs, `toom32`. Larger products go by number-theoretic transforms (the module
-//! `ntt`), where `ntt::faster` finds them faster: the transforms cost the same throughout
-//! a band of sizes that takes the same number of points, a power of 2, so the crossing with
-//! Toom-3 falls at a different place in each band. A product whose shorter operand has at
+//! `ntt`), where `ntt::points_if_faster` finds them faster: the transforms cost about the
+//! same throughout a band of sizes that takes the same number of points, a power of 2, so the
+//! crossing with Toom-3 falls at a different place in each band. A product whose shorter operand has at
 //! most `ceil(n / 2)` limbs runs by blocks of that length. Each product takes one scratch
 //! slice of [`mul_scratch_len`] or [`sqr_scratch_len`] limbs, which the recursion divides
 //! among its levels: nothing is allocated inside it.
@@ -86,7 +86,7 @@ pub(super) fn mul_scratch_len(an: usize, bn: usize) -> usize {
         let h = an.div_ceil(2);
         2 * h + mul_scratch_len(h, h)
     } else if ntt::possible(an + bn, false) {
-        // Whichever method `ntt::faster` chooses, which may depend on the threads.
+        // Whichever method `ntt::points_if_faster` chooses, which may depend on the threads.
         toom_scratch_len(an).max(ntt::mul_scratch_len(an, bn))
     } else {
         toom_scratch_len(an)
@@ -136,8 +136,8 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
         by_blocks(rp, ap, bp, scratch);
     } else if bn < TOOM3_MUL_THRESHOLD {
         karatsuba(rp, ap, bp, scratch);
-    } else if ntt::faster(an, bn, false) {
-        ntt::mul(rp, ap, bp, scratch);
+    } else if let Some(points) = ntt::points_if_faster(an, bn, false) {
+        ntt::mul(rp, ap, bp, points, scratch);
     } else if bn > 2 * an.div_ceil(3) {
         toom::toom33(rp, ap, bp, scratch);
     } else {
@@ -202,12 +202,12 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
         crate::asm::sqr_basecase(rp, ap);
         return;
     }
-    if n >= TOOM3_SQR_THRESHOLD && ntt::faster(n, n, true) {
-        ntt::sqr(rp, ap, scratch);
-        return;
-    }
     if n >= TOOM3_SQR_THRESHOLD {
-        toom::sqr_toom3(rp, ap, scratch);
+        if let Some(points) = ntt::points_if_faster(n, n, true) {
+            ntt::sqr(rp, ap, points, scratch);
+        } else {
+            toom::sqr_toom3(rp, ap, scratch);
+        }
         return;
     }
     let h = n.div_ceil(2);
@@ -444,26 +444,40 @@ mod tests {
         // needs; four times below the transforms, as the recursion in thirds does (`8k + 8`
         // limbs at each level, and a third of that below); and `9N` limbs for a product by
         // transforms of `N` points, `6N` for a square, from the first sums that may take
-        // them, `FIRST_SUM`.
+        // them, `FIRST_SUM`, with a few more for the limbs that wrap.
         let (m, q) = (TOOM3_MUL_THRESHOLD - 1, TOOM3_SQR_THRESHOLD - 1);
         assert!(mul_scratch_len(m, m) <= 2 * m + 64);
         assert!(sqr_scratch_len(q) <= 2 * q + 64);
         let (a, b) = (FIRST_SUM[0].div_ceil(2), FIRST_SUM[0] / 2);
         let below = mul_scratch_len(a, b - 1);
         assert!(below <= 4 * a + 64, "{below}");
-        let points = (FIRST_SUM[0] - 1).next_power_of_two();
-        assert_eq!(mul_scratch_len(a, b), 9 * points);
+        for (rooms, sum, need) in [
+            (9, a + b, mul_scratch_len(a, b)),
+            (
+                6,
+                2 * FIRST_SUM[1].div_ceil(2),
+                sqr_scratch_len(FIRST_SUM[1].div_ceil(2)),
+            ),
+        ] {
+            // The points that hold the convolution, or half of them and what wraps.
+            let points = (sum - 1).next_power_of_two();
+            let least = rooms * points / 2;
+            assert!(
+                (least..=2 * least).contains(&need),
+                "{need} for {sum} limbs"
+            );
+        }
         let q = FIRST_SUM[1].div_ceil(2);
         let below = sqr_scratch_len(q - 1);
         assert!(below <= 4 * q + 64, "{below}");
-        assert_eq!(sqr_scratch_len(q), 6 * (2 * q - 1).next_power_of_two());
     }
 
     #[test]
     fn scratch_lengths_grow_across_the_transforms() {
         // The test above stops short of the transforms: lengths around the first ones that
         // may take them, around twice the first, where products go by blocks, around the
-        // crossings, and where `N` doubles.
+        // crossings, where the convolution outgrows `N` points, and where the limbs that wrap
+        // do.
         let mut lengths = Vec::new();
         let (first, first_square) = (FIRST_SUM[0] / 2, FIRST_SUM[1] / 2);
         for base in [
@@ -472,14 +486,16 @@ mod tests {
             2 * first - 1,
             3 * first,
             2_049,
+            2_304,
+            2_560,
             3_000,
             3_300,
             4_097,
-            5_150,
+            5_120,
             5_350,
             8_193,
             8_600,
-            9_000,
+            10_240,
             16_385,
         ] {
             lengths.extend(base - 3..=base + 3);

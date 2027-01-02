@@ -907,8 +907,9 @@ impl Integer {
         let num_len = (a.len() + d.len()).max(c.len() + b.len()).max(den_len) + 1;
         let mut num = zeroed(num_len)?;
         let mut den = zeroed(den_len)?;
-        let mut scratch = zeroed(ntt::join_scratch_len(num_len))?;
-        ntt::join(&mut num, &mut den, [a, b, c, d], &mut scratch, parallel);
+        let n = ntt::join_points(num_len);
+        let mut scratch = zeroed(ntt::join_scratch_len(num_len, n))?;
+        ntt::join(&mut num, &mut den, [a, b, c, d], n, &mut scratch, parallel);
         Ok((
             Integer::new(false, SmallLimbs::from_vec(num)),
             Integer::new(false, SmallLimbs::from_vec(den)),
@@ -1141,7 +1142,7 @@ fn joins_by_transforms(lens: [usize; 4]) -> bool {
     let (Some(shortest), Some(longest)) = (shortest, longest) else {
         return false;
     };
-    longest < 2 * shortest && ntt::faster(longest, shortest, false)
+    longest < 2 * shortest && ntt::points_if_faster(longest, shortest, false).is_some()
 }
 
 /// `len` zero limbs from [`Fallible`]; nothing is allocated when `len == 0`.

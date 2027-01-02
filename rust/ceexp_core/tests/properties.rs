@@ -4288,7 +4288,7 @@ fn ball_holds(r: &Ball, t: &BinInterval) -> bool {
 }
 
 /// Whether the ball `r` is at most a few units wide at `bits` bits, relative to the magnitude of
-/// its value (absolute below 1), as the tests of `point.rs` ask.
+/// its value (absolute below 1), as the tests of `elementary.rs` ask.
 fn ball_is_tight(r: &Ball, bits: u64) -> bool {
     let iv = r.to_bin_interval(bits).expect("interval");
     let width = iv.hi() - iv.lo();
@@ -4299,10 +4299,10 @@ fn ball_is_tight(r: &Ball, bits: u64) -> bool {
 proptest! {
     #![proptest_config(config(64))]
 
-    /// The elementary functions of a point ball, which evaluate it as one point (#442): each
-    /// result holds the exact interval of its `BinInterval` twin computed with 192 more bits, an
-    /// independent enclosure of the exact value far narrower than the ball, so the ball encloses
-    /// the exact value; and it is a few units wide at the precision asked.
+    /// The elementary functions of a point ball (#442): each result holds the enclosure of its
+    /// `BinInterval` twin with 192 more bits, far narrower than the ball, and is a few units wide
+    /// at the precision asked. Both come from the same kernels at different lengths; the oracle
+    /// of `elementary.rs` and the parity with Python check the kernels themselves.
     #[test]
     fn ball_point_elementary_functions_hold_their_finer_interval_twins(
         mid in -(1i64 << 20)..(1i64 << 20),
@@ -4352,7 +4352,7 @@ fn ball_program_of(
             let sq = push(Op::Mul(x, x));
             push(Op::Add(sq, 0))
         };
-        match kind % 16 {
+        match kind % 20 {
             0 => {
                 push(Op::Add(a, b));
             }
@@ -4406,6 +4406,16 @@ fn ball_program_of(
                 let h = push(Op::Mul(t, 1));
                 push(Op::Tan(h));
             }
+            // Points above the real axis, below it, and on its right.
+            15 | 16 => {
+                let s = one_plus_square(&mut push, b);
+                let y = if kind % 20 == 15 { s } else { push(Op::Neg(s)) };
+                push([Op::Atan2(y, a), Op::SqrtRe(a, y), Op::SqrtIm(a, y)][b % 3]);
+            }
+            17 | 18 => {
+                let s = one_plus_square(&mut push, b);
+                push([Op::Atan2(a, s), Op::SqrtRe(s, a), Op::SqrtIm(s, a)][a % 3]);
+            }
             _ => {
                 let s = one_plus_square(&mut push, a);
                 let e = push(Op::Sin(b));
@@ -4425,18 +4435,48 @@ fn radius_bits(r: &Ball) -> i64 {
     (-(r.rad.exp + i64::from(u32::BITS - r.rad.mant.leading_zeros()))).max(0)
 }
 
-/// The value of `ops` on intervals at `bits`, operation by operation, as `BinInterval` has it.
-fn interval_twin(
+/// Both parts of the principal square root of `x + i y` on intervals: twice the first one is the root
+/// of `2 (|z| + |x|)`, and the other one is `|y|` over that.
+fn complex_root(
+    x: &BinInterval,
+    y: &BinInterval,
+    bits: i64,
+) -> Result<(BinInterval, BinInterval), ceexp_core::KernelError> {
+    let twice = |v: &BinInterval| bi::iv_add(v, v, bits);
+    let square = bi::iv_add(&bi::iv_mul(x, x, bits)?, &bi::iv_mul(y, y, bits)?, bits)?;
+    let left = x.lo().is_negative();
+    let along = if left { bi::iv_neg(x) } else { x.clone() };
+    let sum = bi::iv_add(&bi::iv_sqrt(&square, bits)?, &along, bits)?;
+    let double = bi::iv_sqrt(&twice(&sum)?, bits)?;
+    let half = BinInterval::new(double.lo().clone(), double.hi().clone(), bits + 1)?;
+    let first = bi::iv_rescale(&half, bits)?;
+    if !left {
+        return Ok((first, bi::iv_div(y, &double, bits)?));
+    }
+    let other = bi::iv_div(&bi::iv_abs(y), &double, bits)?;
+    Ok((
+        other,
+        if y.lo().is_negative() {
+            bi::iv_neg(&first)
+        } else {
+            first
+        },
+    ))
+}
+
+/// The values of `ops` on intervals at `bits`, operation by operation, as `BinInterval` has them.
+fn interval_twins(
     ops: &[ceexp_core::ball_program::Op],
     leaves: &[Rational],
     bits: i64,
-) -> Result<BinInterval, ceexp_core::KernelError> {
+) -> Result<Vec<BinInterval>, ceexp_core::KernelError> {
     use ceexp_core::ball_program::Op;
     let mut v: Vec<BinInterval> = Vec::with_capacity(ops.len());
     for &op in ops {
         let x = |i: usize| v[i].clone();
         let r = match op {
             Op::Leaf(j) => bi::iv_from_rational(leaves[j].numer(), leaves[j].denom(), bits)?,
+            Op::Known(_) => unreachable!("these programs know no value from before"),
             Op::Pi => constants::pi_interval(bits)?,
             Op::E => constants::e_interval(bits)?,
             Op::Ln2 => constants::ln2_interval(bits)?,
@@ -4459,10 +4499,13 @@ fn interval_twin(
             }
             Op::Atan(a) => transcendentals::atan_interval(&x(a), bits)?,
             Op::PowReal(a, b) => transcendentals::pow_real_interval(&x(a), &x(b), bits)?,
+            Op::Atan2(a, b) => transcendentals::atan2_interval(&x(a), &x(b), bits)?,
+            Op::SqrtRe(a, b) => complex_root(&x(a), &x(b), bits)?.0,
+            Op::SqrtIm(a, b) => complex_root(&x(a), &x(b), bits)?.1,
         };
         v.push(r);
     }
-    Ok(v.pop().expect("a program has an operation"))
+    Ok(v)
 }
 
 /// The program on which `ball_programs_hold_their_finer_interval_twins` failed at 16 bits (#451):
@@ -4486,20 +4529,24 @@ fn ball_program_of_a_large_arctangent_holds_its_twin() {
         Op::Add(7, 0),
         Op::Div(0, 8),
     ];
-    let program = Program::new(ops.clone(), leaves.clone()).unwrap();
+    let program = Program::new(ops.clone(), leaves.clone(), vec![]).unwrap();
     for prec in [16u64, 17, 64, 256] {
-        let ball = program.eval(prec).unwrap();
-        let twin = interval_twin(&ops, &leaves, prec as i64 + 192).unwrap();
-        assert!(ball_holds(&ball, &twin), "{prec}: {ball:?} misses {twin:?}");
+        let ball = program.eval(prec, &[]).unwrap().unwrap().remove(0).ball;
+        let twins = interval_twins(&ops, &leaves, prec as i64 + 192).unwrap();
+        assert!(
+            ball_holds(&ball, &twins[9]),
+            "{prec}: {ball:?} misses its twin"
+        );
     }
 }
 
 proptest! {
     #![proptest_config(config(64))]
 
-    /// A program of balls (#443) holds the exact interval of its twin on intervals at 192 more
-    /// bits, an independent enclosure of its value far narrower than the balls, so the balls
-    /// enclose the exact value, through every operation, shared values and dropped ones.
+    /// Every value of a program of balls (#443) holds the exact interval of its twin on intervals
+    /// at 192 more bits, an independent enclosure far narrower than the balls, so the balls
+    /// enclose the exact values, through every operation, shared values and dropped ones. The
+    /// digits that the last value certifies are those of both ends of its twin.
     #[test]
     fn ball_programs_hold_their_finer_interval_twins(
         leaves in prop::collection::vec((-8i64..=8, 1i64..=7), 0..=3),
@@ -4507,14 +4554,36 @@ proptest! {
         prec in prop_oneof![Just(16u64), Just(64u64), Just(256u64), Just(1000u64)],
     ) {
         let (ops, rationals) = ball_program_of(&leaves, &steps);
-        let program = ceexp_core::ball_program::Program::new(ops.clone(), rationals.clone()).unwrap();
-        let ball = program.eval(prec).unwrap();
-        // The twin, at 2^-(prec + 192) a unit, is narrower than the balls unless both are exact;
+        let program = ceexp_core::ball_program::Program::new(ops.clone(), rationals.clone(), vec![]).unwrap();
+        let last = ops.len() - 1;
+        let every: Vec<usize> = (0..last).collect();
+        // At a low precision the ball of a large value, or of its sine, may be so wide that the next
+        // operation is not defined in all of it: the program gives no value, until it has more bits.
+        let (prec, values) = (0..14)
+            .map(|doublings| prec << doublings)
+            .find_map(|prec| Some((prec, program.eval(prec, &every).ok()??)))
+            .expect("a precision that leaves every argument in its domain");
+        prop_assert_eq!(values.len(), ops.len());
+        // The twins, at 2^-(prec + 192) a unit, are narrower than the balls unless both are exact;
         // a ball far tighter than its precision (a value that only exact steps reach, such as
         // sqrt(1) sqrt(1) + 1, whose radius is the rounding of exact midpoints) takes a twin
         // 192 bits finer than its radius.
-        let fine = (prec as i64 + 192).max(radius_bits(&ball) + 192);
-        let twin = interval_twin(&ops, &rationals, fine).unwrap();
-        prop_assert!(ball_holds(&ball, &twin), "{ops:?} at {prec}: {ball:?} misses {twin:?}");
+        let finest = values.iter().map(|value| radius_bits(&value.ball)).max().unwrap();
+        let twins = interval_twins(&ops, &rationals, (prec as i64).max(finest) + 192).unwrap();
+        for (i, (value, twin)) in values.iter().zip(&twins).enumerate() {
+            let ball = &value.ball;
+            prop_assert!(ball_holds(ball, twin), "{ops:?} at {prec}, {i}: {ball:?} misses {twin:?}");
+        }
+        let alone = program.eval(prec, &[]).unwrap().unwrap();
+        prop_assert_eq!(&alone[0].ball, &values[last].ball);
+        let places = prec as i64 * 3 / 10 - 2;
+        for name in ["truncate", "floor", "ceil", "nearest"] {
+            let mode = bi::Rounding::from_name(name).unwrap();
+            let digits = values[last].digits(prec, 2 * prec + 200, places, mode).unwrap();
+            if let ceexp_core::ball_program::Digits::Certified(text) = digits {
+                let (lo, hi, same) = bi::iv_to_decimal_rounded(&twins[last], places, mode).unwrap();
+                prop_assert!(same && text == lo && lo == hi, "{ops:?} at {prec}, {name}: {text}, {lo}, {hi}");
+            }
+        }
     }
 }

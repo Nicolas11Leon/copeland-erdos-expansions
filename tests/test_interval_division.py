@@ -15,7 +15,7 @@ import random
 import unittest
 from fractions import Fraction
 
-from ceexp.compute.interval_ops import BinInterval, iv_div, iv_from_rational
+from ceexp.compute.interval_ops import BinInterval, div_ceil, div_floor, iv_div, iv_div_pos_int, iv_from_rational
 
 SCALES = (0, 1, 2, 7, 31, 53, 64, 65, 128, 200, 512, 1024, 2048)
 
@@ -73,6 +73,24 @@ class IntervalDivisionTests(unittest.TestCase):
             self.assertEqual((out.lo, out.hi, out.bits), (math.floor(q), math.ceil(q), bits), (num, den, bits))
         with self.assertRaises(ZeroDivisionError):
             iv_from_rational(1, 0, 10)
+
+    def test_quotients_by_an_integer(self) -> None:
+        rng = random.Random(557)
+        for _ in range(4_000):
+            num = rng.choice((1, -1)) * rng.randrange(1 << rng.choice((3, 64, 2_000, 5_000)))
+            den = rng.randrange(1, 1 << rng.choice((2, 30, 31, 300, 1_500)))
+            hi = num + rng.choice((0, 1, den, 7 * den))
+            floor, ceil = math.floor(Fraction(num, den)), math.ceil(Fraction(hi, den))
+            self.assertEqual((div_floor(num, den), div_ceil(hi, den)), (floor, ceil), (num, hi, den))
+            self.assertEqual((div_floor(-num, -den), div_ceil(-hi, -den)), (floor, ceil), (num, hi, den))
+            self.assertEqual(iv_div_pos_int(BinInterval(num, hi, 40), den), BinInterval(floor, ceil, 40), (num, hi, den))
+        for num in (0, 5, 1 << 5_000):
+            for fn in (div_floor, div_ceil):
+                with self.assertRaisesRegex(ZeroDivisionError, "^division by zero in interval arithmetic$"):
+                    fn(num, 0)
+        for d in (0, -3):
+            with self.assertRaisesRegex(ValueError, "^d must be positive$"):
+                iv_div_pos_int(BinInterval(1, 2, 3), d)
 
     def test_exact_quotients_stay_points(self) -> None:
         third = iv_from_rational(1, 3, 64)

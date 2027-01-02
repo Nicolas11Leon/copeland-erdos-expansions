@@ -3,13 +3,11 @@
 Up to 4.1.0 every operation of an ``NLPReal`` was a closure that called ``interval`` on its
 operands, so an expression of about 500 nodes raised ``RecursionError``. Since 4.2.0 an operation is
 a generator that asks for the intervals of its operands, and ``_evaluate`` answers it with an
-explicit stack. The intervals, the caches, the order and precision of every request and the
-exceptions are those of 4.1.0: the log of ``TestOrder`` was frozen from its sources. Python's
-recursion limit is never raised.
+explicit stack; the first levels call ``interval`` instead, which is faster. Both ways ask for the
+same intervals, at the same precisions and in the same order, and raise the same exceptions:
+``TestOrder`` compares their logs. Python's recursion limit is never raised.
 
 ``CEEXP_NLPREAL_DEPTH`` sets the depth of the deep chains (10,000 by default; 65,536 was run locally).
-``CEEXP_NLPREAL_SLOW=1`` also runs a chain of products past the depth where 4.1.0 stopped: the
-work of a chain of products grows with the square of its depth (TestProduct), as it did in 4.1.0.
 """
 
 from __future__ import annotations
@@ -30,7 +28,6 @@ from ceexp.compute import NLPReal, sqrt
 from ceexp.compute.interval_ops import BinInterval, iv_from_rational
 
 DEPTH = int(os.environ.get("CEEXP_NLPREAL_DEPTH", "10000"))
-SLOW = os.environ.get("CEEXP_NLPREAL_SLOW") == "1"
 
 
 def oracle(name: str, q: Fraction, log: list[Any] | None = None) -> NLPReal:
@@ -88,8 +85,8 @@ class TestDepth(unittest.TestCase):
     def test_every_operation_but_the_product(self) -> None:
         # Negation, absolute value, sum, difference and quotient, on leaves that do not fold,
         # against the exact value, DEPTH // 5 deep (four times the old limit by default): each
-        # quotient asks for 32 more bits, so the deepest quotients divide integers of DEPTH * 16
-        # bits. A product costs more than linear time in the depth, as in 4.1.0 (TestProduct).
+        # quotient asks for 34 more bits, so the deepest quotients divide integers of DEPTH * 2
+        # bits. The products are in TestProduct.
         three, five, four = oracle("3", Fraction(3)), oracle("5", Fraction(5)), oracle("4", Fraction(4))
         steps: list[tuple[Callable[[NLPReal], NLPReal], Callable[[Fraction], Fraction]]] = [
             (lambda y: -y, lambda v: -v),
@@ -170,21 +167,25 @@ class TestDepth(unittest.TestCase):
         self.assertTrue(encloses((oracle("7", Fraction(7)) / y).interval(80), 7 / value))
 
 
-@unittest.skipUnless(SLOW, "set CEEXP_NLPREAL_SLOW=1: about 12 s without gmpy2")
 class TestProduct(unittest.TestCase):
-    def test_a_chain_of_products_past_the_old_limit(self) -> None:
-        # Each product asks for its operands at 16 bits to size its guard bits, so a chain of
-        # products is evaluated again under each of them: the work grows with the square of the
-        # depth, as in 4.1.0, which raised RecursionError past about 500 nodes.
-        leaf = oracle("1", Fraction(1))
-        y = oracle("3/2", Fraction(3, 2))
-        for _ in range(520):
-            y = y * leaf
-        self.assertTrue(encloses(y.interval(64), Fraction(3, 2)))
+    def test_every_factor_of_a_chain_is_asked_once(self) -> None:
+        # Up to 4.2.1 each product asked for its operands at 16 bits to choose its guard, so a chain
+        # was evaluated again under each of its products: this one, past the depth where 4.1.0
+        # raised RecursionError, took 12 s. Since #556 the guards come from the first intervals,
+        # and each product asks for 34 more bits.
+        for depth in (1, 2, 520):
+            log: list[Any] = []
+            y = oracle("3/2", Fraction(3, 2), log)
+            for _ in range(depth):
+                y = y * oracle("1", Fraction(1), log)
+            self.assertTrue(encloses(y.interval(64), Fraction(3, 2)))
+            self.assertEqual(len(log), depth + 1)
+            self.assertLessEqual(max(bits for _, _, bits in log), 64 + 35 * depth + 48)
 
 
-# The log of TestOrder under the sources of 4.1.0: its length and SHA-256, the same on stdlib and gmpy2.
-ORDER_LOG = "501 d0e12e7b484f5cf0eccc136e637cc372e56517fa1a12a1cd9d0dcf9f906d6268"
+# The log of TestOrder since #556: its length and SHA-256, the same on every backend. Under the
+# sources of 4.1.0 to 4.2.1 it was 501 d0e12e7b484f5cf0eccc136e637cc372e56517fa1a12a1cd9d0dcf9f906d6268.
+ORDER_LOG = "561 f0cab4c105e2d784add0bd7ef989a587c3c0518a6f8df309186f0485193f2dd8"
 
 # Every interval operation of an NLPReal and every request of a leaf, with its precision and result,
 # over DAGs that use every operation, shared leaves, warm and cold caches, the loops of digits,
@@ -196,12 +197,13 @@ from fractions import Fraction
 import ceexp.compute.real as real
 if sys.argv[1:] == ["stack"]:
     real._RECURSIVE_DEPTH = 0  # every operation through the explicit stack of _evaluate
-from ceexp.compute import NLPReal, sqrt, nth_root, exp, ln, sin, cos, tan, atan, pi, e, ln2
+from ceexp.compute import NLPComplex, NLPReal, sqrt, nth_root, exp, ln, sin, cos, tan, atan, atan2, pi, e, ln2
 from ceexp.compute.interval_ops import iv_from_rational
 
 log = []
 for name in ("iv_add", "iv_sub", "iv_mul", "iv_div", "iv_neg", "iv_abs", "iv_sqrt", "iv_nth_root", "iv_pow_int",
-             "pow_real_interval", "exp_interval", "ln_interval", "sin_interval", "cos_interval", "tan_interval", "atan_interval"):
+             "pow_real_interval", "exp_interval", "ln_interval", "sin_interval", "cos_interval", "tan_interval", "atan_interval",
+             "atan2_interval"):
     fn = getattr(real, name)
     def wrap(*args, _fn=fn, _name=name):
         out = _fn(*args)
@@ -233,6 +235,7 @@ cases = {
     "roots": lambda: sqrt(a + 1) + nth_root(a * c + 2, 5) - sqrt(sqrt(a)),
     "trans": lambda: exp(c) + ln(a) - sin(b) * cos(c) + tan(c) / atan(a) + pi * e - ln2,
     "refine": lambda: a / (small + c - c),
+    "angles": lambda: atan2(b, a) * atan2(a, b) - atan2(small, b + small) + abs(sqrt(NLPComplex(b, small))),
 }
 for name, build in cases.items():
     x = build()
@@ -260,7 +263,7 @@ print(len(log), hashlib.sha256(repr(log).encode()).hexdigest())
 
 
 class TestOrder(unittest.TestCase):
-    def test_requests_and_operations_are_those_of_4_1_0(self) -> None:
+    def test_requests_and_operations_are_those_of_the_log(self) -> None:
         # Both ways of evaluating an operation: bound, recursive (the default for 64 levels),
         # and the generators of the explicit stack, for every operation of the DAG.
         env = dict(os.environ)

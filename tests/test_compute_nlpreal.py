@@ -22,7 +22,7 @@ from ceexp.compute import (
     zeta,
 )
 from ceexp.compute import real as real_module
-from ceexp.compute.interval_ops import iv_from_rational
+from ceexp.compute.interval_ops import BinInterval, iv_from_rational
 
 # Known 60-digit references (truncated, never rounded).
 _PI_60 = "3.141592653589793238462643383279502884197169399375105820974944"
@@ -95,6 +95,22 @@ class TestNLPRealArithmeticAndSafety(unittest.TestCase):
     def test_zero_division_raises(self) -> None:
         with self.assertRaises(ZeroDivisionError):
             (NLPReal(1) / (sqrt(2) - sqrt(2))).digits(10)
+
+
+    def test_digits_next_to_zero(self) -> None:
+        # No precision tells the sign of a hidden zero, and every number that close to 0 truncates to it. 0 is a boundary of the other two.
+        zero = sqrt(2) * sqrt(2) - 2
+        for rounding in ("truncate", "nearest"):
+            self.assertEqual(zero.digits(10, rounding=rounding), "0.0000000000")
+        for rounding in ("floor", "ceil"):
+            self.assertRaises(PrecisionLimitError, zero.digits, 10, rounding=rounding)
+
+        def wide(bits: int) -> BinInterval:
+            """2.5 / 10**5, between -1 / 10**5 and 3 / 10**5 with few bits."""
+            unit = (1 << bits) // 10**5
+            return BinInterval(-unit, 3 * unit, bits) if bits < 80 else iv_from_rational(5, 2 * 10**5, bits)
+
+        self.assertEqual(NLPReal(wide).digits(5), "0.00002")
 
 
 class TestNLPRealExactRationalDigits(unittest.TestCase):
